@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TorinAI</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; media-src blob:">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="chat.css">
+<div id="card">
+  <nav id="side" aria-label="Sections">
+    <div class="brand"><button type="button" id="sidetoggle" aria-label="Show or hide the sidebar" title="Sidebar (Ctrl+B)" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="t">TorinAI</span></div>
+    <button type="button" id="newconv" aria-label="New conversation" title="New conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="t">New conversation</span></button>
+    <div class="navs">
+      <button type="button" data-view="chat" title="Conversation" aria-label="Conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5c6 2 12 2 18 0M5 10h14M7 6v15M17 6v15M12 6v4"/></svg><span class="t">Conversation</span></button>
+    </div>
+    <div id="convs"></div>
+    <div class="navs" style="flex:none"><button type="button" id="usagebtn" title="Usage today" aria-label="Usage today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span class="t">Usage</span></button></div>
+    <div class="navs" style="flex:none">
+      <button type="button" data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="t">Settings</span></button>
+    </div>
+  </nav>
+  <header id="head"><h1>Conversation</h1><span id="status" role="status"></span><button type="button" id="compact" class="ghost" title="Compact floating bar (Ctrl+E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg><span class="wide">Compact</span></button></header>
+  <div id="row">
+    <div id="logo" role="button" tabindex="0" aria-label="TorinAI" title="Double-click the name above to shrink to the logo; click the logo to bring it back"><img src="../assets/icon.png" alt="" draggable="false"></div>
+    <input id="cmd" placeholder="Ask anything…" autofocus spellcheck="false" maxlength="4000" aria-label="Message">
+    <button id="attach" type="button" class="icon ghost" aria-label="Attach a picture" title="Attach a picture (or paste or drop one)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.5 12.6 21a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.4-8.3"/></svg></button><input id="pick" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+    <button id="send" type="button" class="icon" aria-label="Send" title="Send (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    <button id="expand" type="button" class="icon ghost" aria-label="Open the full window" title="Full window (Ctrl+E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+    <button id="gear" class="icon ghost" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+  </div>
+  <div id="panel">
+  <div id="thumbs" aria-label="Pictures to send"></div>
+  <div id="log" role="log" aria-live="polite" aria-label="Conversation"></div>
+  <div id="settings">
+    <details class="grp" open><summary>Look</summary>
+      <label>Theme <select id="theme"><option value="system">Match Windows</option><option value="dark">Dark</option><option value="light">Light</option><option value="desk">TorinAI (autumn pixel)</option></select></label>
+    </details>
+    <details class="grp" open id="keygrp"><summary>Google AI Studio key</summary>
+      <div class="note">TorinAI answers with Google's Gemini, using your own free key, so each person makes their own. Your messages and any pictures you send go to Google and nowhere else. On the free tier Google may use them to improve its products, so keep private things out. TorinAI saves the key encrypted with Windows protection and never shows it again.</div>
+      <div class="rowb"><button id="getkey" type="button">Get a free key (opens Google)</button></div>
+      <label>Paste your key <input id="keybox" type="password" autocomplete="off" spellcheck="false" maxlength="300" placeholder="AQ.... or AIza..."></label>
+      <div class="rowb"><button id="savekey" type="button" class="on">Check and save key</button><button id="delkey" type="button" class="danger">Remove saved key</button></div>
+      <div class="note" id="keystate" role="status"></div>
+      <label>Model <input id="model" spellcheck="false" maxlength="60" placeholder="gemini-flash-latest"></label>
+      <label>Your daily request limit, optional (copy it from the AI Studio rate limit page) <input id="mylimit" type="number" min="0" step="1" placeholder="not set"></label>
+    </details>
+    <div class="rowb"><button id="quit">Quit TorinAI</button></div>
+  </div>
+  </div>
+</div>
+<script src="app.js"></script>
+<script src="background.js"></script>
+<script src="desk.js"></script>
+<script src="deskbar.js"></script>
+<script src="usage.js"></script>
