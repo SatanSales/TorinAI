@@ -161,8 +161,8 @@ function fit() {
 function setMini(on) { miniOn = on; body.classList.toggle('mini', on); logoTitle(); fit(); }
 const logoTitle = () => { $('logo').title = miniOn ? 'Click to open TorinAI' : 'TorinAI'; };
 let moved = false; // a drag of the small logo must not count as a click
-$('logo').onclick = () => { if (miniOn && !moved) setMini(false); };
-$('logo').addEventListener('keydown', (e) => { if (miniOn && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setMini(false); } });
+$('logo').onclick = () => { if (miniOn && !moved && !body.classList.contains('oncall')) setMini(false); };
+$('logo').addEventListener('keydown', (e) => { if (miniOn && !body.classList.contains('oncall') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setMini(false); } });
 window.pinMini = () => setMini(true);
 
 // ---------- moving the floating bar by its picture ----------
@@ -295,9 +295,9 @@ let sureAll = false;
 $('clearchats').onclick = () => { const b = $('clearchats'), back = () => { sureAll = false; b.textContent = 'Delete all saved chats'; }; if (!sureAll) { sureAll = true; b.textContent = 'Click again to delete them all for good'; setTimeout(back, 5000); return; } back(); window.api.clearChats(); };
 $('mylimit').onchange = async () => { const r = await window.api.setSettings({ myLimit: Math.max(0, Math.floor(Number($('mylimit').value) || 0)) }); $('mylimit').value = r.myLimit || ''; };
 window.api.on('key', showKey);
-window.api.on('view', (v) => { if (work && v === 'settings') { setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
+window.api.on('view', (v) => { if (work && v === 'guide') { const go = () => window.utils.open('guide'); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); } if (work && v === 'settings') { setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
 $('quit').onclick = () => window.api.quit();
-window.api.getSettings().then((s) => { $('theme').value = s.theme; $('savechats').checked = s.saveChats && s.encrypted; if (!s.encrypted) { $('savechats').disabled = true; $('chatnote').textContent = 'Chats cannot be saved, because Windows encryption is not available for this account.'; } window.appVersion = s.version; services = s.services || []; for (const x of services) option($('service'), x.id, x.name + (x.cost ? ' (' + (x.cost === 'free' ? 'has a free plan' : 'paid') + ')' : '')); showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey) setView('settings'); }).catch(() => {});
+window.api.getSettings().then((s) => { $('theme').value = s.theme; $('savechats').checked = s.saveChats && s.encrypted; if (!s.encrypted) { $('savechats').disabled = true; $('chatnote').textContent = 'Chats cannot be saved, because Windows encryption is not available for this account.'; } window.appVersion = s.version; services = s.services || []; for (const x of services) option($('service'), x.id, x.name + (x.cost ? ' (' + (x.cost === 'free' ? 'has a free plan' : 'paid') + ')' : '')); showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey && body.dataset.view !== 'utils') setView('settings'); }).catch(() => {});
 window.api.on('theme', (t) => { body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', t === 'desk'); fit(); });
 window.api.on('shown', () => { fit(); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); cmd.focus(); });
 fit();

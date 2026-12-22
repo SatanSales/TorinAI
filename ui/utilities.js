@@ -15,6 +15,7 @@
     windows: ['See and move your open windows', 'Reads their program names, titles and places when you save or use a layout, and moves them. Titles are saved encrypted on this PC so the right window can be found again. Nothing is sent anywhere.'],
     clipboard: ['Keep what you copy', 'While TorinAI is open, also in the tray, it looks once a second for something new you copied, in any program. The history is forgotten when TorinAI closes. Only what you pin or put in a collection is saved, encrypted. Nothing is sent unless you put it in a message and press Send.'],
   });
+  PERMS.call = ['Listen to you and see one window during a call', 'Only while a call is running, and only the window you pick each time. Your voice and pictures of that window go to the AI service your Google key is from. An orange edge shows what is shared, and you can pause or end it at any moment. TorinAI keeps no recording and cannot click for you.'];
   const get = (id) => state[id] || { on: false, pinned: false, settings: {}, allow: {}, needs: [], data: null };
   const can = (id, p) => get(id).on && get(id).allow[p] === true;
   async function set(id, patch) {
@@ -57,14 +58,14 @@
     toChat(text, png) { setView('chat'); if (png) { if (attached.length + reading >= 4) return addMsg('You can send up to 4 pictures at a time.', 'err'); attached.push({ url: 'data:image/png;base64,' + png, data: png }); renderThumbs(); } if (text) { const all = (cmd.value.trim() ? cmd.value.trimEnd() + '\n\n' : '') + text; cmd.value = all.slice(0, 8000); if (all.length > 8000) addMsg('Only the first 8,000 letters fit in one message.', 'err'); cmd.dispatchEvent(new Event('input')); } cmd.focus(); }, el, icon, button,
   }; };
   const ago = (t) => { if (!t) return 'Not used yet'; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
-  const PLACE = { panel: 'Side panel', button: 'In the message box' };
+  const PLACE = { call: 'Phone button', panel: 'Side panel', button: 'In the message box' };
   const letters = (e, t, o) => { if (body.classList.contains('desk')) window.pixels(e, t, o); else e.textContent = t; };
   function draw() {
     stopAll(); page.textContent = ''; if (!loaded || body.dataset.view !== 'utils') return;
     if (one) return drawOne(one);
     const tabs = el('div', 'utabs'); tabs.setAttribute('role', 'tablist');
     for (const [k, t, d] of [['dash', 'Dashboard', 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5'], ['all', 'All utilities', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7']]) { const b = button('', () => { tab = k; draw(); }); b.append(icon(d), el('span', '', t)); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === k)); b.dataset.tab = k; tabs.appendChild(b); }
-    const head = el('div', 'uhead'), h = el('h2'), crumb = el('span', 'ucrumb', 'TORINAI / UTILITIES'), local = el('span', 'ulocal', 'LOCAL'); local.title = 'Utilities run on this PC. Only voice typing sends anything, and only to your own AI service.';
+    const head = el('div', 'uhead'), h = el('h2'), crumb = el('span', 'ucrumb', 'TORINAI / UTILITIES'), local = el('span', 'ulocal', 'LOCAL'); local.title = 'Utilities run on this PC. Only voice typing and a Live guide call send anything, and only to your own AI service.';
     head.append(h, crumb, local); if (tab === 'dash') head.appendChild(button('+ Add utility', () => { tab = 'all'; draw(); }, 'uadd'));
     const grid = el('div', 'ugrid'); page.append(tabs, head, grid); letters(h, tab === 'dash' ? 'Dashboard' : 'All utilities', { size: 13, scale: 2 });
     const list = [...defs.values()].filter((d) => tab === 'all' || (get(d.id).pinned && get(d.id).on));
@@ -98,7 +99,7 @@
     }
     side.appendChild(el('h3', '', 'Permissions'));
     if (!s.needs.length) side.appendChild(el('p', 'dim', 'None. It works only with what you put into it.'));
-    for (const p of s.needs) { const r = el('div', 'uperm'), b = button('', async () => { if (can(id, p)) await set(id, { allow: { [p]: false } }); else await allow(id, p); paint(); again(); }); const paint = () => { const y = get(id).allow[p] === true; b.textContent = y ? 'Take back' : 'Allow'; r.dataset.ok = y; }; r.append(el('b', '', PERMS[p][0]), el('p', 'dim', PERMS[p][1]), b); paint(); side.appendChild(r); }
+    for (const p of s.needs) { const r = el('div', 'uperm'), b = button('', async () => { if (can(id, p)) await set(id, { allow: { [p]: false } }); else await allow(id, p); paint(); again(); }); const paint = () => { const y = get(id).allow[p] === true; b.textContent = y ? 'Take back' : 'Allow'; r.dataset.ok = y; }; r.append(el('b', '', PERMS[p][0]), el('p', 'dim', PERMS[p][1]), b); paint(); side.appendChild(r); const seen = (x) => { if (!r.isConnected) listeners.splice(listeners.indexOf(seen), 1); else if (x === id) paint(); }; listeners.push(seen); } // also when it was allowed from the page itself
     let sure = false; const wipe = button('Delete what it saved', async (b) => { if (!sure) { sure = true; b.textContent = 'Click again to delete for good'; setTimeout(() => { sure = false; b.textContent = 'Delete what it saved'; }, 5000); return; } await set(id, { reset: true }); draw(); }, 'danger'); wipe.title = 'Deletes its content, settings and permissions'; side.appendChild(wipe);
     run();
   }

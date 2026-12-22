@@ -1,6 +1,7 @@
 // TorinAI: the original look (floating bar and full window) with an AI service of the person's choice as the chat, using their own key.
 // The AI can only chat. Nothing it writes can run commands, press keys, move the mouse, open files or look at the screen. What the PERSON can
-// do with buttons: dictate, and control the music (nowplaying.js). No web pages are loaded. The only network traffic is the chat engine in gemini.js, which talks to the AI service the person has a key for.
+// do with buttons: dictate, control the music (nowplaying.js), and start a Live guide call in which the AI sees one window they picked and can put a mark
+// on the screen (guide.js, marks.js). No web pages are loaded. The only network traffic is gemini.js and guide.js, which talk to the AI service the person has a key for.
 const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -15,12 +16,14 @@ const { createLayouts } = require('./layouts');
 const { createClips, createBoard } = require('./clips');
 const { createHelper } = require('./helper');
 const { createNowPlaying } = require('./nowplaying');
-const { allowSound } = require('./capture');
+const { allowSound, openWindows } = require('./capture');
+const { createGuide } = require('./guide');
+const { createMarks } = require('./marks');
 
 const ROOT = path.join(__dirname, '..');
 const UI_FILE = path.join(ROOT, 'ui', 'bar.html');
 const UI_URL = pathToFileURL(UI_FILE).href;
-const { PROVIDERS, byId, detect, cleanUrl, pickModel, okModel, voiceService, backupFor } = require('./providers');
+const { LIVE, PROVIDERS, byId, detect, cleanUrl, pickModel, okModel, voiceService, backupFor } = require('./providers');
 const KEY_PAGE = byId('gemini').page;
 const BAR_W = 906, BAR_H = 410;
 const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
@@ -37,9 +40,9 @@ function lockDownEverything(getUi, may) {
   // only TorinAI's own screens may use the microphone (never a camera) and hear the PC's sound for the bars, and only after the person allowed that utility; everything else is refused
   const ours = (wc) => !!wc && getUi().includes(wc);
   const soundOnly = (d) => { const t = (d && (d.mediaTypes || [d.mediaType])) || []; return t.length > 0 && t.every((x) => x === 'audio'); };
-  session.defaultSession.setPermissionRequestHandler((wc, p, cb, d) => cb(ours(wc) && ((p === 'display-capture' && may.sound()) || (p === 'media' && soundOnly(d) && may.mic()))));
-  session.defaultSession.setPermissionCheckHandler((wc, p, _o, d) => ours(wc) && p === 'media' && soundOnly(d) && may.mic());
-  allowSound(session.defaultSession, (frame) => !!frame && may.sound() && getUi().some((wc) => wc.mainFrame === frame));
+  session.defaultSession.setPermissionRequestHandler((wc, p, cb, d) => cb(ours(wc) && ((p === 'display-capture' && (may.sound() || may.call())) || (p === 'media' && soundOnly(d) && (may.mic() || may.call())))));
+  session.defaultSession.setPermissionCheckHandler((wc, p, _o, d) => ours(wc) && p === 'media' && soundOnly(d) && (may.mic() || may.call()));
+  allowSound(session.defaultSession, (frame) => !!frame && may.sound() && getUi().some((wc) => wc.mainFrame === frame), may.shared);
   session.defaultSession.on('will-download', (e) => e.preventDefault());
   app.on('certificate-error', (e, _wc, _url, _err, _cert, cb) => { e.preventDefault(); cb(false); });
   app.on('select-client-certificate', (e) => e.preventDefault());
@@ -77,6 +80,22 @@ function createApp(options = {}) {
     windows: createLayouts({ helper: options.windowHelper || createHelper('windows') }),
     clip: createClips({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, board: options.board || createBoard({ clipboard, ClipboardItem }), picture: nativeImage, on: () => utils.can('clip', 'clipboard'), setting: (k) => of('clip')[k], changed: () => send('utility', utils.brief('clip')) }),
   };
+  // ---------- the Live guide: a call that sees one window the person picked (guide.js), with marks on the screen (marks.js) ----------
+  let offered = [], sharing = null; // the windows in the last list, and the one picked, handed out once
+  const toBar = (m) => { if (bar && !bar.isDestroyed()) bar.webContents.send('guide', m); };
+  const marks = options.marks || createMarks({ BrowserWindow, screen, track: createHelper('guide'), finder: createHelper('guide'), onGone: () => guide.stop('The window you shared was closed, so the call ended.') });
+  const guide = createGuide({ getKey: () => keys.get(LIVE.id), emit: toBar, socket: options.socket, over: () => { sharing = null; marks.stop(); }, turn: () => marks.clearOld(), point: (p) => { if (of('guide').mark !== false) marks.point(p); } });
+  tools.guide = {
+    stop: () => guide.stop(),
+    async run(op, a) {
+      if (!keys.has(LIVE.id)) return { error: 'The Live guide needs a Google key. The free one is enough. Add it in Settings.', setup: true };
+      if (op === 'windows') { offered = await (options.openWindows || openWindows)([...ui(), ...BrowserWindow.getAllWindows().filter((w) => w.getTitle() === 'TorinAI sharing')].map((w) => w.getMediaSourceId())); return { windows: offered }; }
+      if (op !== 'start') return { error: 'That did not work.' };
+      const w = offered.find((x) => x.id === (a && a.id)); if (!w) return { error: 'Choose the window again.' }; if (guide.active()) return { error: 'A call is already running.' };
+      sharing = { id: w.id, name: w.name }; setLayout('compact'); const r = guide.start({ goal: a.goal, name: w.name }); if (r.ok) marks.start(Number(w.id.split(':')[1]) || 0); else sharing = null; return r;
+    },
+  };
+  const oneWindow = (frame) => { if (!sharing || !guide.active() || !bar || frame !== bar.webContents.mainFrame) return null; const s = sharing; sharing = null; return s; };
   const fromUi = (e) => uiContents().includes(e.sender) && e.senderFrame && String(e.senderFrame.url).startsWith(UI_URL);
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromUi(e)) return; try { fn(...a); } catch {} });
   const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!fromUi(e)) throw new Error('not allowed'); return fn(...a); });
@@ -114,7 +133,7 @@ function createApp(options = {}) {
     bar = new BrowserWindow({ width: BAR_W, height: BAR_H, frame: false, transparent: true, resizable: false, alwaysOnTop: true, skipTaskbar: true, show: false, title: 'TorinAI', icon: iconPath(), webPreferences: uiPrefs });
     bar.setAlwaysOnTop(true, 'floating'); placeBar(BAR_W, BAR_H); guard(bar);
     bar.loadFile(UI_FILE);
-    bar.on('close', (e) => { if (!quitting) { e.preventDefault(); bar.hide(); } });
+    bar.on('close', (e) => { if (!quitting) { e.preventDefault(); guide.stop(); bar.hide(); } });
   }
   function createWork() {
     const saved = store.get().workBounds;
@@ -130,7 +149,7 @@ function createApp(options = {}) {
     if (name === 'work') {
       store.set({ uiMode: 'work' });
       const fresh = !work || work.isDestroyed(); if (fresh) createWork();
-      const show = () => { if (work.isMinimized()) work.restore(); work.show(); work.focus(); if (bar && !bar.isDestroyed()) bar.hide(); work.webContents.send('shown'); if (view) work.webContents.send('view', view); };
+      const show = () => { if (work.isMinimized()) work.restore(); work.show(); work.focus(); if (bar && !bar.isDestroyed() && !guide.active()) bar.hide(); work.webContents.send('shown'); if (view) work.webContents.send('view', view); };
       if (fresh && store.get().theme === 'desk') work.once('show', () => work.maximize());
       fresh ? work.once('ready-to-show', show) : show();
     } else {
@@ -150,7 +169,7 @@ function createApp(options = {}) {
 
   const api = {
     async start() {
-      lockDownEverything(() => uiContents(), { sound: () => utils.can('audio', 'media'), mic: () => utils.can('voice', 'microphone') });
+      lockDownEverything(() => uiContents(), { sound: () => utils.can('audio', 'media'), mic: () => utils.can('voice', 'microphone'), call: () => utils.can('guide', 'call') && guide.active(), shared: oneWindow });
       createBar();
       nativeTheme.on('updated', () => { if (store.get().theme === 'system') showTheme(); }); // "Match Windows" follows a change at once
 
@@ -176,7 +195,7 @@ function createApp(options = {}) {
       on('chats-clear', () => { chats.clear(); chat.newChat(); });
       handle('chats-get', () => chatList());
       handle('utilities-get', () => Object.fromEntries(Object.entries(utils.all()).map(([id, u]) => [id, { ...utils.brief(id), data: u.data }])));
-      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (!utils.can('audio', 'media')) media.off(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
+      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (!utils.can('audio', 'media')) media.off(); if (!utils.can('guide', 'call')) guide.stop(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
       handle('utility-run', async (p) => { const id = p && Object.prototype.hasOwnProperty.call(tools, p.id) ? p.id : ''; if (!id || !utils.can(id, KNOWN[id][0])) return { error: 'This is not allowed yet. Allow it in the settings of this utility.' }; return tools[id].run(String(p.op), p.args); });
       tools.clip.sync();
       handle('transcribe', async (wav) => {
@@ -185,8 +204,13 @@ function createApp(options = {}) {
         if (!p) return { ok: false, setup: true, error: 'Voice typing needs a key from a service that understands speech. The free Google key in Settings can do it.' };
         return chat.transcribe(wav, p, keys.get(p.id));
       });
-      on('layout', (n, v) => setLayout(n === 'work' ? 'work' : 'compact', n === 'work' && v === 'settings' ? 'settings' : undefined));
-      on('hide', () => { if (bar && bar.isVisible()) bar.hide(); });
+      on('layout', (n, v) => setLayout(n === 'work' ? 'work' : 'compact', n === 'work' && (v === 'settings' || v === 'guide') ? v : undefined));
+      on('hide', () => { if (bar && bar.isVisible() && !guide.active()) bar.hide(); }); // the strip of a running call always stays in sight
+      on('guide-in', (p) => {
+        if (!p || !guide.active()) return;
+        if (p.do === 'audio') guide.audio(p.data); else if (p.do === 'frame') guide.frame(p.data); else if (p.do === 'size') marks.size(p.data); else if (p.do === 'changed') { if (of('guide').speak !== false) guide.changed(); }
+        else if (p.do === 'pause') { guide.pause(p.data === true); marks.pause(p.data === true); } else if (p.do === 'gone') guide.stop('The window you shared was closed, so the call ended.'); else if (p.do === 'stop') guide.stop(typeof p.data === 'string' ? p.data.slice(0, 200) : '');
+      });
       on('quit', () => { quitting = true; app.quit(); });
       on('size', (s) => { if (!bar || bar.isDestroyed() || !s) return; const w = Math.round(s.w), h = Math.round(s.h); if (Number.isFinite(w) && Number.isFinite(h) && w >= 40 && w <= 1400 && h >= 40 && h <= 900) placeBar(w, h); });
       let dragT = null;
@@ -219,7 +243,7 @@ function createApp(options = {}) {
         store.set({ service: id }); store.flush(); send('key', status());
         return { ...r, name: byId(id).name, note: c.unverified ? c.error : '', model: modelOf(id) };
       });
-      handle('key-remove', () => { keys.remove(active()); store.flush(); chat.newChat(); send('key', status()); return status(); });
+      handle('key-remove', () => { keys.remove(active()); store.flush(); if (!keys.has(LIVE.id)) guide.stop(); chat.newChat(); send('key', status()); return status(); });
 
       tray = new Tray(nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 }));
       tray.setToolTip('TorinAI');
@@ -232,7 +256,7 @@ function createApp(options = {}) {
     setLayout,
     show() { setLayout(store.get().uiMode === 'work' ? 'work' : 'compact'); },
     stop() { quitting = true; store.flush(); chats.flush(); utils.stop(); media.off(); for (const t of Object.values(tools)) t.stop(); },
-    get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils, tools,
+    get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils, tools, guide, marks,
   };
   return api;
 }

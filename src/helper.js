@@ -1,9 +1,9 @@
-// Runs one of TorinAI's own two fixed Windows scripts when it is needed, and lets it go after a few quiet seconds. Requests are one line of
-// JSON each; there is no way to pass a command. (The third script, for music, is in nowplaying.js.)
+// Runs one of TorinAI's own three fixed Windows scripts when it is needed, and lets it go after a few quiet seconds. Requests are one line of
+// JSON each; there is no way to pass a command. (The fourth script, for music, is in nowplaying.js.)
 const { spawn } = require('child_process');
 const path = require('path');
 const SHELL = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-const SCRIPTS = Object.freeze({ paper: 'paper.ps1', windows: 'windows.ps1' });
+const SCRIPTS = Object.freeze({ paper: 'paper.ps1', windows: 'windows.ps1', guide: 'guide.ps1' });
 const fileOf = (n) => path.join(__dirname, '..', 'native', SCRIPTS[n]).replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);
 function createHelper(name, { idle = 8000 } = {}) {
   if (!Object.prototype.hasOwnProperty.call(SCRIPTS, name)) throw new Error('unknown helper');

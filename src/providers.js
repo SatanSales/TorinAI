@@ -83,4 +83,7 @@ function piece(p, j) {
   return { text: typeof said === 'string' ? said : Array.isArray(said) ? said.filter((x) => x && x.type === 'text').map((x) => x.text).join('') : '', finish: { length: 'MAX_TOKENS', content_filter: 'SAFETY' }[c.finish_reason], tokens: n(j.usage && j.usage.total_tokens) };
 }
 
-module.exports = { PROVIDERS, byId, detect, cleanUrl, okModel, readModels, pickModel, voiceService, backupFor, authOf, question, piece };
+// live voice calls that can also see: only this service offers them free, and they use the same key
+const LIVE = Object.freeze({ id: 'gemini', url: 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent', models: ['gemini-4-live', 'gemini-live-1'] });
+
+module.exports = { LIVE, PROVIDERS, byId, detect, cleanUrl, okModel, readModels, pickModel, voiceService, backupFor, authOf, question, piece };
