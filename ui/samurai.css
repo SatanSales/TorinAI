@@ -55,6 +55,15 @@ body.desk.work.hasavatar #dock { container: dock / inline-size; }
 body.desk.work.hasavatar:not([data-view="settings"]):not([data-view="utils"]) #dock { display: grid; grid-template-columns: minmax(0, 860px) auto; justify-content: center; align-items: end; column-gap: 12px; }
 body.desk.work.hasavatar #dock > #thumbs { grid-column: 1 / -1; } :root body.desk.work.hasavatar #dock > #row { margin: 0; min-width: 0; }
 @container dock (max-width: 620px) { :root body.desk.work.hasavatar:not(.mini):not(.oncall) #sam { width: 52px; --man: 70px; } :root body.desk #sam .sam-pill { padding: 0; justify-content: center; } .sam-view { width: 100%; } .sam-view > * { left: calc(50% - var(--man) / 2); } #sam :is(.sam-state, .sam-eq) { display: none; } }
+/* the start screen lines up with the message box, not with the box and the pill together: the welcome card moves over by half of what stands beside the box, and the gate (space/scene.js) follows the box itself.
+   --beside: the pill and its gap; --least: a low window has buttons of one line, so there the card stays wide enough for their words */
+:root body.desk.work.hasavatar.welcoming[data-view="chat"]:not(.low) {
+  #view { container: view / inline-size; }
+  #welcome { --beside: 232px; --least: 0px; --wide: min(584px, 100cqi - 32px, max(100cqi - 32px - var(--beside), var(--least))); position: relative; width: var(--wide); left: calc(-.5 * min(var(--beside), 100cqi - 32px - var(--wide))); }
+  @container view (max-width: 652px) { #welcome { --beside: 64px; } }
+  @container view (max-width: 520px) { #welcome { padding-left: 14px; padding-right: 14px; } #welcome button:not(.on) { gap: 8px; padding: 0 10px; font-size: 13px; } }
+  @media (max-height: 620px) { #welcome { --least: 480px; } }
+}
 /* with the menu folded the conversation is lower than the drawer, and in a very low window the quick commands stand in two columns */
 :root body.desk.work.low.hasavatar #main { overflow: visible; }
 @media (max-height: 510px) { :root body.desk.work #sam .sam-drop { width: 350px; padding-bottom: 8px; } #sam .sam-drop { z-index: 3; } body.work .sam-list { grid-template-columns: 1fr 1fr; } }

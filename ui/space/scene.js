@@ -58,15 +58,16 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
     gate.edge.color.copy(now.edge).lerp(now.key, feel.warm); gate.shellLine.color.copy(now.edge); gate.rim.value.copy(now.rim); gate.gem.emissive.copy(now.rim); key.color.copy(now.key); sideL.color.copy(now.side); sideR.color.copy(now.side); heart.color.copy(now.rim);
   }
 
-  // ---------- where the gate stands: its posts beside the welcome card, its foot behind the message box ----------
+  // ---------- where the gate stands: always centred on the message box, wherever that is; its posts beside the welcome card, its foot behind the box ----------
   const rect = (id) => { const e = document.getElementById(id); return e ? e.getBoundingClientRect() : null; };
   function look() {
     const chat = body.dataset.view === 'chat' && !body.classList.contains('low'), open = chat && body.classList.contains('welcoming'), v = rect('view'), a = rect('welcome'), box = rect('row');
     goal = { on: open ? 1 : chat ? .55 : 0, back: open ? 0 : 1, at: shape };
     if (!chat || !v || !box || !v.width) return; if (v.height < 260) { goal.on = 0; return; } // no room for a gate in a very small window
     const w = open && a.width ? a.width : Math.min(584, v.width - 32), top = open && a.height ? a.top : v.top + v.height * .3, t = Math.max(16, Math.min(38, w * .058)), unit = (2 * TAN * CAM) / H;
-    const half = Math.min(w / 2 + t * 1.25, v.width / 2 - t * 3.1), head = Math.max(v.top + 6, top - t * 5.2), foot = box.top + t * .3;
-    goal.at = { x: (v.left + v.width / 2 - W / 2) * unit, y: (H / 2 - foot) * unit, half: Math.max(t * 2, half) * unit, high: (foot - head) * unit, t: t * unit };
+    // room: from the middle of the box to the nearest side. When it is narrow the posts stay inside, and only the tips of the roof may pass behind the menu
+    const mid = (box.left + box.right) / 2, room = Math.min(mid - v.left, v.right - mid), half = Math.min(w / 2 + t * 1.25, v.width / 2 - t * 3.1, room - t * .9), head = Math.max(v.top + 6, top - t * 5.2), foot = box.top + t * .3;
+    goal.at = { x: (mid - W / 2) * unit, y: (H / 2 - foot) * unit, half: Math.max(t * 2, half) * unit, high: (foot - head) * unit, t: t * unit };
   }
 
   // the real state of the app: the microphone is on, an answer is being thought about, or its words are arriving
@@ -138,6 +139,6 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
   renderer.setSize(8, 8, false); renderer.render(scene, camera); card.prepend(canvas); watch.observe(card); seen.observe(body, { attributes: true, attributeFilter: ['class', 'data-view'] }); sharp();
   return {
     set, dispose, gust() { gust = 1; },
-    state: () => ({ kind, count: weathers.reduce((n, w) => n + (w.u.uShow.value > 0 ? w.count : 0), 0), running: !!frame, drawn, deep: true, mood, energy, tune, loud, clock, fall, ring, mouse: [mouse.sx, mouse.sy], glow: [sky.u.uMouse.value.x, sky.u.uMouse.value.y], show: weathers.map((w) => w.u.uShow.value), aspect: camera.aspect, programs: renderer.info.programs.length, gate: shown, calls: renderer.info.render.calls, ratio: renderer.getPixelRatio(), memory: { ...renderer.info.memory } }),
+    state: () => ({ kind, count: weathers.reduce((n, w) => n + (w.u.uShow.value > 0 ? w.count : 0), 0), running: !!frame, drawn, deep: true, mood, energy, tune, loud, clock, fall, ring, mouse: [mouse.sx, mouse.sy], glow: [sky.u.uMouse.value.x, sky.u.uMouse.value.y], show: weathers.map((w) => w.u.uShow.value), aspect: camera.aspect, programs: renderer.info.programs.length, gate: shown, posts: shape && [-1, 1].map((s) => (shape.x + s * shape.half) * H / (2 * TAN * CAM) + W / 2), calls: renderer.info.render.calls, ratio: renderer.getPixelRatio(), memory: { ...renderer.info.memory } }),
   };
 }
