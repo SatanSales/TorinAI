@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="chat.css">
 <link rel="stylesheet" href="polish.css">
 <link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="samurai.css">
 <div id="card">
   <nav id="side" aria-label="Sections">
     <div class="brand"><button type="button" id="sidetoggle" aria-label="Show or hide the sidebar" title="Sidebar (Ctrl+B)" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="t">TorinAI</span></div>
@@ -32,6 +33,65 @@
     <button id="stop" type="button" aria-label="Stop answering" title="Stop answering (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><span class="lbl">Stop</span></button>
     <button id="expand" type="button" class="icon ghost" aria-label="Open the full window" title="Full window (Ctrl+E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
     <button id="gear" class="icon ghost" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+  </div>
+  <div id="sam" data-state="ready">
+    <button type="button" class="sam-pill" id="sampill" aria-expanded="false" aria-controls="samtray" aria-label="TorinAI, quick actions">
+      <span class="sam-view" aria-hidden="true">
+        <svg viewBox="0 0 80 80">
+          <defs>
+            <linearGradient id="sg-bowl" x1=".2" y1="0" x2=".75" y2="1"><stop class="a1" offset="0"/><stop class="a2" offset=".45"/><stop class="a3" offset="1"/></linearGradient>
+            <linearGradient id="sg-plate" x1="0" y1="0" x2="0" y2="1"><stop class="a1" offset="0"/><stop class="a2" offset=".4"/><stop class="a3" offset="1"/></linearGradient>
+            <linearGradient id="sg-mask" x1=".5" y1="0" x2=".5" y2="1"><stop class="a1" offset="0"/><stop class="a2" offset=".5"/><stop class="a3" offset="1"/></linearGradient>
+            <linearGradient id="sg-crest" x1="0" y1="0" x2=".7" y2="1"><stop class="c1" offset="0"/><stop class="c1" offset=".3"/><stop class="c2" offset="1"/></linearGradient>
+            <linearGradient id="sg-cloth" x1="0" y1="0" x2="0" y2="1"><stop class="k1" offset="0"/><stop class="k2" offset="1"/></linearGradient>
+            <radialGradient id="sg-aura" cx=".5" cy=".42" r=".56"><stop class="g1" offset="0"/><stop class="g2" offset="1"/></radialGradient>
+          </defs>
+          <g class="sam-l" data-layer="aura"><circle cx="40" cy="38" r="46" fill="url(#sg-aura)"/><circle class="halo" cx="40" cy="36" r="31" stroke-width="1.6" stroke-dasharray="150 45" stroke-linecap="round" opacity=".7"/></g>
+          <g transform="translate(5 7) scale(.875)">
+            <g class="sam-l" data-layer="shoulders">
+              <path d="M17 88 L23 58 Q40 72 57 58 L63 88Z" fill="url(#sg-cloth)"/><path class="inkline" d="M25 63 Q40 76 55 63 M22 72 Q40 85 58 72" stroke-width="1.6" opacity=".55"/>
+              <g id="sg-sode"><path d="M-4 90 L0 67 Q9 56 24 59 L29 90Z" fill="url(#sg-plate)"/><path class="edge" d="M0 67 Q9 56 24 59" stroke-width="1.8"/><path class="edge" d="M-1.500 74.500 Q11 66 25.500 68 M-3 82 Q12 74 27 76.500" stroke-width="1.200" opacity=".55"/></g>
+              <use href="#sg-sode" transform="translate(80 0) scale(-1 1)"/>
+            </g>
+            <g class="sam-l" data-layer="helm">
+              <g id="sg-neck"><path d="M19 37 C12 44 7 54 5 63 L20.500 67.500 C21 58 23 50 27 45Z" fill="url(#sg-plate)"/><path class="edge" d="M5 63 L20.500 67.500" stroke-width="1.700"/><path class="edge" d="M13 46 L24 51.500 M8.500 54.500 L21.500 59.500" stroke-width="1.300" opacity=".6"/></g>
+              <use href="#sg-neck" transform="translate(80 0) scale(-1 1)"/>
+              <path class="ink" d="M22 40 C30 36 50 36 58 40 L56.500 58 L40 75 L23.500 58Z"/>
+              <path d="M24 54 C30 51.500 35 52.500 37 55.500 L40 49.500 L43 55.500 C45 52.500 50 51.500 56 54 L54 63 L47 71.500 L40 75.500 L33 71.500 L26 63Z" fill="url(#sg-mask)"/><path class="edge" d="M24 54 C30 51.500 35 52.500 37 55.500 L40 49.500 L43 55.500 C45 52.500 50 51.500 56 54" stroke-width="1.300" opacity=".9"/>
+              <path class="ink" d="M31.500 63.500 L36.500 61 H43.500 L48.500 63.500 L44.500 67.500 H35.500Z"/><path class="edge" d="M36.800 61.800 V66.600 M40 61.800 V66.600 M43.200 61.800 V66.600" stroke-width="1.200" opacity=".75"/>
+              <path d="M17 40 C15.500 21 27 11 40 11 C53 11 64.500 21 63 40 C55 35 25 35 17 40Z" fill="url(#sg-bowl)"/>
+              <path class="inkline" d="M40 12 V35 M32 13.500 C28 20 26.500 27 26.500 36 M48 13.500 C52 20 53.500 27 53.500 36" stroke-width="1.500" opacity=".6"/><path class="brushed" d="M20 31 C22 22 28 16 36 14 M22 34 C24 26 27 20 30 17 M58 31 C57 24 53 18 48 15 M60 34 C59 28 57 23 54 19" stroke-width=".9"/>
+              <path d="M23 30 C24 22 29.500 17 36 15 C31 19 28 24 27.500 31Z" fill="#fff" opacity=".2"/><path class="frost" d="M21 33 L24 24 L27 28 L31 18 L33 24 L38 14.500 L35 26 L31 26.500 L28 33Z" /><path class="mended" d="M45 12 L48 19 L45.500 24 L51 29 L49.500 36 M48 19 L56 23 M29 57 L33 61 L31.500 67" stroke-width="1.400" stroke-linejoin="round"/>
+              <g id="sg-wing"><path d="M18 38 C10 38 4.500 33 3 26.500 C1.500 36 5 45 12.500 49.500 L20 46.500Z" fill="url(#sg-bowl)"/><path class="edge" d="M3 26.500 C1.500 36 5 45 12.500 49.500" stroke-width="1.500"/><circle cx="10.500" cy="41.500" r="1.900" fill="url(#sg-crest)"/></g>
+              <use href="#sg-wing" transform="translate(80 0) scale(-1 1)"/>
+              <path d="M13 41.500 C24 33 56 33 67 41.500 L63.500 47.500 C54 41 26 41 16.500 47.500Z" fill="url(#sg-plate)"/><path class="edge" d="M13 41.500 C24 33 56 33 67 41.500" stroke-width="1.700"/>
+            </g>
+            <g class="sam-l" data-layer="crest">
+              <g class="sam-eyes"><path class="eye" d="M25 46.500 L37.500 50.500 L36 53.200 C31.500 53.200 27.500 51 25 46.500Z M55 46.500 L42.500 50.500 L44 53.200 C48.500 53.200 52.500 51 55 46.500Z"/><path class="core" d="M29 49.200 L36.300 51.200 L35.500 52.300 C32.500 52.200 30.500 51 29 49.200Z M51 49.200 L43.700 51.200 L44.500 52.300 C47.500 52.200 49.500 51 51 49.200Z"/></g>
+              <g id="sg-horn"><path d="M38 36 C26 35 16.500 25 16.500 5 C21.500 17 29 24 40 27Z" fill="url(#sg-crest)"/><path class="core" d="M16.500 5 C21.500 17 29 24 40 27 L39.500 28.200 C28.500 25.600 20.500 18.500 16.500 5Z" opacity=".85"/></g>
+              <use href="#sg-horn" transform="translate(80 0) scale(-1 1)"/>
+              <circle cx="40" cy="31" r="7" fill="url(#sg-crest)"/><path class="inkline" d="M35.600 28.300 H44.400 M36.800 31 H43.200 M37.800 28.300 V35 M42.200 28.300 V35" stroke-width="1.500" stroke-linecap="round"/>
+            </g>
+          </g>
+        </svg>
+        <canvas id="samlight" width="80" height="80"></canvas>
+      </span>
+      <span class="sam-state"><span class="sam-dot"></span><span class="sam-word" id="samword">Ready</span></span>
+      <span class="sam-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+    <div class="sam-drop" id="samtray" inert>
+      <div class="sam-tray" role="group" aria-label="Quick actions">
+        <div class="sam-main">
+          <button type="button" id="sammic" title="Voice typing: press, talk, press again" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg><span>Voice</span></button>
+          <button type="button" id="samcall" title="A call that walks you through something"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg><span>Live guide</span></button>
+          <button type="button" id="samnew"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New chat</span></button>
+        </div>
+        <div class="sam-themes" role="group" aria-label="Theme">
+          <button type="button" data-theme="desk" aria-pressed="false"><i></i>Autumn</button><button type="button" data-theme="winter" aria-pressed="false"><i></i>Winter</button><button type="button" data-theme="gilded" aria-pressed="false"><i></i>Gilded</button>
+        </div>
+        <div class="sam-list" id="samlist" role="group" aria-label="Quick commands"></div>
+      </div>
+    </div>
   </div>
   <div id="panel">
   <div id="thumbs" aria-label="Pictures to send"></div>
@@ -61,7 +121,7 @@
     </details>
     <details class="grp" open><summary>Look</summary>
       <label>Theme <select id="theme"><option value="system">Match Windows</option><option value="dark">Dark</option><option value="light">Light</option><option value="desk">TorinAI (autumn pixel)</option><option value="gilded">Gilded Pixel</option><option value="winter">Winter Pixel</option></select></label>
-      <label class="tick"><input type="checkbox" id="avataron" checked> Show the samurai on the command bar (pixel themes)</label>
+      <label class="tick"><input type="checkbox" id="avataron" checked> Show the samurai button on the command bar (pixel themes)</label>
     </details>
     <details class="grp" open><summary>Chats and voice</summary>
       <label class="tick"><input type="checkbox" id="savechats"> Save my chats on this PC</label>

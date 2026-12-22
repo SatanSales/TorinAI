@@ -73,20 +73,12 @@
   const flat = {
     set(kind) { if (sets.some((s) => s.kind === kind && !s.going)) return; for (const s of sets) s.going = true; if (KINDS[kind]) sets.push(fill(kind)); if (!sets.length) g.clearRect(0, 0, W, H); sync(); },
     gust() { gust = 1; }, // a new conversation starts with a gust of wind
-    near(x, y, r) {
-      const out = [], k = unit / (window.devicePixelRatio || 1), s = sets.find((e) => !e.going); if (!s || calm.matches) return out;
-      s.list.forEach((p, id) => { const mid = s.kind === 'autumn' ? 6.5 * p.size : s.kind === 'winter' ? p.near / 2 : 1.5, px = (p.x * W / unit + Math.sin(p.age * .9 + p.start) * p.sway + mid) * k, py = (p.y + mid) * k; if ((px - x) ** 2 + (py - y) ** 2 <= r * r) out.push({ id, x: px, y: py, vx: 3 * (p.fall / 20) * k, vy: p.fall * k, size: (s.kind === 'autumn' ? 11 * p.size : mid * 2) * k, colour: null, kind: s.kind }); });
-      return out;
-    },
-    take(id) { const s = sets.find((e) => !e.going), p = s && s.list[id]; if (p) { p.y = -30; p.x = Math.random(); } },
     state: () => ({ kind: (sets.find((s) => !s.going) || {}).kind || '', count: sets.reduce((n, s) => n + s.list.length, 0), running: !!frame, drawn }),
   };
 
   // ---------- which of the two draws. A bar is see-through and must open at once, so it never loads the deep scene ----------
   let want = '', live = work ? null : flat;
   window.particles = { set(kind) { want = kind; if (live) live.set(kind); }, gust() { if (live) live.gust(); }, state: () => (live || flat).state() };
-  // the falling pieces themselves, whichever canvas draws them: near() gives those around a point of the window (x, y, speed, size), take() removes one because it was cut
-  window.TorinParticles = { near: (x, y, r) => (live && live.near ? live.near(x, y, r) : []), take(id) { if (live && live.take) live.take(id); }, kind: () => want };
   const use = (next) => { if (live && live !== next && live === flat) flat.set(''); live = next; live.set(want); };
   if (body.dataset.look) window.particles.set(LOOKS[body.dataset.look] || ''); // the theme can arrive before this file has loaded
   if (work) import('./space/scene.js').then((m) => { const deep = m.createSpace({ body, card, status: statusEl, mic: $('mic'), voice: () => (window.voiceLevel ? window.voiceLevel() : 0), music: () => (window.audioLevels ? window.audioLevels() : null), onChat: (fn) => window.api.on('chat', fn), onLost: () => use(flat), onBack: () => use(deep) }); use(deep); }).catch(() => use(flat));

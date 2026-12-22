@@ -1,0 +1,88 @@
+/* The samurai pill on the command bar: a smoked-glass button with a layered samurai, the live state and small sound bars, and a drawer with quick actions.
+   Markup in bar.html (#sam), behaviour in dock-avatar.js. Only the three pixel themes show it. Each theme is one block of names, and every colour fades to the next in 400 ms. */
+
+:root[data-theme="autumn"] { /* brushed volcanic charcoal, vermilion and amber, warm copper edges */
+  --sa-hi: #7a625b; --sa-mid: #3a2d2d; --sa-lo: #120c0d; --sa-edge: #e2955f; --sa-crest-hi: #ffc587; --sa-crest-lo: #b84a1c; --sa-eye: #ff8636; --sa-core: #ffe9c4;
+  --sa-cloth-hi: #cf4220; --sa-cloth-lo: #57130d; --sa-aura: #ff5a24; --sa-back: #1a0c0b; --sa-gold-lines: 0; --sa-frost: 0; --sa-brushed: 1;
+}
+:root[data-theme="winter"] { /* frosted glacial titanium, icy cyan, silver-blue shine */
+  --sa-hi: #e2eefb; --sa-mid: #7e99bb; --sa-lo: #1c2a45; --sa-edge: #eaf7ff; --sa-crest-hi: #ffffff; --sa-crest-lo: #78b2e6; --sa-eye: #6ff0ff; --sa-core: #f2feff;
+  --sa-cloth-hi: #4a7fbd; --sa-cloth-lo: #14264a; --sa-aura: #5cc4ff; --sa-back: #0a1428; --sa-gold-lines: 0; --sa-frost: 1; --sa-brushed: 0;
+}
+:root[data-theme="gilded"] { /* obsidian lacquer mended with gold, champagne light */
+  --sa-hi: #57504c; --sa-mid: #1d1a1c; --sa-lo: #060507; --sa-edge: #dcb668; --sa-crest-hi: #fff2cc; --sa-crest-lo: #b98532; --sa-eye: #ffdf9a; --sa-core: #fffaf0;
+  --sa-cloth-hi: #6b5426; --sa-cloth-lo: #1a130a; --sa-aura: #e8b65a; --sa-back: #0c0a08; --sa-gold-lines: 1; --sa-frost: 0; --sa-brushed: 0;
+}
+
+#sam { display: none; }
+:root body.desk.hasavatar:not(.mini):not(.oncall) #sam { display: block; position: relative; width: 186px; height: 52px; z-index: 20; -webkit-app-region: no-drag; pointer-events: auto; }
+
+/* ---------- the pill ---------- */
+:root body.desk #sam .sam-pill {
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 52px; padding: 0 16px 0 5px; box-sizing: border-box; -webkit-app-region: no-drag; cursor: pointer; text-align: left;
+  border: 1px solid var(--border-hairline); border-top-color: rgba(255, 255, 255, .12); border-radius: 999px; background: linear-gradient(180deg, rgba(255, 255, 255, .055), transparent 46%), var(--bg-glass); backdrop-filter: blur(22px) saturate(145%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 14px 30px -10px rgba(0, 0, 0, .7), 0 0 22px -8px var(--accent-glow); color: var(--text-primary); font: 600 13px/1 var(--font);
+  transition: background-color .4s, border-color .4s, color .4s, box-shadow .4s, transform .32s var(--spring);
+}
+:root body.desk #sam .sam-pill:hover, :root body.desk #sam .sam-pill[aria-expanded="true"] { border-color: var(--border-hairline); border-top-color: rgba(255, 255, 255, .2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 16px 34px -10px rgba(0, 0, 0, .75), 0 0 30px -6px var(--accent-glow); }
+:root body.desk #sam :is(button):focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+/* the light on the edge under the mouse; motion.js sets --mouse-x and --mouse-y */
+#sam :is(.sam-pill, .sam-tray)::after { content: ''; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(110px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), var(--accent-primary), transparent 72%); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+#sam :is(.sam-pill, .sam-tray):hover::after { opacity: 1; }
+
+/* ---------- the round window with the samurai ---------- */
+.sam-view { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; isolation: isolate; background: var(--sa-back); box-shadow: 0 0 0 1px color-mix(in srgb, var(--sa-edge) 55%, transparent), 0 0 14px -2px color-mix(in srgb, var(--sa-aura) 60%, transparent); transition: background-color .4s, box-shadow .4s; }
+.sam-view::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .28), inset 0 -6px 9px -4px rgba(0, 0, 0, .75); pointer-events: none; }
+:root body.desk #sam .sam-view svg { position: absolute; inset: 0; width: 40px; height: 40px; fill: none; stroke: none; stroke-width: 1; }
+.sam-view canvas { position: absolute; inset: 0; width: 40px; height: 40px; pointer-events: none; }
+.sam-l { will-change: transform; }
+.sam-view stop, .sam-view :is(path, circle, line) { transition: stop-color .4s, fill .4s, stroke .4s, opacity .4s; }
+.sam-view .a1 { stop-color: var(--sa-hi); } .sam-view .a2 { stop-color: var(--sa-mid); } .sam-view .a3 { stop-color: var(--sa-lo); }
+.sam-view .c1 { stop-color: var(--sa-crest-hi); } .sam-view .c2 { stop-color: var(--sa-crest-lo); }
+.sam-view .k1 { stop-color: var(--sa-cloth-hi); } .sam-view .k2 { stop-color: var(--sa-cloth-lo); }
+.sam-view .g1 { stop-color: var(--sa-aura); stop-opacity: .95; } .sam-view .g2 { stop-color: var(--sa-aura); stop-opacity: 0; }
+.sam-view .edge { stroke: var(--sa-edge); } .sam-view .ink { fill: var(--sa-lo); } .sam-view .inkline { stroke: var(--sa-lo); } .sam-view .halo { stroke: var(--sa-aura); }
+.sam-view .eye { fill: var(--sa-eye); } .sam-view .core { fill: var(--sa-core); }
+.sam-view .mended { stroke: var(--sa-crest-hi); opacity: var(--sa-gold-lines); } .sam-view .frost { fill: #fff; opacity: calc(var(--sa-frost) * .75); } .sam-view .brushed { stroke: var(--sa-edge); opacity: calc(var(--sa-brushed) * .3); }
+
+/* ---------- state and sound bars ---------- */
+.sam-state { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0; }
+.sam-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); color: var(--ok); box-shadow: 0 0 8px currentColor; transition: background-color .4s, color .4s, opacity .4s; }
+#sam[data-state="idle"] .sam-dot { opacity: .5; } #sam:is([data-state="thinking"], [data-state="sending"], [data-state="answering"], [data-state="speaking"]) .sam-dot { background: var(--accent-primary); color: var(--accent-primary); }
+#sam[data-state="listening"] .sam-dot { background: var(--stop); color: var(--stop); } #sam[data-state="key"] .sam-dot { background: var(--warn); color: var(--warn); }
+.sam-word { line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sam-eq { flex: none; display: flex; align-items: center; gap: 3px; height: 20px; } .sam-eq i { width: 3px; height: 20px; border-radius: 2px; background: linear-gradient(180deg, var(--sa-core), var(--accent-primary) 60%); transform: scaleY(.18); will-change: transform; }
+
+/* ---------- the drawer ---------- */
+#sam .sam-drop { position: absolute; right: 0; bottom: 100%; width: 252px; padding-bottom: 8px; visibility: hidden; pointer-events: none; transition: visibility 0s .38s; } /* the padding keeps the mouse inside on its way up */
+#sam.open .sam-drop { visibility: visible; pointer-events: auto; transition-delay: 0s; }
+#sam .sam-tray { position: relative; display: grid; gap: 10px; padding: 12px; box-sizing: border-box; border: 1px solid var(--border-hairline); border-radius: 22px; background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 30%), color-mix(in srgb, var(--bg-solid) 90%, transparent); backdrop-filter: blur(22px) saturate(145%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 24px 50px -14px rgba(0, 0, 0, .8); opacity: 0; transform: translateY(14px) scale(.94); transform-origin: 78% 100%; clip-path: inset(62% 0 0 0 round 22px); transition: opacity .22s, transform .38s cubic-bezier(.22, 1, .36, 1), clip-path .38s cubic-bezier(.22, 1, .36, 1); }
+#sam.open .sam-tray { opacity: 1; transform: none; clip-path: inset(-60px round 22px); }
+#sam .sam-tray > * { opacity: 0; transform: translateY(8px); transition: opacity .3s, transform .42s cubic-bezier(.22, 1, .36, 1); } #sam.open .sam-tray > * { opacity: 1; transform: none; } #sam.open .sam-tray > :nth-last-child(2) { transition-delay: .04s; } #sam.open .sam-tray > :nth-last-child(3) { transition-delay: .08s; }
+:root body.desk #sam .sam-tray button { display: flex; align-items: center; height: auto; margin: 0; border: 1px solid transparent; background: none; box-shadow: none; color: var(--text-primary); font: 500 13px/1.2 var(--font); cursor: pointer; }
+:root body.desk #sam .sam-tray svg { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--accent-primary); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sam-main { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+:root body.desk #sam .sam-main button { flex-direction: column; justify-content: center; gap: 6px; height: 58px; padding: 0 2px; border-color: var(--border-hairline); border-radius: 14px; background: var(--bg-raised); font-size: 12px; } :root body.desk #sam .sam-main button[hidden] { display: none; }
+:root body.desk #sam .sam-main button:hover, :root body.desk #sam .sam-list button:hover { background: var(--bg-raised-2); }
+:root body.desk #sam .sam-main button[aria-pressed="true"] { background: var(--stop); border-color: transparent; color: #fff; } :root body.desk #sam .sam-main button[aria-pressed="true"] svg { stroke: #fff; } :root body.desk #sam .sam-tray button:disabled { opacity: .55; cursor: default; }
+.sam-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 13px; background: var(--bg-well); }
+:root body.desk #sam .sam-themes button { justify-content: center; gap: 7px; height: 32px; padding: 0; border-radius: 10px; font-size: 12.5px; color: var(--text-muted); } :root body.desk #sam .sam-themes button:hover { color: var(--text-primary); }
+:root body.desk #sam .sam-themes button[aria-pressed="true"] { background: var(--bg-raised-2); color: var(--text-primary); box-shadow: inset 0 1px 0 var(--rim); }
+.sam-themes i { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); } .sam-themes [data-theme="desk"] i { background: linear-gradient(135deg, #ffa45c, #c5330f); } .sam-themes [data-theme="winter"] i { background: linear-gradient(135deg, #f2fbff, #5aa9e8); } .sam-themes [data-theme="gilded"] i { background: linear-gradient(135deg, #fff0c4, #a87527); }
+.sam-list { display: grid; gap: 1px; } :root body.desk #sam .sam-list button { width: 100%; justify-content: flex-start; gap: 10px; height: 32px; padding: 0 8px; border-radius: 10px; text-align: left; }
+
+/* ---------- where it is docked ---------- */
+/* full window: beside the message box, on one line with its buttons */
+body.desk.work.hasavatar #dock { container: dock / inline-size; }
+body.desk.work.hasavatar:not([data-view="settings"]):not([data-view="utils"]) #dock { display: grid; grid-template-columns: minmax(0, 860px) auto; justify-content: center; align-items: end; column-gap: 12px; }
+body.desk.work.hasavatar #dock > #thumbs { grid-column: 1 / -1; } :root body.desk.work.hasavatar #dock > #row { margin: 0; min-width: 0; }
+@container dock (max-width: 620px) { :root body.desk.work.hasavatar:not(.mini):not(.oncall) #sam { width: 52px; } :root body.desk #sam .sam-pill { padding-right: 5px; } #sam :is(.sam-state, .sam-eq) { display: none; } }
+/* with the menu folded the conversation is lower than the drawer, and in a very low window the quick commands stand in two columns */
+:root body.desk.work.low.hasavatar #main { overflow: visible; }
+@media (max-height: 510px) { :root body.desk.work #sam .sam-drop { width: 350px; } body.work .sam-list { grid-template-columns: 1fr 1fr; } }
+/* floating bar: in the middle of the bottom line, which gets a little taller for it */
+:root body.desk.hasavatar:not(.work):not(.vert):not(.mini) { #panel { height: 226px; } #bfoot { top: 342px; height: 52px; } #bfoot :is(#bquit, .bact) { top: 10px; } #bfoot .bact button { top: 0; } #bstat { left: 130px; top: 17px; transform: none; } #sam { position: absolute; left: 50%; margin-left: -93px; top: 342px; } #sam .sam-drop { right: -33px; } #sam .sam-tray { transform-origin: 50% 100%; } }
+
+@media (prefers-reduced-motion: reduce) { #sam *, #sam { transition-duration: .01s !important; transition-delay: 0s !important; } }

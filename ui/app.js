@@ -61,6 +61,8 @@ const EXAMPLES = [
   ['Ask about a picture', null, 'M4 5h16v14H4zM4 16l4.500-4.500 4 4L15 13l5 4.500M15.500 9h.01']
 ];
 const picture = (d) => { const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p); return s; };
+// a starter puts its first words in the box; the one about a picture opens the picture chooser
+function startWith(start) { if (start === null) { $('attach').click(); return; } cmd.value = start; cmd.dispatchEvent(new Event('input')); cmd.focus(); cmd.setSelectionRange(start.length, start.length); }
 function welcome() {
   const w = $('welcome'); w.textContent = '';
   const show = ready && ![...log.children].some((m) => !m.classList.contains('fresh')) && (!work || body.dataset.view === 'chat');
@@ -70,7 +72,7 @@ function welcome() {
   const add = (label, run, cls, pic) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pic) b.prepend(picture(pic)); if (cls) b.className = cls; b.onclick = run; w.appendChild(b); };
   if (!hasKey) { title('Welcome'); p.textContent = 'TorinAI needs a free key before it can answer. It takes about a minute.'; add('Set it up', goSettings, 'on'); return; }
   title('What can I help with?'); p.textContent = work ? 'Type below, or start with one of these.' : 'Type above, or start with one of these.';
-  for (const [label, start, pic] of EXAMPLES) add(label, () => { if (start === null) { $('attach').click(); return; } cmd.value = start; cmd.dispatchEvent(new Event('input')); cmd.focus(); cmd.setSelectionRange(start.length, start.length); }, '', pic);
+  for (const [label, start, pic] of EXAMPLES) add(label, () => startWith(start), '', pic);
 }
 function needKey() {
   pending?.remove(); pending = null; setBusy(false); setStatus('approval');
@@ -179,7 +181,7 @@ window.pinMini = () => setMini(true);
 // ---------- moving the floating bar by its picture ----------
 if (!work) {
   card.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('input, button, select, textarea, #log, #settings, #thumbs, .pop')) return;
+    if (e.button !== 0 || e.target.closest('input, button, select, textarea, #log, #settings, #thumbs, .pop, #sam')) return;
     window.api.drag('start'); moved = false; const sx = e.screenX, sy = e.screenY;
     const end = (u) => { moved = Math.abs(u.screenX - sx) + Math.abs(u.screenY - sy) > 4; window.api.drag('end'); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); };
     window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);

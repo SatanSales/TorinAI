@@ -137,8 +137,6 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
   renderer.setSize(8, 8, false); renderer.render(scene, camera); card.prepend(canvas); watch.observe(card); seen.observe(body, { attributes: true, attributeFilter: ['class', 'data-view'] }); sharp();
   return {
     set, dispose, gust() { gust = 1; },
-    // the falling pieces around a point of the window, and taking one of them away (for the character on the command bar)
-    near(x, y, r) { const w = weathers.find((e) => e.kind === kind); return w && W && w.u.uShow.value > .5 ? w.near(x, y, r, camera, W, H, feel.fall, []) : []; }, take(id) { const w = weathers.find((e) => e.kind === kind); if (w) w.take(id); },
     state: () => ({ kind, count: weathers.reduce((n, w) => n + (w.u.uShow.value > 0 ? w.count : 0), 0), running: !!frame, drawn, deep: true, mood, energy, tune, loud, clock, fall, ring, mouse: [mouse.sx, mouse.sy], glow: [sky.u.uMouse.value.x, sky.u.uMouse.value.y], show: weathers.map((w) => w.u.uShow.value), aspect: camera.aspect, programs: renderer.info.programs.length, gate: shown, calls: renderer.info.render.calls, ratio: renderer.getPixelRatio(), memory: { ...renderer.info.memory } }),
   };
 }
