@@ -1,7 +1,7 @@
 // The whole bridge between TorinAI's own screen and the main process. It carries a typed message (with chosen pictures),
-// saved chats, the music buttons, the screenshot and microphone buttons, window controls and the key box. It is attached only to TorinAI's own pages. There is deliberately NO call that returns the key.
+// saved chats, the music buttons, the screenshot and microphone buttons, the utilities, window controls and the key box. It is attached only to TorinAI's own pages. There is deliberately NO call that returns the key.
 const { contextBridge, ipcRenderer } = require('electron');
-const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden']);
+const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden', 'utility', 'alarm']);
 const send = (ch, ...a) => ipcRenderer.send(ch, ...a);
 contextBridge.exposeInMainWorld('api', Object.freeze({
   ask: (text, images, again) => send('ask', { again: again === true, text: String(text == null ? '' : text).slice(0, 8000), images: Array.isArray(images) ? images.slice(0, 4).map((i) => ({ data: String(i && i.data) })) : [] }),
@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   deleteChat: (id) => send('chat-delete', String(id)),
   clearChats: () => send('chats-clear'),
   getChats: () => ipcRenderer.invoke('chats-get'),
+  getUtilities: () => ipcRenderer.invoke('utilities-get'),
+  setUtility: (id, patch) => ipcRenderer.invoke('utility-set', { id: String(id), patch }),
   media: (what, n) => send('media', { do: String(what), n: Number(n) }),
   screenshot: () => ipcRenderer.invoke('screenshot'),
   transcribe: (wav) => ipcRenderer.invoke('transcribe', String(wav).slice(0, 6000001)),

@@ -128,6 +128,7 @@ async function readPicture(f) {
   const url = await asUrl(blob); return { url, data: url.slice(url.indexOf(',') + 1) };
 }
 $('shot').onclick = async () => {
+  if (!(await window.utils.allow('shot', 'screen'))) return;
   if (attached.length + reading >= 4) return addMsg('You can send up to 4 pictures at a time.', 'err');
   $('shot').disabled = true; reading++;
   try { const data = await window.api.screenshot(); if (!data) throw new Error('none'); attached.push({ url: 'data:image/jpeg;base64,' + data, data }); renderThumbs(); cmd.focus(); }
@@ -202,15 +203,16 @@ if (work) {
   main.append($('head'), view, dockBox);
   rail.classList.add('empty');
   card.append($('side'), main, rail);
-  const TITLES = { chat: 'Conversation', settings: 'Settings' };
+  const TITLES = { chat: 'Conversation', settings: 'Settings', utils: 'Utilities' };
   setView = (name) => {
     body.dataset.view = name;
     $('head').querySelector('h1').textContent = TITLES[name] || 'Conversation';
     document.querySelectorAll('#side [data-view]').forEach((b) => (b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     settings.style.display = name === 'settings' ? 'flex' : 'none';
-    welcome(); if (name === 'chat') log.scrollTop = log.scrollHeight; else loadModels();
+    welcome(); if (name === 'chat') log.scrollTop = log.scrollHeight; else if (name === 'settings') loadModels();
+    if (window.drawUtilities) window.drawUtilities();
   };
-  document.querySelectorAll('#side [data-view]').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+  document.querySelectorAll('#side [data-view]').forEach((b) => (b.onclick = () => { if (b.dataset.view === 'utils') window.drawUtilities(true); setView(b.dataset.view); }));
   let collapsed = false; try { collapsed = localStorage.getItem('torin-side') === '1'; } catch {}
   const applySide = () => { const c = collapsed || window.innerWidth < 760; body.classList.toggle('collapsed', c); $('sidetoggle').setAttribute('aria-expanded', String(!c)); };
   toggleSide = () => { collapsed = !body.classList.contains('collapsed'); try { localStorage.setItem('torin-side', collapsed ? '1' : '0'); } catch {} if (!collapsed && window.innerWidth < 760) body.classList.remove('collapsed'); else applySide(); };

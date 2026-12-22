@@ -1,7 +1,7 @@
 // Voice typing (press the microphone, talk, press again: the words land in the message box, nothing is sent by itself) and reading answers aloud.
 // Reading aloud uses the voices of this PC. Voice typing sends the recording to an AI service the person has a key for, and it is not kept.
 (() => {
-  const mic = $('mic'), MAX_S = 120; let rec = null, stopT = null, wait = false;
+  const mic = $('mic'); let rec = null, stopT = null, wait = false;
   const look = (s) => { mic.dataset.s = s; mic.title = { on: 'Stop and write it down', wait: 'Writing it down…', off: 'Voice typing: press, talk, press again' }[s]; mic.setAttribute('aria-label', mic.title); mic.disabled = s === 'wait'; cmd.placeholder = { on: 'Listening… press the microphone again when you are done', wait: 'Writing it down…', off: 'Ask anything…' }[s]; };
   // the recording as plain 16 kHz sound, a format every service reads
   async function wav(blob) {
@@ -24,12 +24,12 @@
     } catch { say('That could not be written down. Try again.'); } finally { look('off'); }
   }
   mic.onclick = async () => {
-    if (wait) return; if (rec) return rec.stop();
+    if (wait) return; if (rec) return rec.stop(); if (!(await window.utils.allow('voice', 'microphone'))) return;
     hush(); wait = true;
     try {
       const st = await navigator.mediaDevices.getUserMedia({ audio: true }), parts = [], r = new MediaRecorder(st);
       r.ondataavailable = (e) => parts.push(e.data); r.onstop = () => { clearTimeout(stopT); st.getTracks().forEach((t) => t.stop()); rec = null; finish(new Blob(parts, { type: r.mimeType })); };
-      r.start(); rec = r; look('on'); stopT = setTimeout(() => r.state === 'recording' && r.stop(), MAX_S * 1000);
+      r.start(); rec = r; look('on'); stopT = setTimeout(() => r.state === 'recording' && r.stop(), (+window.utils.setting('voice', 'seconds') || 120) * 1000);
     } catch { say('TorinAI could not use a microphone. Plug one in, or allow desktop apps to use it in Windows Settings, Privacy, Microphone.'); look('off'); } finally { wait = false; }
   };
   window.api.on('hidden', () => { if (rec) rec.stop(); hush(); }); // closing or switching the window ends both; being covered by another window does not

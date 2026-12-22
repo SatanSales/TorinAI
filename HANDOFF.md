@@ -17,12 +17,13 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 ## Run and test
 1. Install Node.js. In the app folder run `npm install`, then `npm start`.
 2. In Settings, press "Get a free key", make your own at https://aistudio.google.com/apikey, paste it, press "Check and save key". Other services' keys work too.
-3. Tests: `node --test test/` (53 pass). The real-window check is `test/harness/chat-gemini.js <output folder>`, run with Electron (40 checks); `electron.test.js` starts it and needs `npm install` or `ELECTRON_EXE`. `test/harness/human.js <output folder>` uses the app with real clicks and typing: add `chat` (50 checks) or `extras` (18 checks), one at a time with nothing covering the window. Tests use a fake server, never Google.
+3. Tests: `node --test test/` (58 pass). The real-window check is `test/harness/chat-gemini.js <output folder>`, run with Electron (40 checks); `electron.test.js` starts it and needs `npm install` or `ELECTRON_EXE`. `test/harness/human.js <output folder>` uses the app with real clicks and typing: add `chat` (50 checks), `extras` (20) or `utils` (20), one at a time with nothing covering the window. Tests use a fake server, never Google.
 
 ## Code map
 - `src/start.js`: entry. Keep it separate from `main.js`, or launching the folder opens no window.
 - `src/main.js`: two windows (floating bar, full window), the only IPC, shares the conversation between both windows.
-- `src/chats.js`: saved chats, words only, one encrypted file (`chats.bin`). A file that cannot be read is set aside, never overwritten.
+- `src/chats.js`: saved chats, words only. `src/vault.js`: writes the encrypted files (`chats.bin`, `utilities.bin`); one that cannot be read is set aside, never overwritten.
+- `src/utils.js` + `ui/utilities.js` + `ui/utils/*.js`: the utility system (see "Utilities").
 - `src/nowplaying.js` + `native/media.ps1` + `ui/audio.js`: the Audio panel. The only code that starts a program (Windows PowerShell with one fixed script and five fixed words). Runs only while the panel is on screen.
 - `src/capture.js`: the screenshot button, and the PC sound for the moving bars (measured, never kept).
 - `ui/format.js`: shows Markdown answers using text nodes only. `ui/voice.js`: voice typing and reading aloud.
@@ -33,6 +34,15 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 - `src/usage.js` + `ui/usage.js`: "Usage today", now in Settings.
 - `src/preload.js`: bridge to the app's own screens; no call returns the key.
 - `ui/`: `bar.html`, `app.js`, `desk.js`, `deskbar.js`, `background.js`, `theme.css`, `chat.css`.
+
+## Utilities
+New tools go here instead of getting their own button. A utility is one file, `ui/utils/<id>.js`, that calls `utility({ id, name, about, icon, settings, preview, open })`.
+- `preview(box, me)` draws its dashboard card, `open(box, me)` its page. Both may return a function that ends what they started; it is called as soon as the card or page leaves the screen, so nothing runs in the background. Use `me.setAlarm` for something that must ring later (one clock in the main process).
+- `me` reaches only that utility's own `data`, `save()`, `settings`, and permissions. Settings are a list; the page is made from it.
+- To add one: the file, one line in `KNOWN` in `src/utils.js` (with the permissions it may ask for), one script line in `ui/bar.html`, and its name in `test/no-capabilities.test.js`.
+- Permissions (`media`, `screen`, `microphone`) start as "no", are asked for in plain words, can be taken back, and are checked in the main process on every use. A new kind of permission needs a text in `ui/utilities.js` and a check in `src/main.js`.
+- No utility needs an AI key except Voice typing. They are kept encrypted on this PC in `utilities.bin`.
+- There now: Notes, To-do, Timer, Calculator, Chart, Sketch, Audio, Screenshot, Voice typing.
 
 ## Features
 - Audio panel: song, artist, cover, moving bars from the real sound, position, previous/pause/next and the volume of the PC.

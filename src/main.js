@@ -9,6 +9,7 @@ const { createKeyStore } = require('./keystore');
 const { createGemini, DEFAULT_MODEL } = require('./gemini');
 const { createUsage } = require('./usage');
 const { createChats } = require('./chats');
+const { createUtils } = require('./utils');
 const { createNowPlaying } = require('./nowplaying');
 const { screenshot, allowSound } = require('./capture');
 
@@ -22,19 +23,19 @@ const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
 const BG = '#0f0b0c';
 const TITLE = { desk: { color: '#5d403e', symbolColor: '#fff3e0' }, dark: { color: '#202020', symbolColor: '#f3f3f3' }, light: { color: '#f3f3f3', symbolColor: '#1b1b1b' } }; // the bar behind minimize / close, same as theme.css
 
-function lockDownEverything(getUi) {
+function lockDownEverything(getUi, may) {
   app.on('web-contents-created', (_e, wc) => {
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     wc.on('will-attach-webview', (e) => e.preventDefault());
     wc.on('will-navigate', (e) => { if (!e.url.startsWith(UI_URL)) e.preventDefault(); });
     wc.on('will-redirect', (e) => e.preventDefault());
   });
-  // only TorinAI's own screens may use the microphone (never a camera) and hear the PC's sound for the bars; everything else is refused
+  // only TorinAI's own screens may use the microphone (never a camera) and hear the PC's sound for the bars, and only after the person allowed that utility; everything else is refused
   const ours = (wc) => !!wc && getUi().includes(wc);
   const soundOnly = (d) => { const t = (d && (d.mediaTypes || [d.mediaType])) || []; return t.length > 0 && t.every((x) => x === 'audio'); };
-  session.defaultSession.setPermissionRequestHandler((wc, p, cb, d) => cb(ours(wc) && (p === 'display-capture' || (p === 'media' && soundOnly(d)))));
-  session.defaultSession.setPermissionCheckHandler((wc, p, _o, d) => ours(wc) && p === 'media' && soundOnly(d));
-  allowSound(session.defaultSession, (frame) => !!frame && getUi().some((wc) => wc.mainFrame === frame));
+  session.defaultSession.setPermissionRequestHandler((wc, p, cb, d) => cb(ours(wc) && ((p === 'display-capture' && may.sound()) || (p === 'media' && soundOnly(d) && may.mic()))));
+  session.defaultSession.setPermissionCheckHandler((wc, p, _o, d) => ours(wc) && p === 'media' && soundOnly(d) && may.mic());
+  allowSound(session.defaultSession, (frame) => !!frame && may.sound() && getUi().some((wc) => wc.mainFrame === frame));
   session.defaultSession.on('will-download', (e) => e.preventDefault());
   app.on('certificate-error', (e, _wc, _url, _err, _cert, cb) => { e.preventDefault(); cb(false); });
   app.on('select-client-certificate', (e) => e.preventDefault());
@@ -62,6 +63,13 @@ function createApp(options = {}) {
   };
   const savedIds = () => PROVIDERS.filter((p) => keys.has(p.id)).map((p) => p.id);
   const media = createNowPlaying({ onState: (s) => { if (work && !work.isDestroyed()) work.webContents.send('media', s); }, start: options.mediaStart });
+  const utils = createUtils({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, onAlarm: ring });
+  // a timer ran out: one window says so, and comes into view if TorinAI was tucked away
+  function ring(id, text) {
+    const full = store.get().uiMode === 'work' && work && !work.isDestroyed(), w = full ? work : bar; send('utility', utils.brief(id)); if (!w || w.isDestroyed()) return;
+    if (!w.isVisible() && !options.hidden) w.showInactive(); if (full) { w.flashFrame(true); w.once('focus', () => w.flashFrame(false)); }
+    w.webContents.send('alarm', { id, text, sound: utils.all()[id].settings.sound !== false });
+  }
   const fromUi = (e) => uiContents().includes(e.sender) && e.senderFrame && String(e.senderFrame.url).startsWith(UI_URL);
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromUi(e)) return; try { fn(...a); } catch {} });
   const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!fromUi(e)) throw new Error('not allowed'); return fn(...a); });
@@ -81,7 +89,7 @@ function createApp(options = {}) {
     wc.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F12' || (i.control && i.shift && /^[ijc]$/i.test(i.key)))) e.preventDefault(); });
     w.on('hide', () => wc.send('hidden'));
     wc.on('devtools-opened', () => wc.closeDevTools());
-    wc.on('did-finish-load', () => { sendTheme(); if (said.length) wc.send('chat', { state: 'history', items: said, busy: chat.isBusy() }); });
+    wc.on('did-finish-load', () => { if ((w === work) === (store.get().uiMode === 'work')) utils.start(); sendTheme(); if (said.length) wc.send('chat', { state: 'history', items: said, busy: chat.isBusy() }); });
     // right-click: copy and paste, nothing else
     wc.on('context-menu', (_e, p) => {
       const items = p.isEditable ? [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] : p.selectionText ? [{ role: 'copy' }] : [];
@@ -135,7 +143,7 @@ function createApp(options = {}) {
 
   const api = {
     async start() {
-      lockDownEverything(() => uiContents());
+      lockDownEverything(() => uiContents(), { sound: () => utils.can('audio', 'media'), mic: () => utils.can('voice', 'microphone') });
       createBar();
       nativeTheme.on('updated', () => { if (store.get().theme === 'system') showTheme(); }); // "Match Windows" follows a change at once
 
@@ -151,7 +159,7 @@ function createApp(options = {}) {
       on('new-chat', () => chat.newChat());
       on('cancel', () => chat.cancel());
       on('use-backup', () => { const b = backupFor(savedIds(), [...tried, active()]); if (!b || chat.isBusy()) return; tried.push(active()); store.set({ service: b.id }); send('key', status()); });
-      on('media', (p) => { if (p && p.do === 'on') media.on(); else if (p && p.do === 'off') media.off(); else media.send(p); });
+      on('media', (p) => { if (p && p.do === 'off') media.off(); else if (!utils.can('audio', 'media')) return; else if (p && p.do === 'on') media.on(); else media.send(p); });
       on('chat-open', (id) => {
         const c = chats.get(id); if (!c || id === current) return;
         chat.load(c.items); said = c.items.slice(); current = c.id; tried = [];
@@ -160,8 +168,11 @@ function createApp(options = {}) {
       on('chat-delete', (id) => { chats.remove(id); if (id === current) chat.newChat(); else send('chats', chatList()); });
       on('chats-clear', () => { chats.clear(); chat.newChat(); });
       handle('chats-get', () => chatList());
-      handle('screenshot', () => (options.screenshot || screenshot)(ui()));
+      handle('screenshot', () => (utils.can('shot', 'screen') ? (options.screenshot || screenshot)(ui(), utils.all().shot.settings.hide !== false) : null));
+      handle('utilities-get', () => Object.fromEntries(Object.entries(utils.all()).map(([id, u]) => [id, { ...utils.brief(id), data: u.data }])));
+      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (!utils.can('audio', 'media')) media.off(); send('utility', r); return r; });
       handle('transcribe', async (wav) => {
+        if (!utils.can('voice', 'microphone')) return { ok: false, error: 'Voice typing is not allowed yet. Press the microphone button to allow it.' };
         const p = voiceService(savedIds(), active());
         if (!p) return { ok: false, setup: true, error: 'Voice typing needs a key from a service that understands speech. The free Google key in Settings can do it.' };
         return chat.transcribe(wav, p, keys.get(p.id));
@@ -212,8 +223,8 @@ function createApp(options = {}) {
     },
     setLayout,
     show() { setLayout(store.get().uiMode === 'work' ? 'work' : 'compact'); },
-    stop() { quitting = true; store.flush(); chats.flush(); media.off(); },
-    get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats,
+    stop() { quitting = true; store.flush(); chats.flush(); utils.stop(); media.off(); },
+    get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils,
   };
   return api;
 }

@@ -3,7 +3,7 @@
 Windows desktop chat window that uses YOUR OWN key from almost any AI service (Google's free one is the easiest start). The AI can only chat: it cannot run programs, open files or browse, and sees your screen only when you press the screenshot button and send the picture.
 
 ## Run without installing anything
-Unzip `TorinAI-2.1.0-win.zip` and open `TorinAI.exe`. It is not signed, so Windows may warn you ("More info", then "Run anyway"). A PC with Smart App Control on may refuse it.
+Unzip `TorinAI-2.2.0-win.zip` and open `TorinAI.exe`. It is not signed, so Windows may warn you ("More info", then "Run anyway"). A PC with Smart App Control on may refuse it.
 
 ## Run from the code
 1. Install Node.js (nodejs.org).
@@ -12,7 +12,7 @@ Unzip `TorinAI-2.1.0-win.zip` and open `TorinAI.exe`. It is not signed, so Windo
 4. Tests: `node --test test/`
 
 ## Layout
-- src/start.js entry; src/main.js windows and the only IPC; src/providers.js the AI services; src/gemini.js the chat engine (key in a header, no tools); src/keystore.js encrypted key (Windows safeStorage); src/store.js settings file; src/chats.js saved chats; src/nowplaying.js the music panel; src/capture.js the screenshot button; src/preload.js the bridge for TorinAI's own screens
+- src/start.js entry; src/main.js windows and the only IPC; src/providers.js the AI services; src/gemini.js the chat engine (key in a header, no tools); src/keystore.js encrypted key (Windows safeStorage); src/store.js settings file; src/utils.js, ui/utilities.js and ui/utils/ the utilities (how to add one: HANDOFF.md); src/chats.js saved chats; src/nowplaying.js the music panel; src/capture.js the screenshot button; src/preload.js the bridge for TorinAI's own screens
 - ui/ TorinAI's screens (theme.css and assets are the original look; don't redesign)
 - test/ unit tests, source scan, and a real-Electron run with a fake Gemini server
 
