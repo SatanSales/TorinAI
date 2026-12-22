@@ -69,6 +69,7 @@ const LIGHT = {
   autumn: { glow: [255, 106, 40], bit: [255, 140, 52] },
   winter: { glow: [96, 190, 255], bit: [226, 246, 255] },
   gilded: { glow: [255, 204, 110], bit: [255, 212, 122] },
+  emerald: { glow: [52, 224, 142], bit: [214, 255, 122] },
 };
 const theme = () => (LIGHT[document.documentElement.dataset.theme] ? document.documentElement.dataset.theme : 'autumn');
 const copy = (l) => ({ glow: [...l.glow], bit: [...l.bit] });
@@ -86,6 +87,7 @@ function paint(t, dt, power) {
     if (b.y < 0) { b.y = SIZE; b.x = Math.random() * SIZE; } else if (b.y > SIZE) { b.y = 0; b.x = Math.random() * SIZE; }
     const edge = Math.max(0, Math.min(1, 4 * Math.min(b.x, SIZE - b.x, b.y, SIZE - b.y) / SIZE));
     if (kind === 'winter') { const a = Math.max(0, Math.sin(t * 2.1 * b.v + b.p)) ** 3, r = 2 + 3.4 * b.s * a; cx.strokeStyle = ink(col.bit, a * edge); cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(b.x - r, b.y); cx.lineTo(b.x + r, b.y); cx.moveTo(b.x, b.y - r); cx.lineTo(b.x, b.y + r); cx.stroke(); }
+    else if (kind === 'emerald') { const a = Math.max(0, Math.sin(t * 1.9 * b.v + b.p)) ** 2 * edge; for (const [r, k] of [[4, .14], [2.4, .3], [1.1, 1]]) { cx.fillStyle = ink(col.bit, a * k); cx.fillRect(b.x - r * b.s, b.y - r * b.s, 2 * r * b.s, 2 * r * b.s); } }
     else if (kind === 'gilded') { const w = Math.abs(Math.sin(t * 2.4 * b.v + b.p)); cx.fillStyle = ink(col.bit, (.35 + .65 * w) * edge); cx.fillRect(b.x - b.s * w - .4, b.y - b.s, b.s * 2 * w + .8, b.s * 2); }
     else { cx.fillStyle = ink(col.bit, (.45 + .5 * Math.abs(Math.sin(t * 7 * b.v + b.p))) * edge); cx.fillRect(b.x - b.s, b.y - b.s, b.s * 2, b.s * 2); }
   }

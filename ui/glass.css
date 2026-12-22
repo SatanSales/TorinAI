@@ -1,4 +1,4 @@
-/* The smoked glass look of the three pixel themes, for both windows. Loaded last. theme.css, chat.css and polish.css hold the layout; the material, light, depth and movement are here.
+/* The smoked glass look of the four pixel themes, for both windows. Loaded last. theme.css, chat.css and polish.css hold the layout; the material, light, depth and movement are here.
    html[data-theme] sets the names below and every rule reads them, so a new theme is one more block of names.
    Order from back to front: picture, #particles (canvas), glass panels, title bar, pop-ups. */
 
@@ -37,6 +37,17 @@
   --sheen: linear-gradient(110deg, transparent 38%, rgba(255, 236, 190, .1) 49%, transparent 60%);
 }
 
+/* moonlit pine and jade, glowing leaves; the lantern gives the second light, for whatever is being worked on */
+:root[data-theme="emerald"] {
+  --bg-glass: rgba(9, 27, 25, .82); --bg-scrim: linear-gradient(180deg, rgba(12, 36, 33, .85), rgba(4, 14, 14, .87));
+  --bg-well: rgba(1, 9, 8, .44); --bg-raised: rgba(130, 255, 196, .065); --bg-raised-2: rgba(110, 245, 180, .15); --bg-solid: #0b1d1a;
+  --border-hairline: rgba(104, 236, 172, .3); --border-strong: rgba(132, 255, 194, .6);
+  --accent-primary: #54eba4; --accent-deep: #158a5a; --accent-ink: #02180e; --accent-glow: rgba(60, 236, 150, .36);
+  --text-primary: #e9fff3; --text-muted: #a9d3c0;
+  --action: linear-gradient(180deg, #86f7be, #35cf88); --action-rim: rgba(230, 255, 242, .7); --meter: linear-gradient(90deg, #0f6b4a, #2fc787 55%, #b6ffd6); --sheen: none;
+  --lantern: #e2f56a;
+}
+
 /* a change of theme fades over */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .4s; animation-timing-function: ease; }
 
@@ -45,7 +56,7 @@
 /* the canvas: over the picture, under everything else, never in the way of the mouse */
 #particles { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; image-rendering: pixelated; }
 
-:root:is([data-theme="autumn"], [data-theme="winter"], [data-theme="gilded"]) body.desk {
+:root:is([data-theme="autumn"], [data-theme="winter"], [data-theme="gilded"], [data-theme="emerald"]) body.desk {
   --accent: var(--accent-primary); --accent-soft: var(--bg-raised-2); --text: var(--text-primary); --dim: var(--text-muted); --faint: var(--text-muted); --focus: var(--accent-primary);
   --bg: var(--bg-solid); --card: var(--bg-solid); --side: var(--bg-solid); --titlebar: var(--bg-solid); --surface: var(--bg-raised); --surface2: var(--bg-raised-2); --field: var(--bg-well);
   --line: var(--border-hairline); --line2: var(--border-strong); --r-s: 9px; --r-m: 12px; --r-l: 16px;
@@ -170,7 +181,7 @@
     #hmedia #hplay { flex: none; width: 28px; height: 28px; padding: 0; justify-content: center; border: 1px solid var(--border-hairline); border-radius: 50%; background: var(--bg-raised-2); color: var(--text-primary); } #hplay svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
     #bdash #ichip { margin-left: auto; height: 30px; padding: 0 12px; border: 1px solid var(--border-hairline); border-radius: 15px; background: var(--bg-raised); color: var(--text-primary); font-size: 12.5px; } #bdash #ichip:hover { background: var(--bg-raised-2); }
     #bready { display: inline-flex; align-items: center; gap: 7px; height: 30px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border-hairline); border-radius: 15px; background: var(--bg-raised); font-size: 12.5px; white-space: nowrap; }
-    #bready::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); } #bready[data-s="working"]::before { background: var(--accent-primary); box-shadow: 0 0 8px var(--accent-primary); animation: blink 1s ease-in-out infinite; } #bready[data-s="approval"]::before { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    #bready::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); } #bready[data-s="working"]::before { background: var(--lantern, var(--accent-primary)); box-shadow: 0 0 8px var(--lantern, var(--accent-primary)); animation: blink 1s ease-in-out infinite; } #bready[data-s="approval"]::before { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
     #card .pop:not([hidden]) { left: auto; right: 18px; top: 62px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--bg-solid); color: var(--text-primary); animation: drop .4s var(--spring); } #card .pop .tile { color: var(--text-primary); } #card .pop .tile span { color: var(--text-muted); }
 
     #row { left: 9px; right: 9px; top: 64px; height: 42px; box-sizing: border-box; padding: 4px; gap: 3px; border: 1px solid var(--border-hairline); border-radius: 13px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), 0 8px 20px -8px rgba(0, 0, 0, .7); transition: border-color .2s, box-shadow .3s; }
@@ -227,5 +238,5 @@ body.work {
 }
 body.light .gmeter { background-color: rgba(0, 0, 0, .12); box-shadow: none; } body:not(.desk) .gmeter i::after { background: var(--accent); box-shadow: none; }
 /* hints in empty boxes: the grey of the browser is too dark on smoked glass */
-:root:is([data-theme="autumn"], [data-theme="winter"], [data-theme="gilded"]) :is(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
+:root:is([data-theme="autumn"], [data-theme="winter"], [data-theme="gilded"], [data-theme="emerald"]) :is(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
 #audiop .astate b { color: color-mix(in srgb, var(--accent-primary) 78%, #fff); }

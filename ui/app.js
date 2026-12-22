@@ -316,15 +316,15 @@ window.api.on('key', showKey);
 window.api.on('view', (v) => { if (work && v === 'guide') { const go = () => window.utils.open('guide'); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); } if (work && v === 'settings') { setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
 $('quit').onclick = () => window.api.quit();
 window.api.getSettings().then((s) => { $('theme').value = s.theme; $('savechats').checked = s.saveChats && s.encrypted; if (!s.encrypted) { $('savechats').disabled = true; $('chatnote').textContent = 'Chats cannot be saved, because Windows encryption is not available for this account.'; } window.appVersion = s.version; services = s.services || []; for (const x of services) option($('service'), x.id, x.name + (x.cost ? ' (' + (x.cost === 'free' ? 'has a free plan' : 'paid') + ')' : '')); showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey && body.dataset.view !== 'utils') setView('settings'); }).catch(() => {});
-// the look: html[data-theme] drives every colour, body.desk says it is one of the three pixel themes. A change fades over; the first one does not
-const LOOKS = { desk: 'autumn', gilded: 'gilded', winter: 'winter' };
+// the look: html[data-theme] drives every colour, body.desk says it is one of the four pixel themes. A change fades over; the first one does not
+const LOOKS = { desk: 'autumn', gilded: 'gilded', winter: 'winter', emerald: 'emerald' };
 function applyLook(t) {
   const art = t in LOOKS; document.documentElement.dataset.theme = LOOKS[t] || t; body.dataset.look = t;
-  body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', art); for (const n of ['gilded', 'winter']) body.classList.toggle(n, t === n);
+  body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', art); for (const n of ['gilded', 'winter', 'emerald']) body.classList.toggle(n, t === n);
   window.particles?.set(LOOKS[t] || ''); if (work) applySide(); welcome(); fit(); window.dispatchEvent(new Event('looked'));
 }
 // the pictures of the other themes are opened as soon as someone reaches for the list, so the first change does not wait for them
-if (work) { let kept = null; const open = () => { if (kept) return; kept = ['winter', 'gilded'].flatMap((n) => ['lake.webp', 'street.webp', 'wordmark.png', 'gate.png'].map((p) => { const i = new Image(); i.src = '../assets/' + n + '-' + p; i.decode().catch(() => {}); return i; })); }; for (const e of ['pointerenter', 'focus']) $('theme').addEventListener(e, open); }
+if (work) { let kept = null; const open = () => { if (kept) return; kept = ['winter', 'gilded', 'emerald'].flatMap((n) => ['lake.webp', 'street.webp', 'wordmark.png', 'gate.png'].map((p) => { const i = new Image(); i.src = '../assets/' + n + '-' + p; i.decode().catch(() => {}); return i; })); }; for (const e of ['pointerenter', 'focus']) $('theme').addEventListener(e, open); }
 window.api.on('theme', (t) => {
   const fade = body.dataset.look && body.dataset.look !== t && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!fade) return applyLook(t);

@@ -1,4 +1,4 @@
-// Leaves, snow and gold leaf in real depth. Every kind is one InstancedMesh (one draw call); the graphics card moves every piece,
+// Leaves, snow, gold leaf, and glowing bamboo leaves with fireflies, in real depth. Every kind is one InstancedMesh (one draw call); the graphics card moves every piece,
 // so thousands of them cost the processor nothing.
 import { InstancedMesh, InstancedBufferAttribute, PlaneGeometry, ShaderMaterial, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, DoubleSide, DataTexture, NearestFilter, Matrix4, Color, Vector3, LinearSRGBColorSpace } from '../vendor/three.module.js';
 
@@ -14,6 +14,9 @@ const SHAPES = {
   ],
   winter: [['3'], ['33', '32'], ['.3.', '333', '.2.']],
   gilded: [['.33', '332', '21.'], ['33.', '.21'], ['.3.', '332', '.21'], ['.33.', '3322', '.21.']],
+  emerald: [ // two bamboo leaves, and a firefly (a plain square here; the shader gives it its light)
+    ['....3....', '....3....', '...32....', '...312...', '...312...', '...312...', '....12...', '....1....', '....1....'],
+    ['....3....', '...33....', '...312...', '...312...', '....12...', '....12...', '....1....', '....1....', '....1....'], ['3']],
 };
 const CELL = 9;
 function atlas(shapes) {
@@ -28,12 +31,13 @@ const KINDS = {
   autumn: { many: 2000, deep: 1.9, mode: 0, piece: () => ({ cell: pick([0, 0, 1, 2]), size: rand(.17, .27), fall: rand(.32, .75), sway: rand(.12, .42), turn: rand(.5, 1.7) * pick([1, -1]) }) },
   winter: { many: 2800, deep: 1, mode: 1, piece: () => { const n = pick([0, 0, 0, 1, 1, 2]); return { cell: n, size: [.026, .052, .08][n] * rand(.9, 1.1), fall: .34 + n * .2 + rand(0, .22), sway: rand(.1, .3), turn: 0 }; } },
   gilded: { many: 1500, deep: 1, mode: 2, piece: () => ({ cell: pick([0, 1, 2, 3]), size: rand(.06, .13), fall: rand(.16, .42), sway: rand(.12, .36), turn: rand(.6, 1.9) * pick([1, -1]) }) },
+  emerald: { many: 1700, deep: 1.6, mode: 3, piece: () => (Math.random() < .34 ? { cell: 2, size: rand(.16, .34), fall: rand(.05, .16), sway: rand(.35, .9), turn: rand(.7, 1.9) } : { cell: pick([0, 1]), size: rand(.18, .3), fall: rand(.26, .62), sway: rand(.14, .45), turn: rand(.4, 1.4) * pick([1, -1]) }) },
 };
 
 const vertexShader = `
   attribute vec4 aMove; attribute vec4 aSpin; attribute float aCell;
   uniform float uTime, uFall, uDrift, uTan, uCam, uAspect, uCells, uMode, uSway; uniform vec3 uLamp;
-  varying vec2 vUv; varying vec3 vColor; varying float vDepth, vShade, vGlint;
+  varying vec2 vUv, vHere; varying vec3 vColor; varying float vDepth, vShade, vGlint, vFly;
   vec3 turn(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c); }
   void main() {
     vec3 home = instanceMatrix[3].xyz; float size = length(instanceMatrix[0].xyz), z = home.z;
@@ -43,7 +47,8 @@ const vertexShader = `
     at.x += sin(uTime * 0.9 * (0.6 + aMove.x) + aSpin.w) * aMove.y * uSway; at.y += cos(uTime * 1.8 * (0.6 + aMove.x) + aSpin.w * 2.0) * aMove.y * 0.18;
     at.z += sin(a * 0.5) * aMove.y;
     vec3 local = vec3(position.xy * size, 0.0), n = vec3(0.0, 0.0, 1.0);
-    if (uMode != 1.0) { local = turn(local, aSpin.xyz, a); n = turn(n, aSpin.xyz, a); }
+    vFly = uMode == 3.0 && aCell > 1.5 ? 0.25 + 0.75 * pow(max(sin(a), 0.0), 2.0) : 0.0; vHere = uv;
+    if (uMode != 1.0 && vFly == 0.0) { local = turn(local, aSpin.xyz, a); n = turn(n, aSpin.xyz, a); }
     vec3 eye = normalize(cameraPosition - at), lamp = normalize(uLamp - at); if (dot(n, eye) < 0.0) n = -n;
     vShade = 0.84 + 0.3 * abs(dot(n, lamp));
     vGlint = pow(max(dot(n, normalize(lamp + eye)), 0.0), 34.0);
@@ -54,12 +59,17 @@ const vertexShader = `
 const fragmentShader = `
   precision highp float;
   uniform sampler2D uArt; uniform float uShow, uMode; uniform vec3 uFog, uShine;
-  varying vec2 vUv; varying vec3 vColor; varying float vDepth, vShade, vGlint;
+  varying vec2 vUv, vHere; varying vec3 vColor; varying float vDepth, vShade, vGlint, vFly;
   void main() {
+    if (vFly > 0.0) { // a firefly: a bright middle and a soft round light, in the same coarse pixels as the rest
+      float d = length((floor(vHere * 13.0) + 0.5) / 13.0 - 0.5) * 2.0, core = step(d, 0.17), halo = pow(max(1.0 - d, 0.0), 2.0) * 0.72, l = (core + halo * (1.0 - core)) * vFly * uShow * mix(0.35, 1.0, vDepth); if (l < 0.01) discard;
+      gl_FragColor = vec4(mix(vColor, vec3(0.92, 1.0, 0.56), 0.3 + 0.55 * core) * l, l * (0.25 + 0.6 * core)); return;
+    }
     vec4 art = texture2D(uArt, vUv); if (art.a < 0.5) discard;
     vec3 col = vColor * art.r;
     if (uMode == 1.0) col *= 1.0; else col *= vShade;
     if (uMode == 2.0) col = mix(col * 0.8, uShine, clamp(vGlint * 1.5, 0.0, 1.0)); // gold is dull from the side and flashes when it faces the lamp
+    else if (uMode == 3.0) col = col * 1.12 + uShine * vGlint * 0.3; // these leaves shine by themselves
     else if (uMode == 0.0) col += uShine * vGlint * 0.16;
     col = mix(uFog, col, 0.5 + 0.5 * smoothstep(0.05, 0.6, vDepth)); // far pieces sink into the mist
     float a = uShow * mix(0.4, 1.0, smoothstep(0.0, 0.6, vDepth)) * (1.0 - 0.14 * smoothstep(0.9, 1.0, vDepth)); // the very near ones are softer, as if out of focus

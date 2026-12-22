@@ -12,6 +12,7 @@ const LIGHT = {
   autumn: { mist: 0xe58a5c, ribbon: 0xffb27a, glow: 0xff7a3a, dark: 0x1a0808, edge: 0xff8d4e, rim: 0xff5a22, key: 0xffc089, side: 0xff4a1c, mistAmount: .3 },
   winter: { mist: 0xb9d4f5, ribbon: 0x8fc4ff, glow: 0x4c9be6, dark: 0x060d20, edge: 0xc6ebff, rim: 0x5fb4ff, key: 0xe4f1ff, side: 0x4a86ff, mistAmount: .34 },
   gilded: { mist: 0x7d6238, ribbon: 0xd9ac5c, glow: 0xffd37a, dark: 0x050404, edge: 0xf6d897, rim: 0xd9a04a, key: 0xfff0cc, side: 0xffb648, mistAmount: .26 },
+  emerald: { mist: 0x3f9f86, ribbon: 0x62e8b4, glow: 0x36e08e, dark: 0x03100e, edge: 0x9affcf, rim: 0x33d98f, key: 0xdcffe9, side: 0x2bcf86, mistAmount: .3 },
 };
 const PAINTED = ['mist', 'ribbon', 'glow', 'dark'], LIT = ['edge', 'rim', 'key', 'side'];
 // what TorinAI is doing, as light and movement. base, amp and pace: how bright the gate is and how it breathes; fall: how fast the weather falls;

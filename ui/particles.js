@@ -1,4 +1,4 @@
-// The weather behind the glass: pixel leaves (autumn), snow (winter) or gold flakes (gilded) on one canvas under the panels.
+// The weather behind the glass: pixel leaves (autumn), snow (winter), gold flakes (gilded) or glowing bamboo leaves with fireflies (emerald) on one canvas under the panels.
 // The floating bar always uses this flat canvas. The full window uses the deep scene in space/scene.js, and comes back to this one if the graphics card cannot draw it.
 // It moves only while this window is in front, and not at all when Windows is set to show less motion.
 (() => {
@@ -10,13 +10,14 @@
 
   // ---------- the sprites, drawn once for each colour ----------
   const LEAF = ['....#....', '....#....', '.#.###.#.', '.#######.', '#########', '.#######.', '..#####..', '....#....', '....#....'];
+  const BAMBOO = ['....#....', '....#....', '...##....', '...###...', '...###...', '...###...', '....##...', '....#....', '....#....'];
   const FLAKES = [['.##', '###', '##.'], ['##.', '.##'], ['.#.', '###', '.##'], ['###', '.##'], ['.##.', '####', '.##.']];
   const sheet = (w, h, dot) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const col = dot(i, j); if (col) { x.fillStyle = col; x.fillRect(i, j, 1, 1); } } return c; };
   const shade = (col, k) => `color-mix(in srgb, ${col}, ${k < 0 ? 'black' : 'white'} ${Math.abs(k)}%)`;
   // a leaf turning over: every frame is turned a little further and seen from another side
-  const leafFrames = (col) => Array.from({ length: FRAMES }, (_, f) => {
+  const leafFrames = (col, art = LEAF) => Array.from({ length: FRAMES }, (_, f) => {
     const a = (f / FRAMES) * Math.PI * 2, flat = .45 + .55 * Math.abs(Math.cos(a)), cos = Math.cos(a), sin = Math.sin(a);
-    return sheet(13, 13, (i, j) => { const dx = i - 6, dy = j - 6, x = Math.round((dx * cos + dy * sin) / flat + 4), y = Math.round(-dx * sin + dy * cos + 4); if (!LEAF[y] || LEAF[y][x] !== '#') return null; return x === 4 ? shade(col, -34) : y < 4 && x > 4 ? shade(col, 20) : col; });
+    return sheet(13, 13, (i, j) => { const dx = i - 6, dy = j - 6, x = Math.round((dx * cos + dy * sin) / flat + 4), y = Math.round(-dx * sin + dy * cos + 4); if (!art[y] || art[y][x] !== '#') return null; return x === 4 ? shade(col, -34) : y < 4 && x > 4 ? shade(col, 20) : col; });
   });
   const flakeFrames = (shape, cols) => [cols[3], cols[1], cols[2], cols[0]].map((col, f) => sheet(shape[0].length, shape.length, (i, j) => (shape[j][i] !== '#' ? null : f === 3 && i + j < 2 ? '#fffdf2' : (i + j) % 3 === 2 ? shade(col, -22) : col)));
 
@@ -29,6 +30,12 @@
     gilded: { many: 15000, make: (cols) => { const looks = FLAKES.map((f) => flakeFrames(f, cols)); return () => ({ look: pick(looks), size: pick([1, 1, 1, 1.5]), fall: rand(6, 14), sway: rand(5, 13), turn: rand(.5, 1.3) }); },
       // a flake is dull from the side and flashes when it faces the light
       draw(p, x, y) { const light = Math.sin((p.age * p.turn + p.start) * 2.4), im = p.look[light > .9 ? 3 : light > .35 ? 2 : light > -.4 ? 1 : 0]; g.drawImage(im, x, y, Math.max(unit, Math.round(im.width * unit * p.size * (.55 + .45 * Math.abs(light)))), Math.round(im.height * unit * p.size)); }, seen: () => .95 },
+    emerald: { many: 14000, make: (cols) => { const looks = cols.map((c) => leafFrames(c, BAMBOO)); return () => (Math.random() < .42 ? { fly: pick([1, 1, 1.5]), col: pick(['#e2ff7a', cols[0], cols[2]]), fall: rand(2, 6), sway: rand(12, 26), turn: rand(1.2, 2.6) } : { look: pick(looks), size: pick([1, 1, 1.5]), fall: rand(9, 20), sway: rand(8, 18), turn: rand(1.8, 4.6) * pick([1, -1]) }); },
+      // a firefly breathes: a bright middle in two soft squares of light
+      draw(p, x, y) {
+        if (!p.fly) return KINDS.autumn.draw(p, x, y); const a = g.globalAlpha, light = .25 + .75 * Math.max(0, Math.sin(p.age * p.turn + p.start)) ** 2, u = unit * p.fly, box = (r, k) => { g.globalAlpha = a * light * k; g.fillRect(Math.round(x - r * u), Math.round(y - r * u), Math.round(r * 2 * u), Math.round(r * 2 * u)); };
+        g.fillStyle = p.col; box(3.5, .1); box(2, .22); box(1, 1); g.globalAlpha = a;
+      } },
   };
   function fill(kind) {
     const css = getComputedStyle(document.documentElement), cols = [1, 2, 3, 4].map((n) => css.getPropertyValue('--fall' + n).trim()), k = KINDS[kind], make = k.make(cols);

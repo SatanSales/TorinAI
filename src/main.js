@@ -30,7 +30,7 @@ const KEY_PAGE = byId('gemini').page;
 const BAR_W = 906, BAR_H = 410;
 const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
 const BG = '#0f0b0c';
-const TITLE = { desk: { color: '#1b1314', symbolColor: '#fff3e0' }, gilded: { color: '#131214', symbolColor: '#fff3e0' }, winter: { color: '#131b2c', symbolColor: '#f0f6ff' }, dark: { color: '#202020', symbolColor: '#f3f3f3' }, light: { color: '#f3f3f3', symbolColor: '#1b1b1b' } }; // the bar behind minimize / close, same as polish.css
+const TITLE = { desk: { color: '#1b1314', symbolColor: '#fff3e0' }, gilded: { color: '#131214', symbolColor: '#fff3e0' }, winter: { color: '#131b2c', symbolColor: '#f0f6ff' }, emerald: { color: '#0b1d1a', symbolColor: '#e6fff2' }, dark: { color: '#202020', symbolColor: '#f3f3f3' }, light: { color: '#f3f3f3', symbolColor: '#1b1b1b' } }; // the bar behind minimize / close, same as polish.css
 
 function lockDownEverything(getUi, may) {
   app.on('web-contents-created', (_e, wc) => {
@@ -103,7 +103,7 @@ function createApp(options = {}) {
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromUi(e)) return; try { fn.call(e.sender, ...a); } catch {} });
   const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!fromUi(e)) throw new Error('not allowed'); return fn(...a); });
   const isDark = () => { const t = store.get().theme; return t === 'system' ? nativeTheme.shouldUseDarkColors : t !== 'light'; };
-  const pixel = (t) => ['desk', 'gilded', 'winter'].includes(t); // the three picture themes: autumn, gold and winter
+  const pixel = (t) => ['desk', 'gilded', 'winter', 'emerald'].includes(t); // the four picture themes
   const look = () => { const t = store.get().theme; return pixel(t) ? t : isDark() ? 'dark' : 'light'; };
   const showTheme = () => { send('theme', look()); if (work && !work.isDestroyed()) work.setTitleBarOverlay({ ...TITLE[look()], height: 46 }); };
   const sendTheme = () => { const t = store.get().theme; nativeTheme.themeSource = pixel(t) ? 'dark' : t; showTheme(); };

@@ -1,4 +1,4 @@
-/* The colours of the three pixel themes. Every rule of the TorinAI look uses these names instead of fixed colours, so one design serves all three.
+/* The colours of the four pixel themes. Every rule of the TorinAI look uses these names instead of fixed colours, so one design serves all four.
    Autumn is the original. The others are the same colours turned to another tint: "tint" is the hue of lines, letters and buttons, "shade" that of the dark panels.
    To use a new colour in the look: add it to both lists below, and write var(--k-...) in the rule. */
 :root {
@@ -30,7 +30,10 @@
 :root[data-theme="winter"] { --tint: 246; --vivid: 0.66; --lift: 0.08; --shade: 262; --deep: 1.1;
   --lake: url('../assets/winter-lake.webp'); --street: url('../assets/winter-street.webp'); --wordmark: url('../assets/winter-wordmark.png'); --gate: url('../assets/winter-gate.png'); --header: var(--street);
   --fall1: #ffffff; --fall2: #bcd9ff; --fall3: #e6f2ff; --fall4: #94bdf2; }
-:root:is([data-theme="gilded"], [data-theme="winter"]) {
+:root[data-theme="emerald"] { --tint: 160; --vivid: 0.72; --lift: 0.06; --shade: 178; --deep: 1.0;
+  --lake: url('../assets/emerald-lake.webp'); --street: url('../assets/emerald-street.webp'); --wordmark: url('../assets/emerald-wordmark.png'); --gate: url('../assets/emerald-gate.png'); --header: var(--street);
+  --fall1: #7dffc0; --fall2: #1fa870; --fall3: #c4ffd9; --fall4: #35d68c; }
+:root:is([data-theme="gilded"], [data-theme="winter"], [data-theme="emerald"]) {
   --k-0f0708a6: oklch(from #0f0708a6 l calc(c * var(--deep)) var(--shade)); --k-0d0809d9: oklch(from #0d0809d9 l calc(c * var(--deep)) var(--shade));
   --k-0e0808: oklch(from #0e0808 l calc(c * var(--deep)) var(--shade)); --k-14060a8c: oklch(from #14060a8c l calc(c * var(--deep)) var(--shade));
   --k-0d0a0bcc: oklch(from #0d0a0bcc l calc(c * var(--deep)) var(--shade)); --k-0f0a0ba6: oklch(from #0f0a0ba6 l calc(c * var(--deep)) var(--shade));

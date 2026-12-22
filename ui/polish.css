@@ -98,7 +98,7 @@ body.desk.work #row .icon.ghost:hover { background: #ffffff14; }
 body.desk #audiop h4 { box-sizing: border-box; height: 42px; padding: 0 9px 0 14px; } body.desk #audiop h4 button { border-radius: 4px; }
 #audiop .acover { border-radius: 4px; } #audiop .astate b { font-size: 15px; }
 
-body:is(.gilded, .winter) #audiop h4 :is(.aname, button) { color: var(--k-1d0b03); } /* dark letters on the bright gold or ice-blue strip */
+body:is(.gilded, .winter, .emerald) #audiop h4 :is(.aname, button) { color: var(--k-1d0b03); } /* dark letters on the bright gold or ice-blue strip */
 body.gilded #audiop h4 { background: var(--k-ff5a2b); }
 body.desk.winter.work.welcoming:not(.low) #main { background: radial-gradient(56% 46% at 50% 46%, var(--k-160c0ddb) 25%, transparent), var(--k-1a101166); } /* the snow picture is brighter, so the words get more shade */
 

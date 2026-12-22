@@ -40,7 +40,7 @@ test('no code hides behind a comment on the same line', () => {
   for (const d of ['src', 'ui', 'native']) walk(d); assert.deepStrictEqual(bad, []);
 });
 
-test('the three pixel themes: every colour name is defined for each, every picture is there, and each can be chosen', () => {
+test('the four pixel themes: every colour name is defined for each, every picture is there, and each can be chosen', () => {
   const rd = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8'), pal = rd('ui/palette.css'), used = new Set(), names = (s) => new Set([...s.matchAll(/--k-([0-9a-f]+):/g)].map((m) => m[1]));
   for (const f of ['ui/theme.css', 'ui/chat.css', 'ui/polish.css', 'ui/desk.js']) for (const m of rd(f).matchAll(/var\(--k-([0-9a-f]+)\)/g)) used.add(m[1]);
   const [first, second] = pal.split(':root:is([data-theme="gilded"]'), autumn = names(first), others = names(second);
@@ -48,5 +48,5 @@ test('the three pixel themes: every colour name is defined for each, every pictu
   for (const m of autumn) assert.ok(pal.includes(`--k-${m}: #${m};`), m);
   for (const m of pal.matchAll(/url\('\.\.\/(assets\/[\w.-]+)'\)/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', m[1])), m[1]);
   const { createStore } = require('../src/store'), d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'torin-')), s = createStore(d);
-  for (const t of ['desk', 'gilded', 'winter']) { s.set({ theme: t }); assert.strictEqual(s.get().theme, t); assert.ok(rd('ui/bar.html').includes(`<option value="${t}">`)); }
+  for (const t of ['desk', 'gilded', 'winter', 'emerald']) { s.set({ theme: t }); assert.strictEqual(s.get().theme, t); assert.ok(rd('ui/bar.html').includes(`<option value="${t}">`)); }
 });
