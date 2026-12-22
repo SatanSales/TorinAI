@@ -39,3 +39,14 @@ test('no code hides behind a comment on the same line', () => {
   const root = path.join(__dirname, '..'), bad = []; const walk = (d) => { for (const e of fs.readdirSync(path.join(root, d), { withFileTypes: true })) { const p = d + '/' + e.name; if (e.isDirectory()) walk(p); else if (/\.(js|ps1)$/.test(e.name)) fs.readFileSync(path.join(root, p), 'utf8').split('\n').forEach((l, i) => { if (/(^|[^:'"`\/])\/\/ .*\b(if|return|await|for|while)\b ?.*[;{}]\s*$/.test(l)) bad.push(p + ':' + (i + 1)); }); } };
   for (const d of ['src', 'ui', 'native']) walk(d); assert.deepStrictEqual(bad, []);
 });
+
+test('the three pixel themes: every colour name is defined for each, every picture is there, and each can be chosen', () => {
+  const rd = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8'), pal = rd('ui/palette.css'), used = new Set(), names = (s) => new Set([...s.matchAll(/--k-([0-9a-f]+):/g)].map((m) => m[1]));
+  for (const f of ['ui/theme.css', 'ui/chat.css', 'ui/polish.css', 'ui/desk.js']) for (const m of rd(f).matchAll(/var\(--k-([0-9a-f]+)\)/g)) used.add(m[1]);
+  const [first, second] = pal.split('body:is(.gilded, .winter)'), autumn = names(first), others = names(second);
+  assert.ok(used.size > 100); assert.deepStrictEqual([...used].filter((n) => !autumn.has(n) || !others.has(n)), []);
+  for (const m of autumn) assert.ok(pal.includes(`--k-${m}: #${m};`), m);
+  for (const m of pal.matchAll(/url\('\.\.\/(assets\/[\w.-]+)'\)/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', m[1])), m[1]);
+  const { createStore } = require('../src/store'), d = fs.mkdtempSync(path.join(require('os').tmpdir(), 'torin-')), s = createStore(d);
+  for (const t of ['desk', 'gilded', 'winter']) { s.set({ theme: t }); assert.strictEqual(s.get().theme, t); assert.ok(rd('ui/bar.html').includes(`<option value="${t}">`)); }
+});

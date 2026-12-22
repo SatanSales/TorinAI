@@ -1,0 +1,107 @@
+/* The colours of the three pixel themes. Every rule of the TorinAI look uses these names instead of fixed colours, so one design serves all three.
+   Autumn is the original. The others are the same colours turned to another tint: "tint" is the hue of lines, letters and buttons, "shade" that of the dark panels.
+   To use a new colour in the look: add it to both lists below, and write var(--k-...) in the rule. */
+body {
+  --lake: url('../assets/background.png'); --street: url('../assets/bartorii.png'); --wordmark: url('../assets/wordmark.png'); --gate: url('../assets/gate.png'); --header: url('../assets/street.png');
+  --leaf1: #ff5a2b; --leaf2: #c22d08; --leaf3: #ff8a3d; --leaf4: #e8380d;
+  --k-0f0708a6: #0f0708a6; --k-0d0809d9: #0d0809d9; --k-0e0808: #0e0808; --k-14060a8c: #14060a8c; --k-0d0a0bcc: #0d0a0bcc; --k-0f0a0ba6: #0f0a0ba6; --k-0f0a0b: #0f0a0b; --k-0f0b0c: #0f0b0c;
+  --k-0f0b0ce6: #0f0b0ce6; --k-0f0b0c99: #0f0b0c99; --k-0f0b0c26: #0f0b0c26; --k-0f0b0ccc: #0f0b0ccc; --k-0f0b0cc7: #0f0b0cc7; --k-0f0b0cd9: #0f0b0cd9; --k-0f0b0c66: #0f0b0c66;
+  --k-120a0bd9: #120a0bd9; --k-120a0bf0: #120a0bf0; --k-120a0b00: #120a0b00; --k-120c0b: #120c0b; --k-120c0cf2: #120c0cf2; --k-130c0ddb: #130c0ddb; --k-140c0ce0: #140c0ce0;
+  --k-120d0ef2: #120d0ef2; --k-140c0ef7: #140c0ef7; --k-140c0eeb: #140c0eeb; --k-160c0ddb: #160c0ddb; --k-120e10d9: #120e10d9; --k-120e10ee: #120e10ee; --k-150d0dcc: #150d0dcc;
+  --k-1d0b03: #1d0b03; --k-170e0eb3: #170e0eb3; --k-170f11f2: #170f11f2; --k-170f11f5: #170f11f5; --k-17100f: #17100f; --k-17100ff5: #17100ff5; --k-171011: #171011; --k-1a100fe6: #1a100fe6;
+  --k-1a1011e0: #1a1011e0; --k-1a101166: #1a101166; --k-1b1013c4: #1b1013c4; --k-1c100ff2: #1c100ff2; --k-171214: #171214; --k-1d100ce6: #1d100ce6; --k-1d100c: #1d100c; --k-1b1214: #1b1214;
+  --k-1d1211f2: #1d1211f2; --k-1d1211eb: #1d1211eb; --k-25100ff0: #25100ff0; --k-231615: #231615; --k-24161ad6: #24161ad6; --k-261716f5: #261716f5; --k-2a1a1c: #2a1a1c; --k-2b1a19: #2b1a19;
+  --k-2a1b1f8c: #2a1b1f8c; --k-35201fe6: #35201fe6; --k-35201f: #35201f; --k-3a1f17: #3a1f17; --k-481210f0: #481210f0; --k-3a262896: #3a262896; --k-40251d: #40251d; --k-4a2416: #4a2416;
+  --k-5a180f55: #5a180f55; --k-4a2c24: #4a2c24; --k-55271a: #55271a; --k-5a2316e0: #5a2316e0; --k-55291a: #55291a; --k-6b2d18: #6b2d18; --k-7d1220: #7d1220; --k-6b3323: #6b3323;
+  --k-6b332399: #6b332399; --k-7d2208: #7d2208; --k-5d403e: #5d403e; --k-6b3a2c: #6b3a2c; --k-7a2f1e: #7a2f1e; --k-7a3a20: #7a3a20; --k-8a3a1c: #8a3a1c; --k-8f4024: #8f4024;
+  --k-96421f: #96421f; --k-a8431f: #a8431f; --k-b8321a: #b8321a; --k-c22d08: #c22d08; --k-c2331a: #c2331a; --k-c2331a66: #c2331a66; --k-c2441f: #c2441f; --k-c2441f73: #c2441f73;
+  --k-c2441f80: #c2441f80; --k-c2441f99: #c2441f99; --k-d3301c1f: #d3301c1f; --k-f01a08: #f01a08; --k-e2401f: #e2401f; --k-e8380d: #e8380d; --k-d9542b: #d9542b; --k-e2502b: #e2502b;
+  --k-ff3b30: #ff3b30; --k-ff4a1c55: #ff4a1c55; --k-ff4a1c: #ff4a1c; --k-ff4a1c66: #ff4a1c66; --k-ff4a1c3d: #ff4a1c3d; --k-b98a6a: #b98a6a; --k-e0763c: #e0763c; --k-a8938a: #a8938a;
+  --k-ff5a2b: #ff5a2b; --k-f0712b: #f0712b; --k-c98f6b: #c98f6b; --k-ff6a1f: #ff6a1f; --k-ff6a1f66: #ff6a1f66; --k-ff6a1f33: #ff6a1f33; --k-ef7a2a: #ef7a2a; --k-ff6a33: #ff6a33;
+  --k-ff6a3326: #ff6a3326; --k-ff6a3366: #ff6a3366; --k-ff6a332e: #ff6a332e; --k-ff6a331f: #ff6a331f; --k-ff6a3d: #ff6a3d; --k-f27a3d: #f27a3d; --k-c39a7c: #c39a7c; --k-ff7a4d: #ff7a4d;
+  --k-c0a086: #c0a086; --k-ff8a3d: #ff8a3d; --k-ff8a55: #ff8a55; --k-d9ab8a: #d9ab8a; --k-e0a98a: #e0a98a; --k-ff9a5c: #ff9a5c; --k-e2b23b: #e2b23b; --k-ffa066: #ffa066; --k-ffa274: #ffa274;
+  --k-ffab80: #ffab80; --k-dcbd9f: #dcbd9f; --k-ffb08a80: #ffb08a80; --k-e6c7a6: #e6c7a6; --k-ffc3a3: #ffc3a3; --k-ffc79a8c: #ffc79a8c; --k-ffc9a3: #ffc9a3; --k-ecd3b9: #ecd3b9;
+  --k-efd6bc: #efd6bc; --k-f0d9c4: #f0d9c4; --k-f1d9c6: #f1d9c6; --k-f3d9bf: #f3d9bf; --k-ffd9a0: #ffd9a0; --k-ffd9b8: #ffd9b8; --k-ffe0b0: #ffe0b0; --k-ffe7c4: #ffe7c4; --k-ffe9cf: #ffe9cf;
+  --k-ffeedd: #ffeedd; --k-fff0dd: #fff0dd; --k-fff3e0: #fff3e0;
+}
+body.gilded { --tint: 78; --vivid: 0.6; --lift: 0.08; --shade: 264; --deep: 0.45;
+  --lake: url('../assets/gilded-lake.webp'); --street: url('../assets/gilded-street.webp'); --wordmark: url('../assets/gilded-wordmark.png'); --gate: url('../assets/gilded-gate.png'); --header: var(--street);
+  --leaf1: #ffd98a; --leaf2: #b9822a; --leaf3: #f2b950; --leaf4: #8f6420; }
+body.winter { --tint: 246; --vivid: 0.66; --lift: 0.08; --shade: 262; --deep: 1.1;
+  --lake: url('../assets/winter-lake.webp'); --street: url('../assets/winter-street.webp'); --wordmark: url('../assets/winter-wordmark.png'); --gate: url('../assets/winter-gate.png'); --header: var(--street);
+  --leaf1: #f6fbff; --leaf2: #8fbcf5; --leaf3: #cfe6ff; --leaf4: #6b9fe0; }
+body:is(.gilded, .winter) {
+  --k-0f0708a6: oklch(from #0f0708a6 l calc(c * var(--deep)) var(--shade)); --k-0d0809d9: oklch(from #0d0809d9 l calc(c * var(--deep)) var(--shade));
+  --k-0e0808: oklch(from #0e0808 l calc(c * var(--deep)) var(--shade)); --k-14060a8c: oklch(from #14060a8c l calc(c * var(--deep)) var(--shade));
+  --k-0d0a0bcc: oklch(from #0d0a0bcc l calc(c * var(--deep)) var(--shade)); --k-0f0a0ba6: oklch(from #0f0a0ba6 l calc(c * var(--deep)) var(--shade));
+  --k-0f0a0b: oklch(from #0f0a0b l calc(c * var(--deep)) var(--shade)); --k-0f0b0c: oklch(from #0f0b0c l calc(c * var(--deep)) var(--shade));
+  --k-0f0b0ce6: oklch(from #0f0b0ce6 l calc(c * var(--deep)) var(--shade)); --k-0f0b0c99: oklch(from #0f0b0c99 l calc(c * var(--deep)) var(--shade));
+  --k-0f0b0c26: oklch(from #0f0b0c26 l calc(c * var(--deep)) var(--shade)); --k-0f0b0ccc: oklch(from #0f0b0ccc l calc(c * var(--deep)) var(--shade));
+  --k-0f0b0cc7: oklch(from #0f0b0cc7 l calc(c * var(--deep)) var(--shade)); --k-0f0b0cd9: oklch(from #0f0b0cd9 l calc(c * var(--deep)) var(--shade));
+  --k-0f0b0c66: oklch(from #0f0b0c66 l calc(c * var(--deep)) var(--shade)); --k-120a0bd9: oklch(from #120a0bd9 l calc(c * var(--deep)) var(--shade));
+  --k-120a0bf0: oklch(from #120a0bf0 l calc(c * var(--deep)) var(--shade)); --k-120a0b00: oklch(from #120a0b00 l calc(c * var(--deep)) var(--shade));
+  --k-120c0b: oklch(from #120c0b l calc(c * var(--deep)) var(--shade)); --k-120c0cf2: oklch(from #120c0cf2 l calc(c * var(--deep)) var(--shade));
+  --k-130c0ddb: oklch(from #130c0ddb l calc(c * var(--deep)) var(--shade)); --k-140c0ce0: oklch(from #140c0ce0 l calc(c * var(--deep)) var(--shade));
+  --k-120d0ef2: oklch(from #120d0ef2 l calc(c * var(--deep)) var(--shade)); --k-140c0ef7: oklch(from #140c0ef7 l calc(c * var(--deep)) var(--shade));
+  --k-140c0eeb: oklch(from #140c0eeb l calc(c * var(--deep)) var(--shade)); --k-160c0ddb: oklch(from #160c0ddb l calc(c * var(--deep)) var(--shade));
+  --k-120e10d9: oklch(from #120e10d9 l calc(c * var(--deep)) var(--shade)); --k-120e10ee: oklch(from #120e10ee l calc(c * var(--deep)) var(--shade));
+  --k-150d0dcc: oklch(from #150d0dcc l calc(c * var(--deep)) var(--shade)); --k-1d0b03: oklch(from #1d0b03 l calc(c * var(--deep)) var(--shade));
+  --k-170e0eb3: oklch(from #170e0eb3 l calc(c * var(--deep)) var(--shade)); --k-170f11f2: oklch(from #170f11f2 l calc(c * var(--deep)) var(--shade));
+  --k-170f11f5: oklch(from #170f11f5 l calc(c * var(--deep)) var(--shade)); --k-17100f: oklch(from #17100f l calc(c * var(--deep)) var(--shade));
+  --k-17100ff5: oklch(from #17100ff5 l calc(c * var(--deep)) var(--shade)); --k-171011: oklch(from #171011 l calc(c * var(--deep)) var(--shade));
+  --k-1a100fe6: oklch(from #1a100fe6 l calc(c * var(--deep)) var(--shade)); --k-1a1011e0: oklch(from #1a1011e0 l calc(c * var(--deep)) var(--shade));
+  --k-1a101166: oklch(from #1a101166 l calc(c * var(--deep)) var(--shade)); --k-1b1013c4: oklch(from #1b1013c4 l calc(c * var(--deep)) var(--shade));
+  --k-1c100ff2: oklch(from #1c100ff2 l calc(c * var(--deep)) var(--shade)); --k-171214: oklch(from #171214 l calc(c * var(--deep)) var(--shade));
+  --k-1d100ce6: oklch(from #1d100ce6 l calc(c * var(--deep)) var(--shade)); --k-1d100c: oklch(from #1d100c l calc(c * var(--deep)) var(--shade));
+  --k-1b1214: oklch(from #1b1214 l calc(c * var(--deep)) var(--shade)); --k-1d1211f2: oklch(from #1d1211f2 l calc(c * var(--deep)) var(--shade));
+  --k-1d1211eb: oklch(from #1d1211eb l calc(c * var(--deep)) var(--shade)); --k-25100ff0: oklch(from #25100ff0 l calc(c * var(--deep)) var(--shade));
+  --k-231615: oklch(from #231615 l calc(c * var(--deep)) var(--shade)); --k-24161ad6: oklch(from #24161ad6 l calc(c * var(--deep)) var(--shade));
+  --k-261716f5: oklch(from #261716f5 l calc(c * var(--deep)) var(--shade)); --k-2a1a1c: oklch(from #2a1a1c l calc(c * var(--deep)) var(--shade));
+  --k-2b1a19: oklch(from #2b1a19 l calc(c * var(--deep)) var(--shade)); --k-2a1b1f8c: oklch(from #2a1b1f8c l calc(c * var(--deep)) var(--shade));
+  --k-35201fe6: oklch(from #35201fe6 l calc(c * var(--deep)) var(--shade)); --k-35201f: oklch(from #35201f l calc(c * var(--deep)) var(--shade));
+  --k-3a1f17: oklch(from #3a1f17 l calc(c * var(--deep)) var(--shade)); --k-481210f0: oklch(from #481210f0 l calc(c * var(--deep)) var(--shade));
+  --k-3a262896: oklch(from #3a262896 l calc(c * var(--deep)) var(--shade)); --k-40251d: oklch(from #40251d l calc(c * var(--deep)) var(--shade));
+  --k-4a2416: oklch(from #4a2416 l calc(c * var(--deep)) var(--shade)); --k-5a180f55: oklch(from #5a180f55 l calc(c * var(--vivid)) var(--tint));
+  --k-4a2c24: oklch(from #4a2c24 l calc(c * var(--vivid)) var(--tint)); --k-55271a: oklch(from #55271a l calc(c * var(--vivid)) var(--tint));
+  --k-5a2316e0: oklch(from #5a2316e0 l calc(c * var(--vivid)) var(--tint)); --k-55291a: oklch(from #55291a l calc(c * var(--vivid)) var(--tint));
+  --k-6b2d18: oklch(from #6b2d18 l calc(c * var(--vivid)) var(--tint)); --k-7d1220: oklch(from #7d1220 l calc(c * var(--vivid)) var(--tint));
+  --k-6b3323: oklch(from #6b3323 l calc(c * var(--vivid)) var(--tint)); --k-6b332399: oklch(from #6b332399 l calc(c * var(--vivid)) var(--tint));
+  --k-7d2208: oklch(from #7d2208 l calc(c * var(--vivid)) var(--tint)); --k-5d403e: oklch(from #5d403e l calc(c * var(--vivid)) var(--tint));
+  --k-6b3a2c: oklch(from #6b3a2c l calc(c * var(--vivid)) var(--tint)); --k-7a2f1e: oklch(from #7a2f1e l calc(c * var(--vivid)) var(--tint));
+  --k-7a3a20: oklch(from #7a3a20 l calc(c * var(--vivid)) var(--tint)); --k-8a3a1c: oklch(from #8a3a1c l calc(c * var(--vivid)) var(--tint));
+  --k-8f4024: oklch(from #8f4024 l calc(c * var(--vivid)) var(--tint)); --k-96421f: oklch(from #96421f l calc(c * var(--vivid)) var(--tint));
+  --k-a8431f: oklch(from #a8431f calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-b8321a: oklch(from #b8321a calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-c22d08: oklch(from #c22d08 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-c2331a: oklch(from #c2331a calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-c2331a66: oklch(from #c2331a66 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-c2441f: oklch(from #c2441f calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-c2441f73: oklch(from #c2441f73 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-c2441f80: oklch(from #c2441f80 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-c2441f99: oklch(from #c2441f99 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-d3301c1f: oklch(from #d3301c1f calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-f01a08: oklch(from #f01a08 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-e2401f: oklch(from #e2401f calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-e8380d: oklch(from #e8380d calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-d9542b: oklch(from #d9542b calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-e2502b: oklch(from #e2502b calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ff3b30: oklch(from #ff3b30 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ff4a1c55: oklch(from #ff4a1c55 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ff4a1c: oklch(from #ff4a1c calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ff4a1c66: oklch(from #ff4a1c66 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ff4a1c3d: oklch(from #ff4a1c3d calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-b98a6a: oklch(from #b98a6a calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-e0763c: oklch(from #e0763c calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-a8938a: oklch(from #a8938a calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ff5a2b: oklch(from #ff5a2b calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-f0712b: oklch(from #f0712b calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-c98f6b: oklch(from #c98f6b calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ff6a1f: oklch(from #ff6a1f calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ff6a1f66: oklch(from #ff6a1f66 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ff6a1f33: oklch(from #ff6a1f33 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ef7a2a: oklch(from #ef7a2a calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ff6a33: oklch(from #ff6a33 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ff6a3326: oklch(from #ff6a3326 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ff6a3366: oklch(from #ff6a3366 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ff6a332e: oklch(from #ff6a332e calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ff6a331f: oklch(from #ff6a331f calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ff6a3d: oklch(from #ff6a3d calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-f27a3d: oklch(from #f27a3d calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-c39a7c: oklch(from #c39a7c calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ff7a4d: oklch(from #ff7a4d calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-c0a086: oklch(from #c0a086 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ff8a3d: oklch(from #ff8a3d calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ff8a55: oklch(from #ff8a55 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-d9ab8a: oklch(from #d9ab8a calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-e0a98a: oklch(from #e0a98a calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ff9a5c: oklch(from #ff9a5c calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-e2b23b: oklch(from #e2b23b calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ffa066: oklch(from #ffa066 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint)); --k-ffa274: oklch(from #ffa274 calc(l + var(--lift)) calc(c * var(--vivid)) var(--tint));
+  --k-ffab80: oklch(from #ffab80 l calc(c * var(--vivid)) var(--tint)); --k-dcbd9f: oklch(from #dcbd9f l calc(c * var(--vivid)) var(--tint));
+  --k-ffb08a80: oklch(from #ffb08a80 l calc(c * var(--vivid)) var(--tint)); --k-e6c7a6: oklch(from #e6c7a6 l calc(c * var(--vivid)) var(--tint));
+  --k-ffc3a3: oklch(from #ffc3a3 l calc(c * var(--vivid)) var(--tint)); --k-ffc79a8c: oklch(from #ffc79a8c l calc(c * var(--vivid)) var(--tint));
+  --k-ffc9a3: oklch(from #ffc9a3 l calc(c * var(--vivid)) var(--tint)); --k-ecd3b9: oklch(from #ecd3b9 l calc(c * var(--vivid)) var(--tint));
+  --k-efd6bc: oklch(from #efd6bc l calc(c * var(--vivid)) var(--tint)); --k-f0d9c4: oklch(from #f0d9c4 l calc(c * var(--vivid)) var(--tint));
+  --k-f1d9c6: oklch(from #f1d9c6 l calc(c * var(--vivid)) var(--tint)); --k-f3d9bf: oklch(from #f3d9bf l calc(c * var(--vivid)) var(--tint));
+  --k-ffd9a0: oklch(from #ffd9a0 l calc(c * var(--vivid)) var(--tint)); --k-ffd9b8: oklch(from #ffd9b8 l calc(c * var(--vivid)) var(--tint));
+  --k-ffe0b0: oklch(from #ffe0b0 l calc(c * var(--vivid)) var(--tint)); --k-ffe7c4: oklch(from #ffe7c4 l calc(c * var(--vivid)) var(--tint));
+  --k-ffe9cf: oklch(from #ffe9cf l calc(c * var(--vivid)) var(--tint)); --k-ffeedd: oklch(from #ffeedd l calc(c * var(--vivid)) var(--tint));
+  --k-fff0dd: oklch(from #fff0dd l calc(c * var(--vivid)) var(--tint)); --k-fff3e0: oklch(from #fff3e0 l calc(c * var(--vivid)) var(--tint));
+}

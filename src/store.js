@@ -10,7 +10,7 @@ const perService = (v, ok) => (v && typeof v === 'object' ? Object.fromEntries(O
 const num = (n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 100000;
 const whole = (n) => (Number.isInteger(n) && n >= 0 && n < 1e12 ? n : 0);
 const CLEAN = {
-  theme: (v) => (['desk', 'dark', 'light', 'system'].includes(v) ? v : undefined),
+  theme: (v) => (['desk', 'gilded', 'winter', 'dark', 'light', 'system'].includes(v) ? v : undefined),
   uiMode: (v) => (v === 'work' || v === 'compact' ? v : undefined),
   workBounds: (v) => (v && num(v.x) && num(v.y) && num(v.width) && num(v.height) && v.width >= 300 && v.height >= 300 ? { x: Math.round(v.x), y: Math.round(v.y), width: Math.round(v.width), height: Math.round(v.height) } : undefined),
   model: (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9._-]{2,59}$/.test(v.trim()) ? v.trim() : undefined),

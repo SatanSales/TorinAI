@@ -30,7 +30,7 @@ const KEY_PAGE = byId('gemini').page;
 const BAR_W = 906, BAR_H = 410;
 const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
 const BG = '#0f0b0c';
-const TITLE = { desk: { color: '#2b1a19', symbolColor: '#fff3e0' }, dark: { color: '#202020', symbolColor: '#f3f3f3' }, light: { color: '#f3f3f3', symbolColor: '#1b1b1b' } }; // the bar behind minimize / close, same as polish.css
+const TITLE = { desk: { color: '#2b1a19', symbolColor: '#fff3e0' }, gilded: { color: '#1c1f25', symbolColor: '#fff3e0' }, winter: { color: '#171f2e', symbolColor: '#f0f6ff' }, dark: { color: '#202020', symbolColor: '#f3f3f3' }, light: { color: '#f3f3f3', symbolColor: '#1b1b1b' } }; // the bar behind minimize / close, same as polish.css
 
 function lockDownEverything(getUi, may) {
   app.on('web-contents-created', (_e, wc) => {
@@ -102,9 +102,10 @@ function createApp(options = {}) {
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromUi(e)) return; try { fn(...a); } catch {} });
   const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!fromUi(e)) throw new Error('not allowed'); return fn(...a); });
   const isDark = () => { const t = store.get().theme; return t === 'system' ? nativeTheme.shouldUseDarkColors : t !== 'light'; };
-  const look = () => (store.get().theme === 'desk' ? 'desk' : isDark() ? 'dark' : 'light');
+  const pixel = (t) => ['desk', 'gilded', 'winter'].includes(t); // the three picture themes: autumn, gold and winter
+  const look = () => { const t = store.get().theme; return pixel(t) ? t : isDark() ? 'dark' : 'light'; };
   const showTheme = () => { send('theme', look()); if (work && !work.isDestroyed()) work.setTitleBarOverlay({ ...TITLE[look()], height: 46 }); };
-  const sendTheme = () => { const t = store.get().theme; nativeTheme.themeSource = t === 'desk' ? 'dark' : t; showTheme(); };
+  const sendTheme = () => { const t = store.get().theme; nativeTheme.themeSource = pixel(t) ? 'dark' : t; showTheme(); };
   const active = () => { const s = store.get().service; return keys.has(s) ? s : (PROVIDERS.find((p) => keys.has(p.id)) || { id: s }).id; };
   const modelOf = (id) => (id === 'gemini' ? store.get().model || DEFAULT_MODEL : (store.get().models || {})[id] || byId(id).model || '');
   const setModel = (id, m) => { if (id === 'gemini') store.set({ model: m }); else if (okModel(m)) store.set({ models: { ...(store.get().models || {}), [id]: m } }); };
@@ -154,7 +155,7 @@ function createApp(options = {}) {
       store.set({ uiMode: 'work' });
       const fresh = !work || work.isDestroyed(); if (fresh) createWork();
       const show = () => { if (work.isMinimized()) work.restore(); work.show(); work.focus(); if (bar && !bar.isDestroyed() && !guide.active()) bar.hide(); work.webContents.send('shown'); if (view) work.webContents.send('view', view); };
-      if (fresh && store.get().theme === 'desk') work.once('show', () => work.maximize());
+      if (fresh && pixel(store.get().theme)) work.once('show', () => work.maximize());
       fresh ? work.once('ready-to-show', show) : show();
     } else {
       store.set({ uiMode: 'compact' });

@@ -33,13 +33,13 @@
     crown(470, 18, 60, 900); crown(420, 0, 46, 420); crown(2, 80, 40, 620); crown(16, 170, 34, 420);
     return cv.toDataURL('image/png');
   }
-  const paint = () => { let own; try { own = localStorage.getItem('torin-bg'); } catch {} body.style.setProperty('--art', own ? `url("${own}")` : `url("../assets/background.png"), url("${art()}")`); };
+  const paint = () => { let own; try { own = localStorage.getItem('torin-bg'); } catch {} body.style.setProperty('--art', own ? `url("${own}")` : `var(--lake), url("${art()}")`); };
   paint();
 
   // ---------- the name banner and header ----------
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const head = $('head'), main = $('main'), h1 = head.querySelector('h1');
-  const brand = el('div', 'tbrand', `${'<svg class="torii" viewBox="0 0 14 12" aria-hidden="true" style="width:42px;height:36px;stroke:none;fill:#ff5a2b" shape-rendering="crispEdges"><path d="M0 0h2v1h10V0h2v2h-1v1H1V2H0zM2 5h10v1.6H2zM3 3h2v9H3zM9 3h2v9H9zM6 3h2v2H6z"/></svg>'}${pix('TorinAI_', 3)}<i></i><span>Windows AI Assistant</span>`);
+  const brand = el('div', 'tbrand', `${'<svg class="torii" viewBox="0 0 14 12" aria-hidden="true" style="width:42px;height:36px;stroke:none;fill:var(--k-ff5a2b)" shape-rendering="crispEdges"><path d="M0 0h2v1h10V0h2v2h-1v1H1V2H0zM2 5h10v1.6H2zM3 3h2v9H3zM9 3h2v9H9zM6 3h2v2H6z"/></svg>'}${pix('TorinAI_', 3)}<i></i><span>Windows AI Assistant</span>`);
   head.prepend(brand);
   const chead = el('div', 'chead', `<button type="button" id="tburger" aria-label="Show or hide the sidebar" title="Sidebar (Ctrl+B)">${svg('M4 6h16M4 12h16M4 18h16')}</button><span id="ctitle"></span><span id="cmode"></span><i id="cdot"></i>`);
   main.insertBefore(chead, $('view'));
@@ -52,13 +52,14 @@
   }
   for (const node of [h1, statusEl]) new MutationObserver(titles).observe(node, { childList: true, characterData: true, subtree: true, attributes: true });
   titles();
-  // ---------- a gust of pixel leaves when you start a new conversation; it blows over once and is gone ----------
-  $('newconv').addEventListener('click', () => {
+  // ---------- a gust of pixel leaves when you start a new conversation or pick a pixel theme; it blows over once and is gone ----------
+  window.leafGust = () => {
     if (!body.classList.contains('desk') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     $('leaves')?.remove(); const r = (a, b) => a + Math.random() * (b - a);
-    const box = el('div', 'leaves', Array.from({ length: 16 }, (_, i) => `<svg viewBox="0 0 9 9" shape-rendering="crispEdges" style="--x:${r(-20, 85).toFixed()}%;--s:${[14, 18, 18, 27][i % 4]}px;--go:${r(120, 420).toFixed()}px;--t:${r(1.8, 3).toFixed(2)}s;--d:${r(0, .7).toFixed(2)}s;--c:${['#ff5a2b', '#c22d08', '#ff8a3d', '#e8380d'][i % 4]}"><path d="M4 0h1v2h1v1h1V2h1v2h1v1H8v1H7v1H5v2H4V7H2V6H1V5H0V4h1V2h1v1h1V2h1z"/></svg>`).join('')); box.setAttribute('aria-hidden', 'true');
-    main.prepend(box); setTimeout(() => box.remove(), 4000);
-  });
+    const box = el('div', 'leaves', Array.from({ length: 16 }, (_, i) => `<svg viewBox="0 0 9 9" shape-rendering="crispEdges" style="--x:${r(-20, 85).toFixed()}%;--s:${[14, 18, 18, 27][i % 4]}px;--go:${r(120, 420).toFixed()}px;--t:${r(1.8, 3).toFixed(2)}s;--d:${r(0, .7).toFixed(2)}s;--c:var(--leaf${i % 4 + 1})"><path d="M4 0h1v2h1v1h1V2h1v2h1v1H8v1H7v1H5v2H4V7H2V6H1V5H0V4h1V2h1v1h1V2h1z"/></svg>`).join('')); box.setAttribute('aria-hidden', 'true');
+    (body.classList.contains('low') ? card : main).prepend(box); setTimeout(() => box.remove(), 4000);
+  };
+  $('newconv').addEventListener('click', () => window.leafGust());
   // the send arrow in the TorinAI look
   const sp = $('send').querySelector('path'); const syncArrow = () => sp.setAttribute('d', body.classList.contains('desk') ? 'M3 11.5 21 3l-7 18-3-7.5zM11 13.5 21 3' : 'M12 19V5M5 12l7-7 7 7');
   new MutationObserver(syncArrow).observe(body, { attributes: true, attributeFilter: ['class'] }); syncArrow();

@@ -18,7 +18,7 @@ function addMsg(text, kind, pics) {
   if (pics && pics.length) { const box = document.createElement('div'); box.className = 'pics'; for (const p of pics) { const im = document.createElement('img'); im.alt = 'picture you sent'; im.src = p.url; box.appendChild(im); } el.appendChild(box); }
   if (el.classList.contains('bot')) setAnswer(el, String(text ?? '')); else el.appendChild(document.createTextNode(String(text ?? '')));
   log.appendChild(el); while (log.children.length > 200) log.firstChild.remove();
-  if (kind === 'user') stick = true;
+  if (kind === 'user') stick = true; else if (kind === 'err') raise();
   log.style.display = 'flex'; welcome(); follow(); fit(); return el;
 }
 // an answer: its words are kept as they came (for Copy) and shown neatly
@@ -76,7 +76,7 @@ window.api.on('chat', (m) => {
   if (m.state === 'user') {
     const pics = (Array.isArray(m.images) ? m.images : []).filter((i) => /^[A-Za-z0-9+/]+={0,2}$/.test(i.data)).map((i) => ({ url: 'data:image/' + (i.data.startsWith('/9j/') ? 'jpeg' : i.data.startsWith('R0lG') ? 'gif' : i.data.startsWith('UklG') ? 'webp' : 'png') + ';base64,' + i.data }));
     lastSent = { text: pics.length && m.text === '(picture)' ? '' : m.text, pics: m.images || [] };
-    addMsg(m.text, 'user', pics); pending = addMsg('Thinking…', 'bot pending'); setBusy(true);
+    raise(); addMsg(m.text, 'user', pics); pending = addMsg('Thinking…', 'bot pending'); setBusy(true);
   } else if (m.state === 'history') { clearLog(); setBusy(false); for (const h of m.items || []) { const el = addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (h.kind !== 'user') answerButtons(el); } if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); } }
   else if (m.state === 'busy') { setBusy(true); }
   else if (m.state === 'update') { // a short note on what is being done, above the answer; it is not kept with the chat
@@ -185,7 +185,7 @@ const goLayout = (name) => window.api.layout(name);
 $('expand').onclick = () => goLayout('work');
 $('gear').onclick = goSettings;
 $('stop').onclick = () => { window.api.cancel(); cmd.focus(); };
-let setView = () => {}, toggleSide = () => {};
+let setView = () => {}, toggleSide = () => {}, applySide = () => {}, raise = () => {};
 document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
@@ -205,7 +205,7 @@ if (work) {
   card.append($('side'), main, rail);
   const TITLES = { chat: 'Conversation', settings: 'Settings', utils: 'Utilities' };
   setView = (name) => {
-    body.dataset.view = name;
+    body.dataset.view = name; applySide();
     $('head').querySelector('h1').textContent = TITLES[name] || 'Conversation';
     document.querySelectorAll('#side [data-view]').forEach((b) => (b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     settings.style.display = name === 'settings' ? 'flex' : 'none';
@@ -214,7 +214,11 @@ if (work) {
   };
   document.querySelectorAll('#side [data-view]').forEach((b) => (b.onclick = () => { if (b.dataset.view === 'utils') window.drawUtilities(true); setView(b.dataset.view); }));
   let collapsed = false; try { collapsed = localStorage.getItem('torin-side') === '1'; } catch {}
-  const applySide = () => { const c = collapsed || window.innerWidth < 760; body.classList.toggle('collapsed', c); $('sidetoggle').setAttribute('aria-expanded', String(!c)); };
+  // the three lines fold the menu and the conversation down, so the picture is free; only the conversation's name and the message box stay.
+  // Settings and Utilities stay open while the menu is folded, and so does a conversation that still needs a key. A question or a problem brings everything back up.
+  applySide = () => { const c = collapsed || window.innerWidth < 760; body.classList.toggle('collapsed', c); body.classList.toggle('low', collapsed && window.innerWidth >= 760 && body.classList.contains('desk') && body.dataset.view === 'chat' && !(ready && !hasKey)); $('sidetoggle').setAttribute('aria-expanded', String(!c)); };
+  raise = () => { if (body.classList.contains('low')) toggleSide(); };
+  $('main').addEventListener('transitionend', (e) => { if (e.target === $('main') && e.propertyName === 'height') follow(); });
   toggleSide = () => { collapsed = !body.classList.contains('collapsed'); try { localStorage.setItem('torin-side', collapsed ? '1' : '0'); } catch {} if (!collapsed && window.innerWidth < 760) body.classList.remove('collapsed'); else applySide(); };
   $('sidetoggle').onclick = toggleSide; window.addEventListener('resize', applySide); applySide();
   $('newconv').onclick = () => { window.api.newChat(); setView('chat'); cmd.focus(); };
@@ -253,7 +257,7 @@ const keyState = (text, cls) => { const s = $('keystate'); s.textContent = text;
 const option = (sel, value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; sel.appendChild(o); };
 const nameOf = (id) => (current.saved || []).concat(services).find((s) => s.id === id)?.name || 'the service';
 function showKey(s) {
-  current = s; hasKey = !!s.hasKey; ready = true;
+  current = s; hasKey = !!s.hasKey; ready = true; applySide();
   if (hasKey && statusEl.dataset.s === 'approval') setStatus('ready');
   keyState(hasKey ? 'You are all set. TorinAI is using your ' + nameOf(s.service) + ' key' + (s.encrypted ? '.' : ', for this session only (Windows encryption is not available).') : s.locked && s.locked.length ? '' : 'No key yet.', hasKey ? 'good' : s.locked && s.locked.length ? 'bad' : '');
   if (s.locked && s.locked.length) $('keystate').textContent += (hasKey ? ' ' : '') + 'Windows can no longer unlock your saved ' + s.locked.join(' and ') + ' key. This happens after a new PC or a new Windows account. Paste it again.';
@@ -304,7 +308,7 @@ window.api.on('key', showKey);
 window.api.on('view', (v) => { if (work && v === 'guide') { const go = () => window.utils.open('guide'); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); } if (work && v === 'settings') { setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
 $('quit').onclick = () => window.api.quit();
 window.api.getSettings().then((s) => { $('theme').value = s.theme; $('savechats').checked = s.saveChats && s.encrypted; if (!s.encrypted) { $('savechats').disabled = true; $('chatnote').textContent = 'Chats cannot be saved, because Windows encryption is not available for this account.'; } window.appVersion = s.version; services = s.services || []; for (const x of services) option($('service'), x.id, x.name + (x.cost ? ' (' + (x.cost === 'free' ? 'has a free plan' : 'paid') + ')' : '')); showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey && body.dataset.view !== 'utils') setView('settings'); }).catch(() => {});
-window.api.on('theme', (t) => { body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', t === 'desk'); welcome(); fit(); });
+window.api.on('theme', (t) => { body.classList.toggle('light', t === 'light'); const art = ['desk', 'gilded', 'winter'].includes(t), was = body.dataset.look; body.classList.toggle('desk', art); for (const n of ['gilded', 'winter']) body.classList.toggle(n, t === n); body.dataset.look = t; if (work) applySide(); welcome(); fit(); if (was && was !== t && art) window.leafGust?.(); });
 if (work) { let t = null; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (!$('welcome').hidden && body.classList.contains('desk')) welcome(); }, 120); }); }
 window.api.on('shown', () => { fit(); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); cmd.focus(); });
 fit();

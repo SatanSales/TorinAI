@@ -34,7 +34,9 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 - `src/store.js`: settings and today's usage counts. No chat text or pictures in it.
 - `src/usage.js` + `ui/usage.js`: "Usage today", now in Settings.
 - `src/preload.js`: bridge to the app's own screens; no call returns the key.
-- `ui/`: `bar.html`, `app.js`, `desk.js`, `deskbar.js`, `background.js`, `theme.css` (the original look), `chat.css`, `polish.css` (loaded last: shared colours, corners, text sizes and states; change the finish here, not in theme.css).
+- `ui/`: `bar.html`, `app.js`, `desk.js`, `deskbar.js`, `background.js`, `theme.css` (the original look), `chat.css`, `polish.css` (loaded last: shared colours, corners, text sizes and states; change the finish here, not in theme.css), `palette.css` (loaded first).
+- The three pixel themes (setting `theme`: `desk` = autumn, `gilded`, `winter`) are one look. All use the class `desk`; `gilded` or `winter` is added to it and turns the colours and swaps the pictures in `ui/palette.css`. Never write a fixed orange in a rule: use `var(--k-...)`, or the other two themes stay orange there. A new pixel theme needs its name in `src/store.js`, `src/main.js` (`pixel`, `TITLE`), `ui/app.js` and `ui/bar.html`, and its pictures in `assets/` (they are the owner's).
+- The three lines fold the menu (class `collapsed`) and, in the pixel themes, the conversation (class `low`). Sending a message or a problem brings both back up; Settings and Utilities always open at full height.
 
 ## Utilities
 New tools go here instead of getting their own button. A utility is one file, `ui/utils/<id>.js`, that calls `utility({ id, name, about, icon, settings, preview, open })`.
