@@ -42,7 +42,8 @@
 
   // ---------- reading aloud ----------
   let reading = null;
-  function hush() { speechSynthesis.cancel(); if (reading) { reading.textContent = 'Read aloud'; reading = null; } }
+  const tell = (what, long = 0) => window.dispatchEvent(new CustomEvent('reading', { detail: { do: what, long } })); // for the character on the command bar
+  function hush() { speechSynthesis.cancel(); if (reading) { tell('stop'); reading.textContent = 'Read aloud'; reading = null; } }
   const voices = () => speechSynthesis.getVoices().filter((v) => v.localService);
   const chosen = () => { let n = ''; try { n = localStorage.getItem('torin-voice') || ''; } catch {} return voices().find((v) => v.name === n) || null; };
   window.readAloud = (text, b) => {
@@ -50,7 +51,7 @@
     if (!voices().length) { say('This PC has no voice installed. Add one in Windows Settings, Time and language, Speech.'); return; }
     reading = b; b.textContent = 'Stop reading';
     const bits = text.match(/[^.!?\n]+[.!?]*\s*/g) || [text]; const v = chosen(); let last;
-    for (const t of bits) { if (!t.trim()) continue; last = new SpeechSynthesisUtterance(t.trim()); if (v) last.voice = v; speechSynthesis.speak(last); }
+    for (const t of bits) { if (!t.trim()) continue; last = new SpeechSynthesisUtterance(t.trim()); if (v) last.voice = v; last.onstart = () => { if (reading === b) tell('start'); }; last.onboundary = (e) => { if (reading === b) tell('word', e.charLength || 5); }; speechSynthesis.speak(last); }
     if (!last) return hush(); last.onend = () => { if (reading === b) hush(); };
   };
   const pick = $('voice');

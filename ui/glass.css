@@ -229,3 +229,10 @@ body.light .gmeter { background-color: rgba(0, 0, 0, .12); box-shadow: none; } b
 /* hints in empty boxes: the grey of the browser is too dark on smoked glass */
 :root:is([data-theme="autumn"], [data-theme="winter"], [data-theme="gilded"]) :is(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
 #audiop .astate b { color: color-mix(in srgb, var(--accent-primary) 78%, #fff); }
+/* the samurai on the command bar (dock-avatar.js): over the panels, under pop-ups, never in the way of a click */
+#avatar { position: absolute; z-index: 20; height: 180px; pointer-events: none; image-rendering: pixelated; transition: opacity .25s; }
+#avatar[hidden] { display: none; }
+#avatar.aside { opacity: .22; }
+/* his place at the right stays free of words */
+body.desk.work.hasavatar #view > #log { padding-right: max(112px, calc((100% - 740px) / 2)); }
+body.desk.hasavatar:not(.work):not(.vert):not(.mini) #panel > #log:not(:empty) { padding-right: 112px; }
