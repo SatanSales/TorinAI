@@ -23,7 +23,7 @@ jobs:
           node-version: 26
       - run: npm install
       # when a step fails, its last words also go on the run's front page, where they can be read without signing in
-      - run: npm test 2>&1 | tee step.log || { grep -E '✖|Error|expected|actual' step.log | head -8 | sed 's/^/::error::/'; exit 1; }
+      - run: npm test 2>&1 | tee "$RUNNER_TEMP/step.log" || { grep -E '✖|Error|expected|actual' "$RUNNER_TEMP/step.log" | head -8 | sed 's/^/::error::/'; exit 1; }
         shell: bash
         env:
           ELECTRON_EXE: none
@@ -37,15 +37,15 @@ jobs:
       - name: Build the installer
         if: steps.v.outputs.new == 'yes'
         shell: bash
-        run: npm run dist -- -c.win.signAndEditExecutable=true 2>&1 | tee step.log || { tail -8 step.log | sed 's/^/::error::/'; exit 1; }
+        run: npm run dist -- -c.win.signAndEditExecutable=true 2>&1 | tee "$RUNNER_TEMP/step.log" || { tail -8 "$RUNNER_TEMP/step.log" | sed 's/^/::error::/'; exit 1; }
       - name: Build a pretend old version to update from
         if: steps.v.outputs.new == 'yes'
         shell: bash
-        run: npm run dist -- -c.win.signAndEditExecutable=true -c.extraMetadata.version=0.0.1 -c.directories.output=dist-old 2>&1 | tee step.log || { tail -8 step.log | sed 's/^/::error::/'; exit 1; }
+        run: npm run dist -- -c.win.signAndEditExecutable=true -c.extraMetadata.version=0.0.1 -c.directories.output=dist-old 2>&1 | tee "$RUNNER_TEMP/step.log" || { tail -8 "$RUNNER_TEMP/step.log" | sed 's/^/::error::/'; exit 1; }
       - name: Does an installed copy update itself?
         if: steps.v.outputs.new == 'yes'
         shell: bash
-        run: node test/harness/update-check.js dist-old dist 2>&1 | tee step.log || { tail -8 step.log | sed 's/^/::error::/'; exit 1; }
+        run: node test/harness/update-check.js dist-old dist 2>&1 | tee "$RUNNER_TEMP/step.log" || { tail -8 "$RUNNER_TEMP/step.log" | sed 's/^/::error::/'; exit 1; }
       - name: Publish the release
         if: steps.v.outputs.new == 'yes'
         shell: bash
