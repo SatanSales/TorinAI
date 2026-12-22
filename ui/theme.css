@@ -308,7 +308,6 @@ body.desk:not(.work):not(.vert):not(.mini) #bfoot { display: block; position: ab
 #side, #head, #rail { display: none; }
 body.work { background: var(--bg); height: 100vh; overflow: hidden; font-size: 13.5px; }
 body.work #card { margin: 0; height: 100vh; border: 0; border-radius: 0; padding: 0; background: var(--bg); cursor: default; display: grid; grid-template-columns: 232px minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); }
-body.work.collapsed #card { grid-template-columns: 56px minmax(0, 1fr) auto; }
 body.work #panel { display: none; }
 body.work #side { display: flex; flex-direction: column; gap: 2px; background: var(--side); border-right: 1px solid var(--line); padding: 8px; min-height: 0; color: var(--text); -webkit-app-region: drag; }
 #side button { -webkit-app-region: no-drag; justify-content: flex-start; border-color: transparent; height: 34px; gap: 10px; padding: 0 10px; color: var(--dim); width: 100%; flex: none; overflow: hidden; white-space: nowrap; }
@@ -329,9 +328,7 @@ body.work #side { display: flex; flex-direction: column; gap: 2px; background: v
 #cmenu button[data-a="delete"] { color: #ff8a80; }
 body.light #cmenu button[data-a="delete"] { color: #b3261e; }
 #cmenu kbd { opacity: .6; }
-body.collapsed #side .t, body.collapsed #side h5, body.collapsed #convs, body.collapsed #side kbd { display: none; }
-body.collapsed #side .navs { flex: 1; }
-body.collapsed #side button { justify-content: center; padding: 0; }
+/* the folded sidebar is at the end of polish.css */
 #side .navs { display: flex; flex-direction: column; gap: 2px; }
 #side kbd { margin-left: auto; }
 
@@ -390,9 +387,8 @@ body.vert #bbtn, body:not(.work) #bpanel { display: none; }
 @media (max-width: 520px) { body:not(.work) #row #bbtn { display: none; } }
 #brtoggle[aria-pressed="true"] { background: var(--surface2); color: var(--text); }
 #brtoggle.live svg { color: var(--info); animation: blink 1s ease-in-out infinite; }
-body.work #card, body.work.collapsed #card { grid-auto-flow: column; }
+body.work #card { grid-auto-flow: column; }
 body.work #card { grid-template-columns: 232px minmax(0, 1fr) auto auto; }
-body.work.collapsed #card { grid-template-columns: 56px minmax(0, 1fr) auto auto; }
 body.work.browsing #head { padding-right: 14px; }
 body.work.browsing.bpover #head { padding-right: 150px; }
 body.browsing #bview { display: none !important; }
@@ -439,10 +435,8 @@ body.desk #card { border-color: var(--line2); }
 #tbrand, #treply, #chead, #tmode, #tclip, #tlook, #usagep, #tsess { display: none; }
 .pix { display: block; flex: none; }
 body.desk.work { background-color: #2a1a1c; background-image: var(--art); background-position: center; background-size: cover; background-repeat: no-repeat; }
-body.desk.work #card, body.desk.work.collapsed #card { border: 0; background: transparent; box-sizing: border-box; padding: 92px 20px 30px; column-gap: 17px; grid-template-columns: minmax(190px, 277px) minmax(0, 1fr) 294px auto; }
-body.desk.work.collapsed #card { grid-template-columns: 64px minmax(0, 1fr) 294px auto; }
+body.desk.work #card { border: 0; background: transparent; box-sizing: border-box; padding: 92px 20px 30px; column-gap: 17px; grid-template-columns: minmax(190px, 277px) minmax(0, 1fr) 294px auto; }
 body.desk.work.nousage #card { grid-template-columns: minmax(190px, 277px) minmax(0, 1fr) auto auto; }
-body.desk.work.nousage.collapsed #card { grid-template-columns: 64px minmax(0, 1fr) auto auto; }
 
 /* title bar */
 body.desk.work #head { position: fixed; top: 0; left: 0; right: 0; height: 47px; z-index: 5; gap: 10px; padding: 0 150px 0 14px; background: var(--titlebar); border: 0; border-bottom: 1px solid #ffffff2e; color: var(--bar-ink); }
@@ -532,9 +526,9 @@ body.desk.work #convs button { background: none; box-shadow: none; }
 body.desk.work #convs button[aria-current] span, body.desk.work #convs button span { text-decoration: underline; text-underline-offset: 4px; color: var(--accent); }
 body.desk.work #convs button[aria-current="true"], body.desk.work #convs button.on { background: #ffffff14; }
 /* a narrow window: slimmer side columns, so the message box stays on one line */
-@media (max-width: 1150px) { body.desk.work:not(.nousage):not(.collapsed) #card { grid-template-columns: 190px minmax(0, 1fr) 224px auto; padding-left: 10px; padding-right: 10px; column-gap: 10px; } body.desk.work:not(.browsing):not(.nousage) #card { padding-right: 0; } body.desk.work #dock #row { column-gap: 3px; padding-left: 6px; padding-right: 6px; } body.desk.work #row #tmode { max-width: 100px; } }
+@media (max-width: 1150px) { body.desk.work:not(.nousage) #card { grid-template-columns: 190px minmax(0, 1fr) 224px auto; padding-left: 10px; padding-right: 10px; column-gap: 10px; } body.desk.work:not(.browsing):not(.nousage) #card { padding-right: 0; } body.desk.work #dock #row { column-gap: 3px; padding-left: 6px; padding-right: 6px; } body.desk.work #row #tmode { max-width: 100px; } }
 /* column edges as in the reference at 1920 wide: 20-296, 315-1587, 1600-1900 (the empty browser column adds one gap) */
-@media (min-width: 1151px) { body.desk.work:not(.browsing):not(.collapsed):not(.nousage) #card { grid-template-columns: minmax(190px, 282px) minmax(0, 1fr) 300px auto; column-gap: 13px; padding-right: 7px; } body.desk.work:not(.browsing):not(.collapsed) #side { margin-right: 6px; } }
+@media (min-width: 1151px) { body.desk.work:not(.browsing):not(.nousage) #card { grid-template-columns: minmax(190px, 282px) minmax(0, 1fr) 300px auto; column-gap: 13px; padding-right: 7px; } body.desk.work:not(.browsing) #side { margin-right: 6px; } }
 .savedkeys { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; }
 .skrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border: 1px solid var(--line2, rgba(128,128,128,.25)); border-radius: 6px; font-size: 12px; }
 .skinfo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; }
