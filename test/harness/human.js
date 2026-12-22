@@ -1,0 +1,117 @@
+// Uses TorinAI the way a person does: real mouse clicks, real key presses and typing (Electron input events) in the real windows,
+// against a FAKE Gemini server on this PC. electron.exe test\harness\human.js <outDir>
+const { app } = require('electron');
+const path = require('path'); const fs = require('fs'); const os = require('os'); const http = require('http');
+const out = process.argv[2] || path.join(os.tmpdir(), 'torin-human'); fs.mkdirSync(out, { recursive: true });
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'torin-hud-')); app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'torin-hup-')));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const save = () => fs.writeFileSync(path.join(out, 'human.json'), JSON.stringify({ total: results.length, failed: results.filter((r) => !r.ok).length, results }, null, 1));
+const rec = (name, ok, detail) => { results.push({ name, ok: !!ok, detail: String(detail == null ? '' : detail).slice(0, 400) }); save(); };
+process.on('uncaughtException', (e) => { rec('CRASH ' + (e && e.stack), false); app.exit(3); });
+process.on('unhandledRejection', (e) => { rec('REJECTION ' + (e && e.stack), false); app.exit(2); });
+app.on('window-all-closed', () => {});
+const KEY = 'AQ.' + 'H'.repeat(50);
+const asked = []; let failNext = 0;
+const server = http.createServer((req, res) => {
+  let body = ''; req.on('data', (c) => (body += c));
+  req.on('end', async () => {
+    if (req.url.startsWith('/v1beta/models?')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"models":[]}'); }
+    const j = JSON.parse(body); asked.push(j);
+    if (failNext > 0) { failNext--; res.writeHead(403, { 'content-type': 'application/json' }); return res.end('{"error":{"message":"no"}}'); }
+    const last = j.contents[j.contents.length - 1], txt = last.parts.map((p) => p.text || '').join(' '), pics = last.parts.filter((p) => p.inlineData).length;
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    const say = (t) => res.write('data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }], usageMetadata: { totalTokenCount: 50 } }) + '\n\n');
+    if (/SLOW/.test(txt)) { for (let i = 0; i < 40 && !res.destroyed; i++) { say(`old answer line ${i}\n`); await sleep(200); } return res.end(); }
+    say(`Answer to "${txt.slice(0, 60)}" with ${pics} pictures. `); await sleep(30); say('End.'); res.end();
+  });
+});
+app.whenReady().then(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { createApp } = require('../../src/main');
+  const ui = createApp({ testBase: 'http://127.0.0.1:' + server.address().port, dataDir, onOpenKeyPage: () => {} });
+  await ui.start(); await sleep(2500);
+  const bar = ui.bar.webContents; let work = null;
+  const J = (wc, c) => Promise.race([wc.executeJavaScript(c, true), sleep(15000).then(() => 'TIMEOUT')]);
+  const shot = async (wc, name) => { try { fs.writeFileSync(path.join(out, name + '.png'), (await wc.capturePage()).toPNG()); } catch {} };
+  const at = (wc, sel) => J(wc, `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); if (!r.width || !r.height) return null; const x = Math.round(r.x + r.width / 2), y = Math.round(r.y + r.height / 2); const top = document.elementFromPoint(x, y); return { x, y, hit: !!top && (e === top || e.contains(top)), over: top ? top.id || top.className || top.tagName : '' }; })()`);
+  const click = async (wc, sel, n = 1) => {
+    const p = await at(wc, sel); if (!p || !p.hit) return false;
+    for (let i = 1; i <= n; i++) { wc.sendInputEvent({ type: 'mouseDown', x: p.x, y: p.y, button: 'left', clickCount: i }); wc.sendInputEvent({ type: 'mouseUp', x: p.x, y: p.y, button: 'left', clickCount: i }); }
+    await sleep(250); return true;
+  };
+  const key = async (wc, keyCode, modifiers = []) => { wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers }); if (keyCode === 'Enter') wc.sendInputEvent({ type: 'char', keyCode: '\r' }); wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers }); await sleep(200); };
+  const type = async (wc, t) => { for (const c of t) wc.sendInputEvent({ type: 'char', keyCode: c }); await sleep(150); };
+  const idle = async (wc, ms = 15000) => { const t0 = Date.now(); await sleep(300); while (Date.now() - t0 < ms) { if ((await J(wc, `!document.body.classList.contains('busy')`)) === true) return true; await sleep(150); } return false; };
+  const log = (wc) => J(wc, `[...document.querySelectorAll('#log .msg')].map((m) => m.className.replace('msg ', '') + '|' + m.textContent)`);
+  const view = (wc) => J(wc, `document.body.dataset.view`);
+  const say = async (wc, t) => { await click(wc, '#cmd'); await type(wc, t); await key(wc, 'Enter'); };
+
+  // first start, no key
+  rec('first start shows the bar', ui.bar.isVisible()); await shot(bar, '01-first');
+  await say(bar, 'hi there'); await sleep(500);
+  rec('Enter without a key asks for a key', (await log(bar)).some((x) => /needs your API key/.test(x)), JSON.stringify(await log(bar)));
+  rec('Add my key can be clicked', await click(bar, '#log .act button')); await sleep(2000);
+  work = ui.work && ui.work.webContents; rec('it opens Settings in the full window', work && (await view(work)) === 'settings'); await shot(work, '02-settings');
+  rec('the key box can be clicked', await click(work, '#keybox')); await type(work, KEY); rec('Check and save can be clicked', await click(work, '#savekey')); await sleep(900);
+  rec('the key is saved', ui.keys.has(), await J(work, `keystate.textContent`));
+  rec('after saving a key the status is no longer "Needs you"', (await J(work, `statusEl.textContent`)) === 'Ready' && (await J(bar, `statusEl.textContent`)) === 'Ready', (await J(work, `statusEl.textContent`)) + '/' + (await J(bar, `statusEl.textContent`)));
+  // full window chat
+  await click(work, '#side [data-view="chat"]'); await say(work, 'first question'); await idle(work);
+  rec('typing and Enter in the full window gets an answer', (await log(work)).some((x) => /Answer to "first question"/.test(x))); await shot(work, '03-chat');
+  // settings button of the bar
+  rec('Compact button works', await click(work, '#compact')); await sleep(600); rec('the bar is back', ui.bar.isVisible() && !ui.work.isVisible());
+  rec('the gear can be clicked', await click(bar, '#gear')); await sleep(800); rec('the gear opens Settings', (await view(work)) === 'settings', await view(work));
+  await click(work, '#side [data-view="chat"]'); await key(work, 'e', ['control']); await sleep(600);
+  await key(bar, ',', ['control']); await sleep(800); rec('Ctrl+comma in the bar opens Settings', ui.work.isVisible() && (await view(work)) === 'settings', await view(work));
+  // new conversation in the middle of an answer
+  await click(work, '#side [data-view="chat"]'); await say(work, 'SLOW please'); await sleep(900);
+  rec('there is a Stop button while it answers', !!(await at(work, '#stop')) && (await at(work, '#stop')).hit); await shot(work, '04-busy');
+  await click(work, '#newconv'); await sleep(900);
+  let l = await log(work); rec('New conversation during an answer leaves an empty conversation', l.length === 1 && /New conversation/.test(l[0]), JSON.stringify(l));
+  await say(work, 'fresh start'); await idle(work); const c = asked[asked.length - 1].contents;
+  rec('the old answer is not carried into the new conversation', c.length === 1 && c[0].role === 'user', JSON.stringify(c).slice(0, 300));
+  // and straight after it, a second question while the old one is still closing
+  await say(work, 'SLOW again'); await sleep(500); await J(work, `(() => { newconv.click(); setTimeout(() => { cmd.value = 'quick one'; cmd.dispatchEvent(new Event('input')); document.getElementById('send').click(); }, 40); })()`);
+  await sleep(1500); l = await log(work); rec('a question sent right after New conversation is answered', l.some((x) => /Answer to "quick one"/.test(x)) && !l.some((x) => /old answer/.test(x)), JSON.stringify(l));
+  // stop
+  await say(work, 'SLOW stop me'); await sleep(900); await click(work, '#stop'); rec('Stop ends the answer', await idle(work, 2500));
+  if (await J(work, `busy`)) { await click(work, '#cmd'); await key(work, 'Escape'); await idle(work); }
+  // reading back while an answer streams
+  await say(work, 'SLOW scroll'); await sleep(4500); await J(work, `log.style.maxHeight = '120px'`); await sleep(300); { const p = await J(work, `(() => { const r = log.getBoundingClientRect(); return { x: Math.round(r.x + 60), y: Math.round(r.y + 40) }; })()`); work.sendInputEvent({ type: 'mouseWheel', x: p.x, y: p.y, deltaX: 0, deltaY: 3000, canScroll: true }); } await sleep(900);
+  const s1 = await J(work, `[log.scrollTop, log.scrollHeight]`); await sleep(1000); const s2 = await J(work, `[log.scrollTop, log.scrollHeight]`); rec('scrolling up while it answers is left alone', s2[1] > s1[1] && s2[0] === s1[0], JSON.stringify([s1, s2])); await J(work, `log.style.maxHeight = ''`); await click(work, '#cmd'); await key(work, 'Escape'); await idle(work);
+  // pictures
+  const mk = `const u = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));`;
+  await J(work, `(() => { ${mk} addFiles([1, 2, 3, 4, 5].map((n) => new File([u], n + '.png', { type: 'image/png' }))); })()`); await sleep(500);
+  rec('choosing 5 pictures keeps 4 and says why', (await J(work, `document.querySelectorAll('#thumbs .th').length`)) === 4 && (await log(work)).some((x) => /up to 4 pictures/.test(x)), JSON.stringify((await log(work)).slice(-2))); await shot(work, '05-thumbs');
+  await say(work, 'four pictures'); await idle(work); rec('they are sent', (await log(work)).some((x) => /with 4 pictures/.test(x)));
+  await J(work, `(() => { ${mk} const big = new Uint8Array(5.5 * 1024 * 1024); big.set(u); addFiles([new File([big], 'photo.png', { type: 'image/png' })]); })()`); await sleep(1500);
+  await say(work, 'big photo'); await idle(work, 20000); rec('a 5.5 MB photo is sent and shown', (await log(work)).some((x) => /big photo.*with 1 pictures/.test(x)) && (await J(work, `document.querySelectorAll('#log .msg.user:last-of-type img, #log .msg.user img').length`)) >= 5, JSON.stringify((await log(work)).slice(-2)));
+  // a long conversation, then an error, then carry on
+  await click(work, '#newconv');
+  for (let i = 0; i < 21; i++) { await J(work, `(() => { cmd.value = 'q${i}'; document.getElementById('send').disabled = false; document.getElementById('send').click(); })()`); await idle(work); }
+  failNext = 1; await say(work, 'this one fails'); await idle(work); await say(work, 'after the error'); const alive = await idle(work, 5000); await sleep(200);
+  rec('after an error in a long conversation it still answers', alive && (await log(work)).some((x) => /Answer to "after the error"/.test(x)), JSON.stringify((await log(work)).slice(-3)));
+  const cc = asked[asked.length - 1].contents; rec('the failed question is not left in the conversation', !JSON.stringify(cc).includes('this one fails') && cc.every((m, i) => m.role === (i % 2 ? 'model' : 'user')), cc.map((m) => m.role[0]).join(''));
+  // the first full window opened in the middle of an answer cannot be tested here (it is already open); the bar mirrors it
+  // themes
+  await click(work, '#side [data-view="settings"]');
+  for (const t of ['light', 'dark', 'desk']) { await J(work, `theme.value = '${t}'; theme.onchange()`); await sleep(500); await shot(work, '06-theme-' + t + '-settings'); await click(work, '#side [data-view="chat"]'); await shot(work, '06-theme-' + t + '-chat'); await click(work, '#side [data-view="settings"]'); }
+  for (const t of ['light', 'dark']) { await J(work, `theme.value = '${t}'; theme.onchange()`); ui.setLayout('compact'); await sleep(700); await shot(bar, '07-bar-' + t); { const h = ui.bar.getBounds().height, c = await J(bar, `card.getBoundingClientRect().height`); rec('no invisible area under the bar (' + t + ')', h - c < 14, h + ' vs ' + c); } ui.setLayout('work'); await sleep(500); }
+  await J(work, `theme.value = 'desk'; theme.onchange()`);
+  // small full window
+  ui.work.unmaximize(); ui.work.setBounds({ x: 60, y: 60, width: 600, height: 480 }); await sleep(700); await click(work, '#side [data-view="chat"]'); await shot(work, '08-small'); rec('in a small window the message box can be used', !!(await at(work, '#cmd')) && (await at(work, '#cmd')).hit);
+  // bar: date popup, shrink, open
+  ui.setLayout('compact'); await sleep(700); await shot(bar, '09-bar'); rec('the bar shows the newest messages when it opens', await J(bar, `log.scrollHeight - log.scrollTop - log.clientHeight < 40`), await J(bar, `log.scrollTop + '/' + log.scrollHeight`)); rec('the clock opens its details', (await click(bar, '#ichip')) && !(await J(bar, `ipop.hidden`))); await shot(bar, '10-clock');
+  await key(bar, 'Escape'); rec('Escape closes the clock details without hiding the bar', ui.bar.isVisible() && (await J(bar, `ipop.hidden`)));
+  await J(bar, `window.pinMini()`); await sleep(500); await shot(bar, '11-mini'); const mb = ui.bar.getBounds(); rec('it shrinks to the logo', mb.width < 200, JSON.stringify(mb));
+  await click(bar, '#logo'); await sleep(500); rec('a click on the logo opens it again', ui.bar.getBounds().width > 800, JSON.stringify(ui.bar.getBounds()));
+  await J(bar, `window.pinMini()`); await sleep(400);
+  { const p = await at(bar, '#logo'); if (p) { bar.sendInputEvent({ type: 'mouseDown', x: p.x, y: p.y, globalX: 500, globalY: 300, button: 'left', clickCount: 1 }); bar.sendInputEvent({ type: 'mouseMove', x: p.x + 12, y: p.y + 6, globalX: 540, globalY: 330, button: 'left', modifiers: ['leftButtonDown'] }); await sleep(100); bar.sendInputEvent({ type: 'mouseUp', x: p.x + 12, y: p.y + 6, globalX: 540, globalY: 330, button: 'left', clickCount: 1 }); await sleep(400); } rec('dragging the logo does not open the bar', ui.bar.getBounds().width < 200, JSON.stringify(ui.bar.getBounds())); }
+  await J(bar, `setMini(false)`); await sleep(400);
+  await click(bar, '#cmd'); await key(bar, 'Escape'); rec('Escape hides the bar', !ui.bar.isVisible()); ui.show(); await sleep(400); rec('opening TorinAI again brings it back', ui.bar.isVisible());
+  rec('no errors were logged by the screens', !errs.length, errs.join(' ; '));
+  save(); app.exit(0);
+});
+const errs = [];
+app.on('web-contents-created', (_e, wc) => wc.on('console-message', (e, lvl, msg) => { const m = e.message || msg, L = e.level || lvl; if (L === 'error' || L === 3) errs.push(m); }));

@@ -81,8 +81,8 @@ test('TorinAI\'s own page loads only its own files (strict CSP: no outside conne
   assert.ok(/default-src 'none'/.test(html) && /script-src 'self'/.test(html) && /img-src 'self' data:/.test(html) && !/unsafe-eval|onclick=|connect-src/.test(html.replace(/<meta[^>]*>/g, '')));
   assert.ok(/<input id="keybox" type="password"/.test(html), 'the key box hides what is typed');
 });
-test('the old controls are gone from the screen: no microphone, live voice, stop-all, mode, provider, browser panel, quick commands, tasks, workflows, reminders, usage', () => {
+test('the old controls are gone from the screen: no microphone, live voice, mode, provider, browser panel, quick commands, tasks, workflows, reminders, usage', () => {
   const h = rd('ui/bar.html');
-  for (const id of ['mic', 'live', 'stop', 'mode', 'prov', 'tools', 'bbtn', 'bpanel', 'hub', 'steps', 'suggest', 'heard', 'approve']) assert.ok(!new RegExp(`id="${id}"`).test(h), id);
+  for (const id of ['mic', 'live', 'mode', 'prov', 'tools', 'bbtn', 'bpanel', 'hub', 'steps', 'suggest', 'heard', 'approve']) assert.ok(!new RegExp(`id="${id}"`).test(h), id);
   for (const view of ['tasks', 'workflows', 'reminders', 'usage']) assert.ok(!new RegExp(`data-view="${view}"`).test(h), view);
 });

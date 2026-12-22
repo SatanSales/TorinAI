@@ -17,7 +17,7 @@ It began as a large agent app, moved to a Bing bridge, and is now this Gemini-on
 ## Run and test
 1. Install Node.js. In the app folder run `npm install`, then `npm start`.
 2. In Settings, press "Get a free key", make your own at https://aistudio.google.com/apikey, paste it, press "Check and save key". Keys start with `AQ.` (newer) or `AIza` (older).
-3. Tests: `node --test test/` (35 pass). The real-window check is `test/harness/chat-gemini.js <output folder>`, run with Electron (40 checks); `electron.test.js` starts it and needs `npm install` or `ELECTRON_EXE`. Tests use a fake server, never Google.
+3. Tests: `node --test test/` (37 pass). The real-window check is `test/harness/chat-gemini.js <output folder>`, run with Electron (40 checks); `electron.test.js` starts it and needs `npm install` or `ELECTRON_EXE`. `test/harness/human.js <output folder>` uses the app with real clicks and typing (37 checks). Tests use a fake server, never Google.
 
 ## Code map
 - `src/start.js`: entry. Keep it separate from `main.js`, or launching the folder opens no window.
@@ -38,6 +38,7 @@ It began as a large agent app, moved to a Bing bridge, and is now this Gemini-on
 No child processes, automation, file or screen access; the only network code is `gemini.js`; no web page is loaded; exactly two windows; IPC accepts only the app's own page; only electron as a package; strict CSP; answers shown as plain text. The test also lists every source file, so add new files to it.
 
 ## Status
+- 2026-12-21 bug hunt fixed: a crash after an error in a long conversation, New conversation during an answer, no Stop button, gear not opening Settings, shrink to logo, bar opening at the oldest message, title bar colors.
 - The owner has used a real `AQ.` key: a picture was sent and answered.
 - Not yet confirmed with a real key: whether the retry and light thinking fix the "busy" and slow answers, what Google's daily-limit reply looks like, the lite model (`gemini-flash-lite-latest`).
 - Not yet confirmed by the owner: animated backgrounds (tested in the window checks only).

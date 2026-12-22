@@ -5,15 +5,19 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const work = new URLSearchParams(location.search).get('layout') === 'work';
 const body = document.body, card = $('card');
 const cmd = $('cmd'), log = $('log'), settings = $('settings'), statusEl = $('status'), thumbs = $('thumbs');
+let stick = true, lastTop = 0; // follow the answer as it grows, unless the person scrolled up to read
 let busy = false, pending = null, miniOn = false, hasKey = false, attached = [];
 
 // ---------- answer area ----------
+const follow = () => { if (stick) log.scrollTop = log.scrollHeight; };
+log.addEventListener('scroll', () => { const t = log.scrollTop; if (log.scrollHeight - t - log.clientHeight < 40) stick = true; else if (t < lastTop) stick = false; lastTop = t; });
 function addMsg(text, kind, pics) {
   const el = document.createElement('div'); el.className = 'msg ' + (kind || 'bot');
   if (pics && pics.length) { const box = document.createElement('div'); box.className = 'pics'; for (const p of pics) { const im = document.createElement('img'); im.alt = 'picture you sent'; im.src = p.url; box.appendChild(im); } el.appendChild(box); }
   el.appendChild(document.createTextNode(String(text ?? '')));
   log.appendChild(el); while (log.children.length > 200) log.firstChild.remove();
-  log.style.display = 'flex'; log.scrollTop = log.scrollHeight; fit(); return el;
+  if (kind === 'user') stick = true;
+  log.style.display = 'flex'; follow(); fit(); return el;
 }
 function setBusy(b) {
   busy = b; body.classList.toggle('busy', b);
@@ -25,7 +29,7 @@ function setStatus(s) {
   statusEl.dataset.s = s; statusEl.textContent = word;
 }
 const syncSend = () => { $('send').disabled = busy || (!cmd.value.trim() && !attached.length); };
-function clearLog() { log.textContent = ''; if (!work) log.style.display = 'none'; pending = null; fit(); }
+function clearLog() { log.textContent = ''; stick = true; if (!work) log.style.display = 'none'; pending = null; fit(); }
 function needKey() {
   pending?.remove(); pending = null; setBusy(false); setStatus('approval');
   const el = addMsg('TorinAI needs your API key before it can answer. Add it once in Settings.', 'err');
@@ -39,13 +43,13 @@ window.api.on('chat', (m) => {
   if (m.state === 'user') {
     const pics = (Array.isArray(m.images) ? m.images : []).filter((i) => /^[A-Za-z0-9+/]+={0,2}$/.test(i.data)).map((i) => ({ url: 'data:image/' + (i.data.startsWith('/9j/') ? 'jpeg' : i.data.startsWith('R0lG') ? 'gif' : i.data.startsWith('UklG') ? 'webp' : 'png') + ';base64,' + i.data }));
     addMsg(m.text, 'user', pics); pending = addMsg('Thinking…', 'bot pending'); setBusy(true);
-  } else if (m.state === 'history') { clearLog(); for (const h of m.items || []) addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); }
+  } else if (m.state === 'history') { clearLog(); for (const h of m.items || []) addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); } }
   else if (m.state === 'busy') { setBusy(true); }
-  else if (m.state === 'answer') { if (!pending) pending = addMsg('', 'bot'); pending.className = 'msg bot'; pending.textContent = m.text; log.scrollTop = log.scrollHeight; }
+  else if (m.state === 'answer') { if (!pending) pending = addMsg('', 'bot'); pending.className = 'msg bot'; pending.textContent = m.text; follow(); }
   else if (m.state === 'done') {
     if (pending && m.text) { pending.className = 'msg bot'; pending.textContent = m.text; if (m.cut) pending.textContent += '\n\n[The answer was cut short at the length limit.]'; }
     else if (pending) { pending.remove(); addMsg(m.stopped ? 'Stopped.' : 'No answer came back. Try again.', 'err'); }
-    pending = null; setBusy(false); log.scrollTop = log.scrollHeight;
+    pending = null; setBusy(false); follow();
   } else if (m.state === 'error') {
     pending?.remove(); pending = null; addMsg(m.text || 'Something went wrong.', 'err'); setBusy(false);
     if (m.kind === 'key') setStatus('approval');
@@ -66,12 +70,13 @@ function renderThumbs() {
   });
   thumbs.classList.toggle('on', attached.length > 0); syncSend(); fit();
 }
+let reading = 0;
 function addFiles(files) {
   for (const f of files) {
-    if (attached.length >= 4) { addMsg('You can send up to 4 pictures at a time.', 'err'); break; }
+    if (attached.length + reading >= 4) { addMsg('You can send up to 4 pictures at a time.', 'err'); break; }
     if (!OK_TYPES.includes(f.type)) { addMsg('Only PNG, JPEG, WebP and GIF pictures can be sent.', 'err'); continue; }
     if (f.size > 6 * 1024 * 1024) { addMsg('That picture is bigger than 6 MB.', 'err'); continue; }
-    const r = new FileReader();
+    const r = new FileReader(); reading++; r.onloadend = () => { reading--; };
     r.onload = () => { const url = String(r.result); const data = url.slice(url.indexOf(',') + 1); if (attached.length < 4) { attached.push({ url, data }); renderThumbs(); } };
     r.readAsDataURL(f);
   }
@@ -99,20 +104,22 @@ function fit() {
   requestAnimationFrame(() => {
     if (work) return;
     if (body.classList.contains('mini')) { const r = card.getBoundingClientRect(); window.api.size({ w: Math.ceil(r.width) + 6, h: Math.ceil(r.height) + 8 }); }
-    else window.api.size({ w: 906, h: 410 });
+    else window.api.size({ w: 906, h: body.classList.contains('desk') ? 410 : Math.ceil(card.getBoundingClientRect().height) + 8 }); // the plain looks are only as tall as they need to be
   });
 }
 function setMini(on) { miniOn = on; body.classList.toggle('mini', on); logoTitle(); fit(); }
 const logoTitle = () => { $('logo').title = miniOn ? 'Click to open TorinAI' : 'TorinAI'; };
-$('logo').onclick = () => { if (miniOn) setMini(false); };
+let moved = false; // a drag of the small logo must not count as a click
+$('logo').onclick = () => { if (miniOn && !moved) setMini(false); };
+$('logo').addEventListener('keydown', (e) => { if (miniOn && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setMini(false); } });
 window.pinMini = () => setMini(true);
 
 // ---------- moving the floating bar by its picture ----------
 if (!work) {
   card.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('input, button, select, textarea, #log, #settings, #thumbs, .pop, #bdash')) return;
-    window.api.drag('start');
-    const end = () => { window.api.drag('end'); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); };
+    window.api.drag('start'); moved = false; const sx = e.screenX, sy = e.screenY;
+    const end = (u) => { moved = Math.abs(u.screenX - sx) + Math.abs(u.screenY - sy) > 4; window.api.drag('end'); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); };
     window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   });
 }
@@ -120,14 +127,16 @@ if (!work) {
 // ---------- layouts ----------
 const goLayout = (name) => window.api.layout(name);
 $('expand').onclick = () => goLayout('work');
-$('gear').onclick = () => { goLayout('work'); };
+const openSettings = () => window.api.layout('work', 'settings');
+$('gear').onclick = openSettings;
+$('stop').onclick = () => { window.api.cancel(); cmd.focus(); };
 let setView = () => {}, toggleSide = () => {};
 document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'e') { e.preventDefault(); goLayout(work ? 'compact' : 'work'); }
   else if (k === 'k') { e.preventDefault(); if (work) setView('chat'); cmd.focus(); cmd.select(); }
-  else if (k === ',') { e.preventDefault(); if (work) setView('settings'); else goLayout('work'); }
+  else if (k === ',') { e.preventDefault(); if (work) setView('settings'); else openSettings(); }
   else if (k === 'b' && work) { e.preventDefault(); toggleSide(); }
 });
 if (work) {
@@ -167,6 +176,7 @@ $('getkey').onclick = () => window.api.openKeyPage();
 const keyState = (text, cls) => { const s = $('keystate'); s.textContent = text; s.className = 'note' + (cls ? ' ' + cls : ''); };
 function showKey(s) {
   hasKey = !!s.hasKey;
+  if (hasKey && statusEl.dataset.s === 'approval') setStatus('ready');
   keyState(hasKey ? 'A key is saved' + (s.encrypted ? ' (encrypted by Windows).' : ' for this session only (Windows encryption is not available).') : 'No key yet. Get a free one, paste it above, then press Check and save.', hasKey ? 'good' : '');
   if (s.model) $('model').value = s.model;
   if (s.myLimit) $('mylimit').value = s.myLimit;
@@ -188,8 +198,8 @@ $('keybox').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.prev
 $('model').onchange = async () => { const r = await window.api.setSettings({ model: $('model').value }); $('model').value = r.model; };
 $('mylimit').onchange = async () => { const r = await window.api.setSettings({ myLimit: Math.max(0, Math.floor(Number($('mylimit').value) || 0)) }); $('mylimit').value = r.myLimit || ''; };
 window.api.on('key', showKey);
-window.api.on('view', (v) => { if (work && v === 'settings') { setView('settings'); setTimeout(() => $('keybox').focus(), 50); } });$('quit').onclick = () => window.api.quit();
+window.api.on('view', (v) => { if (work && v === 'settings') { setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });$('quit').onclick = () => window.api.quit();
 window.api.getSettings().then((s) => { $('theme').value = s.theme; window.appVersion = s.version; showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey) setView('settings'); }).catch(() => {});
-window.api.on('theme', (t) => { body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', t === 'desk'); });
-window.api.on('shown', () => { fit(); cmd.focus(); });
+window.api.on('theme', (t) => { body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', t === 'desk'); fit(); });
+window.api.on('shown', () => { fit(); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); cmd.focus(); });
 fit();

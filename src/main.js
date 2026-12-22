@@ -16,6 +16,7 @@ const KEY_PAGE = 'https://aistudio.google.com/apikey';
 const BAR_W = 906, BAR_H = 410;
 const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
 const BG = '#0f0b0c';
+const TITLE = { desk: { color: '#5d403e', symbolColor: '#fff3e0' }, dark: { color: '#202020', symbolColor: '#f3f3f3' }, light: { color: '#f3f3f3', symbolColor: '#1b1b1b' } }; // the bar behind minimize / close, same as theme.css
 
 function lockDownEverything(getUi) {
   app.on('web-contents-created', (_e, wc) => {
@@ -47,7 +48,9 @@ function createApp(options = {}) {
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromUi(e)) return; try { fn(...a); } catch {} });
   const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!fromUi(e)) throw new Error('not allowed'); return fn(...a); });
   const isDark = () => { const t = store.get().theme; return t === 'system' ? nativeTheme.shouldUseDarkColors : t !== 'light'; };
-  const sendTheme = () => { const t = store.get().theme; nativeTheme.themeSource = t === 'desk' ? 'dark' : t; send('theme', t === 'desk' ? 'desk' : isDark() ? 'dark' : 'light'); };
+  const look = () => (store.get().theme === 'desk' ? 'desk' : isDark() ? 'dark' : 'light');
+  const showTheme = () => { send('theme', look()); if (work && !work.isDestroyed()) work.setTitleBarOverlay({ ...TITLE[look()], height: 46 }); };
+  const sendTheme = () => { const t = store.get().theme; nativeTheme.themeSource = t === 'desk' ? 'dark' : t; showTheme(); };
   const status = () => ({ hasKey: keys.has(), encrypted: keys.encryptionAvailable(), model: store.get().model || DEFAULT_MODEL });
 
   // ---------- the two TorinAI windows (same interface file, two layouts) ----------
@@ -56,7 +59,12 @@ function createApp(options = {}) {
     const wc = w.webContents;
     wc.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F12' || (i.control && i.shift && /^[ijc]$/i.test(i.key)))) e.preventDefault(); });
     wc.on('devtools-opened', () => wc.closeDevTools());
-    wc.on('did-finish-load', () => { sendTheme(); if (said.length) wc.send('chat', { state: 'history', items: said }); });
+    wc.on('did-finish-load', () => { sendTheme(); if (said.length) wc.send('chat', { state: 'history', items: said, busy: chat.isBusy() }); });
+    // right-click: copy and paste, nothing else
+    wc.on('context-menu', (_e, p) => {
+      const items = p.isEditable ? [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] : p.selectionText ? [{ role: 'copy' }] : [];
+      if (items.length) Menu.buildFromTemplate(items).popup({ window: w });
+    });
   };
   function placeBar(w, h) {
     if (!bar || bar.isDestroyed()) return;
@@ -74,7 +82,7 @@ function createApp(options = {}) {
   function createWork() {
     const saved = store.get().workBounds;
     const fits = saved && screen.getAllDisplays().some((d) => saved.x < d.workArea.x + d.workArea.width - 80 && saved.x + saved.width > d.workArea.x + 80 && saved.y >= d.workArea.y - 8 && saved.y < d.workArea.y + d.workArea.height - 80);
-    work = new BrowserWindow({ ...(fits ? saved : { width: 1120, height: 760 }), minWidth: 560, minHeight: 460, show: false, title: 'TorinAI', icon: iconPath(), backgroundColor: BG, titleBarStyle: 'hidden', titleBarOverlay: { color: BG, symbolColor: '#ff6a33', height: 46 }, webPreferences: uiPrefs });
+    work = new BrowserWindow({ ...(fits ? saved : { width: 1120, height: 760 }), minWidth: 560, minHeight: 460, show: false, title: 'TorinAI', icon: iconPath(), backgroundColor: BG, titleBarStyle: 'hidden', titleBarOverlay: { ...TITLE[look()], height: 46 }, webPreferences: uiPrefs });
     guard(work);
     work.loadFile(UI_FILE, { query: { layout: 'work' } });
     const keep = () => { if (work && !work.isDestroyed() && !work.isMinimized() && !work.isMaximized()) store.set({ workBounds: work.getBounds() }); };
@@ -107,10 +115,12 @@ function createApp(options = {}) {
     async start() {
       lockDownEverything(() => uiContents());
       createBar();
+      nativeTheme.on('updated', () => { if (store.get().theme === 'system') showTheme(); }); // "Match Windows" follows a change at once
 
       // only TorinAI's own screens may talk to the main process, and only with the messages below
       on('ask', (p) => {
-        if (!p || typeof p !== 'object' || chat.isBusy()) return;
+        if (!p || typeof p !== 'object') return;
+        if (chat.isBusy()) return send('chat', { state: 'busy' });
         const text = String(p.text || '').slice(0, 8000), images = Array.isArray(p.images) ? p.images.slice(0, 4) : [];
         note('user', text || '(picture)'); send('chat', { state: 'user', text: text || '(picture)', images });
         chat.ask(text, images);

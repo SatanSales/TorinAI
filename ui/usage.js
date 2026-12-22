@@ -39,5 +39,6 @@
   new MutationObserver(draw).observe(log, { childList: true });
   window.api.on('usage', (u) => { data = u; draw(); });
   window.api.getUsage().then((u) => { data = u; draw(); }).catch(() => {});
+  setInterval(() => { if (!document.hidden) window.api.getUsage().then((u) => { data = u; draw(); }).catch(() => {}); }, 60000); // so it starts again at midnight by itself
   show(); draw();
 })();

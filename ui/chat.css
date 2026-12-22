@@ -35,3 +35,9 @@ body.desk:not(.work):not(.vert):not(.mini) #card { isolation: isolate; }
 body.desk:not(.work):not(.vert):not(.mini) #bgmedia { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the built-in header picture gives way to yours; the shading stays so the lettering can be read */
 body.desk.custombg:not(.work):not(.vert):not(.mini) #card::before { background: linear-gradient(90deg, #0f0b0cd9, #0f0b0c66 40%, transparent); }
+/* Stop shows only while an answer is being written */
+body:not(.busy) #row #stop { display: none; }
+#settings input[type=number] { background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-s); padding: 7px 10px; font: inherit; user-select: text; outline: none; }
+#log { scroll-behavior: auto; }
+/* shrunk to the logo: only the logo */
+body.mini #panel { display: none; }

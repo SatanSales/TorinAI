@@ -23,6 +23,7 @@
     <input id="cmd" placeholder="Ask anything…" autofocus spellcheck="false" maxlength="4000" aria-label="Message">
     <button id="attach" type="button" class="icon ghost" aria-label="Attach a picture" title="Attach a picture (or paste or drop one)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.5 12.6 21a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.4-8.3"/></svg></button><input id="pick" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
     <button id="send" type="button" class="icon" aria-label="Send" title="Send (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    <button id="stop" type="button" aria-label="Stop answering" title="Stop answering (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><span class="lbl">Stop</span></button>
     <button id="expand" type="button" class="icon ghost" aria-label="Open the full window" title="Full window (Ctrl+E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
     <button id="gear" class="icon ghost" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
   </div>
@@ -39,7 +40,7 @@
       <label>Paste your key <input id="keybox" type="password" autocomplete="off" spellcheck="false" maxlength="300" placeholder="AQ.... or AIza..."></label>
       <div class="rowb"><button id="savekey" type="button" class="on">Check and save key</button><button id="delkey" type="button" class="danger">Remove saved key</button></div>
       <div class="note" id="keystate" role="status"></div>
-      <label>Model <input id="model" spellcheck="false" maxlength="60" placeholder="gemini-flash-latest"></label>
+      <label>Model <input id="model" type="text" spellcheck="false" maxlength="60" placeholder="gemini-flash-latest"></label>
       <label>Your daily request limit, optional (copy it from the AI Studio rate limit page) <input id="mylimit" type="number" min="0" step="1" placeholder="not set"></label>
     </details>
     <div class="rowb"><button id="quit">Quit TorinAI</button></div>

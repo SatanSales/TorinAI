@@ -88,18 +88,21 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     if (busy) return emit({ state: 'error', text: 'Wait for the current answer to finish first.' });
     const key = getKey();
     if (!key) return emit({ state: 'no-key' });
-    busy = true; const id = ++seq; abort = new AbortController(); emit({ state: 'busy', id });
+    busy = true; const id = ++seq, ctl = new AbortController(); abort = ctl; emit({ state: 'busy', id });
+    // "New conversation" can end this question while it is still closing: from then on it may not touch the chat any more
+    const live = () => abort === ctl;
     const parts = [];
     for (const im of imgs) parts.push({ inlineData: { mimeType: im.mime, data: im.data } });
     parts.push({ text: text || 'What is in this picture?' });
-    const mark = history.length; history.push({ role: 'user', parts }); trim();
+    const mine = { role: 'user', parts }; history.push(mine); trim();
+    const forget = () => { const at = history.lastIndexOf(mine); if (at >= 0) history.splice(at); }; // a question without an answer is not kept
     let answer = '', finish = '', blocked = '', tokens = 0, answered = '';
     const used = modelName();
     try {
       // "lite" models already think as little as possible, so they get no setting
       let think = used.includes('lite') ? undefined : { thinkingLevel: 'low' };
       const send = () => doFetch(`${origin}/v1beta/models/${used}:streamGenerateContent?alt=sse`, {
-        method: 'POST', redirect: 'error', signal: abort.signal,
+        method: 'POST', redirect: 'error', signal: ctl.signal,
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents: history, generationConfig: { maxOutputTokens: 8192, thinkingConfig: think } }),
       });
@@ -112,11 +115,12 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
       for (const ms of retryDelays) {
         if (res.status !== 500 && res.status !== 503) break;
         await res.text().catch(() => '');
-        await wait(ms, abort.signal);
+        await wait(ms, ctl.signal);
         res = await send();
       }
+      if (!live()) return;
       if (!res.ok) {
-        const raw = (await res.text().catch(() => '')).slice(0, 4000); const f = describeFailure(res.status, raw); history.length = mark;
+        const raw = (await res.text().catch(() => '')).slice(0, 4000); const f = describeFailure(res.status, raw); forget();
         if (res.status === 429 && usage) { const q = dailyLimit(raw); if (q.daily) usage.dayLimitHit({ limit: q.limit, model: used }); }
         return emit({ state: 'error', kind: f.kind, text: f.text }); }
       answered = used;
@@ -131,7 +135,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         if (c.finishReason) finish = String(c.finishReason);
         for (const p of (c.content && c.content.parts) || []) if (typeof p.text === 'string' && !p.thought) { answer += p.text; }
         if (answer.length > MAX_ANSWER) answer = answer.slice(0, MAX_ANSWER);
-        if (answer) emit({ state: 'answer', id, text: answer });
+        if (answer && live()) emit({ state: 'answer', id, text: answer });
       };
       for (;;) {
         const { done, value } = await reader.read(); if (done) break;
@@ -139,18 +143,20 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         let i; while ((i = buf.indexOf('\n\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 2); }
       }
       if (buf.trim()) take(buf);
+      if (!live()) return;
       if (!answer) {
-        history.length = mark;
+        forget();
         const why = blocked || (/SAFETY|RECITATION|BLOCKLIST|PROHIBITED/.test(finish) ? finish : '');
         return emit({ state: 'error', kind: 'blocked', text: why ? 'TorinAI cannot answer that one (a safety filter stopped it).' : 'No answer came back. Try again.' });
       }
       history.push({ role: 'model', parts: [{ text: answer }] });
       emit({ state: 'done', id, text: answer, cut: finish === 'MAX_TOKENS' });
     } catch (e) {
-      if (abort && abort.signal.aborted) { if (answer) history.push({ role: 'model', parts: [{ text: answer }] }); else history.length = mark; return emit({ state: 'done', id, text: answer, stopped: true }); }
-      history.length = mark;
+      if (!live()) return;
+      if (ctl.signal.aborted) { if (answer) history.push({ role: 'model', parts: [{ text: answer }] }); else forget(); return emit({ state: 'done', id, text: answer, stopped: true }); }
+      forget();
       emit({ state: 'error', kind: 'network', text: 'TorinAI could not connect. Check your internet connection and try again.' });
-    } finally { busy = false; abort = null; if (answered && usage) usage.record({ tokens, model: answered }); }
+    } finally { if (live()) { busy = false; abort = null; } if (answered && usage) usage.record({ tokens, model: answered }); }
   }
 
   // asks Google whether a key works, with the cheapest call there is (a one-model list); never stores anything
@@ -166,7 +172,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
   return {
     ask, checkKey,
     cancel() { if (abort) abort.abort(); },
-    newChat() { if (abort) abort.abort(); history = []; busy = false; emit({ state: 'fresh' }); },
+    newChat() { const old = abort; abort = null; if (old) old.abort(); history = []; busy = false; emit({ state: 'fresh' }); },
     isBusy: () => busy,
     historyLength: () => history.length,
   };
