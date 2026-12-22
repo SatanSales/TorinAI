@@ -1,6 +1,6 @@
 // TorinAI: the original look (floating bar and full window) with an AI service of the person's choice as the chat, using their own key.
 // The AI can only chat. Nothing it writes can run commands, press keys, move the mouse, open files or look at the screen. What the PERSON can
-// do with buttons: dictate, control the music (nowplaying.js), and start a Live guide call in which the AI sees one window they picked and can put a mark
+// do with buttons: dictate, control the music (nowplaying.js), talk to it on a voice call, and start a Live guide call in which the AI sees one window they picked and can put a mark
 // on the screen (guide.js, marks.js). No web pages are loaded. The only network traffic is gemini.js and guide.js, which talk to the AI service the person has a key for,
 // and updates.js, which fetches new versions of TorinAI.
 const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem } = require('electron');
@@ -42,8 +42,8 @@ function lockDownEverything(getUi, may) {
   // only TorinAI's own screens may use the microphone (never a camera) and hear the PC's sound for the bars, and only after the person allowed that utility; everything else is refused
   const ours = (wc) => !!wc && getUi().includes(wc);
   const soundOnly = (d) => { const t = (d && (d.mediaTypes || [d.mediaType])) || []; return t.length > 0 && t.every((x) => x === 'audio'); };
-  session.defaultSession.setPermissionRequestHandler((wc, p, cb, d) => cb(ours(wc) && ((p === 'display-capture' && (may.sound() || may.call())) || (p === 'media' && soundOnly(d) && (may.mic() || may.call())))));
-  session.defaultSession.setPermissionCheckHandler((wc, p, _o, d) => ours(wc) && p === 'media' && soundOnly(d) && (may.mic() || may.call()));
+  session.defaultSession.setPermissionRequestHandler((wc, p, cb, d) => cb(ours(wc) && ((p === 'display-capture' && (may.sound() || may.call())) || (p === 'media' && soundOnly(d) && (may.mic() || may.call() || may.talk())))));
+  session.defaultSession.setPermissionCheckHandler((wc, p, _o, d) => ours(wc) && p === 'media' && soundOnly(d) && (may.mic() || may.call() || may.talk()));
   allowSound(session.defaultSession, (frame) => !!frame && may.sound() && getUi().some((wc) => wc.mainFrame === frame), may.shared);
   session.defaultSession.on('will-download', (e) => e.preventDefault());
   app.on('certificate-error', (e, _wc, _url, _err, _cert, cb) => { e.preventDefault(); cb(false); });
@@ -85,9 +85,10 @@ function createApp(options = {}) {
   };
   // ---------- the Live guide: a call that sees one window the person picked (guide.js), with marks on the screen (marks.js) ----------
   let offered = [], sharing = null; // the windows in the last list, and the one picked, handed out once
-  const toBar = (m) => { if (bar && !bar.isDestroyed()) bar.webContents.send('guide', m); };
+  // the floating bar holds the call (microphone, voice, pictures); the full window only learns that one is running
+  const toBar = (m) => { if (bar && !bar.isDestroyed()) bar.webContents.send('guide', m); if (work && !work.isDestroyed() && ['begin', 'end'].includes(m.state)) work.webContents.send('guide', m); };
   const marks = options.marks || createMarks({ BrowserWindow, screen, track: createHelper('guide'), finder: createHelper('guide'), onGone: () => guide.stop('The window you shared was closed, so the call ended.') });
-  const guide = createGuide({ getKey: () => keys.get(LIVE.id), emit: toBar, socket: options.socket, over: () => { sharing = null; marks.stop(); }, turn: () => marks.clearOld(), point: (p) => { if (of('guide').mark !== false) marks.point(p); } });
+  const guide = createGuide({ getKey: () => keys.get(LIVE.id), emit: toBar, socket: options.socket, over: () => { sharing = null; marks.stop(); if (bar && !bar.isDestroyed() && work && !work.isDestroyed() && work.isVisible()) bar.hide(); }, turn: () => marks.clearOld(), point: (p) => { if (of('guide').mark !== false) marks.point(p); } });
   tools.guide = {
     stop: () => guide.stop(),
     async run(op, a) {
@@ -98,6 +99,14 @@ function createApp(options = {}) {
       sharing = { id: w.id, name: w.name }; setLayout('compact'); const r = guide.start({ goal: a.goal, name: w.name }); if (r.ok) marks.start(Number(w.id.split(':')[1]) || 0); else sharing = null; return r;
     },
   };
+  // a plain voice call: nothing is shared and nothing is marked. The strip appears over whatever is open, without taking the keyboard.
+  function call() {
+    if (guide.active()) return { error: 'A call is already running.' };
+    if (keys.has(LIVE.id) && !store.get().calls) return { ask: true };
+    const r = guide.start({ talk: true });
+    if (r.ok && !bar.isVisible()) { bar.setOpacity(0); bar.showInactive(); setTimeout(() => { if (!bar.isDestroyed()) bar.setOpacity(1); }, 300); }
+    return r;
+  }
   const oneWindow = (frame) => { if (!sharing || !guide.active() || !bar || frame !== bar.webContents.mainFrame) return null; const s = sharing; sharing = null; return s; };
   const fromUi = (e) => uiContents().includes(e.sender) && e.senderFrame && String(e.senderFrame.url).startsWith(UI_URL);
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromUi(e)) return; try { fn.call(e.sender, ...a); } catch {} });
@@ -121,7 +130,7 @@ function createApp(options = {}) {
     // a screen that crashed comes back by itself, with the conversation; after three times in a minute it is left alone
     let falls = []; wc.on('render-process-gone', (_e, d) => { if (quitting || d.reason === 'clean-exit') return; guide.stop('The call was cut off. You can start it again.'); falls = [...falls.filter((t) => Date.now() - t < 60000), Date.now()]; if (falls.length < 4) setTimeout(() => { if (!quitting && !w.isDestroyed()) wc.reload(); }, 300); });
     wc.on('devtools-opened', () => wc.closeDevTools());
-    wc.on('did-finish-load', () => { sendTheme(); if (said.length) wc.send('chat', { state: 'history', items: said, busy: chat.isBusy() }); });
+    wc.on('did-finish-load', () => { sendTheme(); if (said.length) wc.send('chat', { state: 'history', items: said, busy: chat.isBusy() }); if (w !== bar && guide.active()) wc.send('guide', { state: 'begin' }); });
     // right-click: copy and paste, nothing else
     wc.on('context-menu', (_e, p) => {
       const items = p.isEditable ? [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] : p.selectionText ? [{ role: 'copy' }] : [];
@@ -177,7 +186,7 @@ function createApp(options = {}) {
 
   const api = {
     async start() {
-      lockDownEverything(() => uiContents(), { sound: () => utils.can('audio', 'media'), mic: () => utils.can('voice', 'microphone'), call: () => utils.can('guide', 'call') && guide.active(), shared: oneWindow });
+      lockDownEverything(() => uiContents(), { sound: () => utils.can('audio', 'media'), mic: () => utils.can('voice', 'microphone'), call: () => utils.can('guide', 'call') && guide.active(), talk: () => store.get().calls && guide.talking(), shared: oneWindow });
       createBar();
       nativeTheme.on('updated', () => { if (store.get().theme === 'system') showTheme(); }); // "Match Windows" follows a change at once
 
@@ -204,7 +213,7 @@ function createApp(options = {}) {
       on('chats-clear', () => { chats.clear(); chat.newChat(); });
       handle('chats-get', () => chatList());
       handle('utilities-get', () => Object.fromEntries(Object.entries(utils.all()).map(([id, u]) => [id, { ...utils.brief(id), data: u.data }])));
-      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (!utils.can('audio', 'media')) media.off(); if (!utils.can('guide', 'call')) guide.stop(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
+      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (!utils.can('audio', 'media')) media.off(); if (!guide.talking() && !utils.can('guide', 'call')) guide.stop(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
       handle('utility-run', async (p) => { const id = p && Object.prototype.hasOwnProperty.call(tools, p.id) ? p.id : ''; if (!id || !utils.can(id, KNOWN[id][0])) return { error: 'This is not allowed yet. Allow it in the settings of this utility.' }; return tools[id].run(String(p.op), p.args); });
       tools.clip.sync();
       handle('transcribe', async (wav) => {
@@ -215,6 +224,7 @@ function createApp(options = {}) {
       });
       on('layout', (n, v) => setLayout(n === 'work' ? 'work' : 'compact', n === 'work' && (v === 'settings' || v === 'guide') ? v : undefined));
       on('hide', () => { if (bar && bar.isVisible() && !guide.active()) bar.hide(); }); // the strip of a running call always stays in sight
+      handle('call-start', () => call());
       on('guide-in', (p) => {
         if (!p || !guide.active()) return;
         if (p.do === 'audio') guide.audio(p.data); else if (p.do === 'frame') guide.frame(p.data); else if (p.do === 'size') marks.size(p.data); else if (p.do === 'changed') { if (of('guide').speak !== false) guide.changed(); }
@@ -231,8 +241,8 @@ function createApp(options = {}) {
       });
       // the services' own key pages are the only web addresses TorinAI can open, from a fixed list, only after the person clicks the button for it
       on('open-keypage', (id) => { const page = (byId(id) || byId('gemini')).page; if (!page) return; if (options.onOpenKeyPage) options.onOpenKeyPage(page); else shell.openExternal(page).catch(() => {}); });
-      handle('settings-get', () => ({ theme: store.get().theme, version: require('../package.json').version, myLimit: store.get().myLimit, saveChats: store.get().saveChats, services: PROVIDERS.map((p) => ({ id: p.id, name: p.name, cost: p.cost, page: !!p.page })), ...status() }));
-      handle('settings-set', (p) => { store.set({ theme: p && p.theme, myLimit: p && p.myLimit, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate }); if (p && typeof p.saveChats === 'boolean') send('chats', chatList()); if (p && p.model) setModel(active(), String(p.model).trim()); if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); tried = []; send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(active()), myLimit: store.get().myLimit }; });
+      handle('settings-get', () => ({ theme: store.get().theme, version: require('../package.json').version, myLimit: store.get().myLimit, saveChats: store.get().saveChats, calls: store.get().calls, services: PROVIDERS.map((p) => ({ id: p.id, name: p.name, cost: p.cost, page: !!p.page })), ...status() }));
+      handle('settings-set', (p) => { store.set({ theme: p && p.theme, myLimit: p && p.myLimit, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls }); if (p && typeof p.calls === 'boolean') { send('guide', { state: 'allowed', on: p.calls }); if (!p.calls && guide.talking()) guide.stop(); } if (p && typeof p.saveChats === 'boolean') send('chats', chatList()); if (p && p.model) setModel(active(), String(p.model).trim()); if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); tried = []; send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(active()), myLimit: store.get().myLimit }; });
       handle('models-get', async () => { const id = active(); return chat.listModels(keys.get(id), id, store.get().customUrl); });
       handle('update-get', () => ({ ...updates.get(), auto: store.get().autoUpdate }));
       on('update-do', (what) => { if (what === 'install') updates.install(); else updates.check(); });

@@ -6,15 +6,15 @@ const bars = [...sam.querySelectorAll('.sam-eq i')], clips = [...sam.querySelect
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- what TorinAI is doing ----------
-const WORDS = { idle: 'Idle', ready: 'Ready', typing: 'Ready', sending: 'Sending', thinking: 'Thinking', answering: 'Answering', making: 'Making', listening: 'Listening', writing: 'Writing', speaking: 'Reading', waking: 'Waking', milestone: 'Done', key: 'Add key' };
+const WORDS = { idle: 'Idle', ready: 'Ready', typing: 'Ready', sending: 'Sending', thinking: 'Thinking', answering: 'Answering', making: 'Making', listening: 'Listening', writing: 'Writing', speaking: 'Reading', waking: 'Waking', milestone: 'Done', key: 'Add key', call: 'On a call' };
 const CLIP = { sending: 'working', thinking: 'working', answering: 'working', writing: 'working', making: 'making', waking: 'waking', milestone: 'milestone' }; // everything else is idle
-const ACTIVE = ['sending', 'thinking', 'answering', 'making', 'listening', 'writing', 'speaking', 'waking', 'milestone'];
+const ACTIVE = ['sending', 'thinking', 'answering', 'making', 'listening', 'writing', 'speaking', 'waking', 'milestone', 'call'];
 // a mockup is asked for in words, or the answer starts to write code
 const MOCKUP = /\b(mock-?ups?|wireframes?|prototypes?|storyboards?)\b|\b(design|draw|sketch|build|create|make|generate|code)\b[^.?!\n]{0,60}\b(web ?page|page|website|site|app|screen|ui|interface|logo|layout|poster|banner|form|dashboard|diagram|button|icon|svg|html|css)\b/i;
 const LONG = 20000, NAP = 300000; // an answer that took this long is a milestone; after this long without anyone he has to wake up
 let forced = '', state = '', typed = -1e9, sent = -1e9, active = performance.now(), streaming = false, making = false, reading = false, beat = 0, moment = '';
 function find(now) {
-  if (forced) return forced;
+  if (forced) return forced; if (call.dataset.s === 'on') return 'call';
   if (mic.dataset.s === 'on') return 'listening'; if (mic.dataset.s === 'wait') return 'writing';
   if (busy) return now - sent < 700 ? 'sending' : making ? 'making' : streaming ? 'answering' : 'thinking';
   if (moment) return moment; if (reading) return 'speaking'; if (statusEl.dataset.s === 'approval' || (ready && !hasKey)) return 'key';
@@ -55,7 +55,7 @@ const shut = (back) => { const inside = drop.contains(document.activeElement); s
 const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
 function drawMic() {
   const s = mic.dataset.s, b = $('sammic'), t = { on: 'Stop', wait: 'Writing…' }[s] || 'Voice'; b.setAttribute('aria-pressed', String(s === 'on')); b.disabled = s === 'wait'; b.lastElementChild.textContent = t;
-  b.hidden = mic.style.display === 'none'; $('samcall').hidden = call.style.display === 'none';
+  b.hidden = mic.style.display === 'none'; const c = $('samcall'), live = call.dataset.s === 'on'; c.setAttribute('aria-pressed', String(live)); c.title = call.title; c.lastElementChild.textContent = live ? 'End call' : 'Call';
 }
 const drawLook = () => { for (const b of drop.querySelectorAll('[data-theme]')) b.setAttribute('aria-pressed', String(b.dataset.theme === body.dataset.look)); };
 const act = (id, run) => { $(id).onclick = () => { shut(); run(); }; };
@@ -108,6 +108,7 @@ const HEIGHT = {
   sending: (t, i) => .95 - i * .12, thinking: (t, i) => .5 + .36 * Math.sin(t * 4.2 - i * .95), writing: (t, i) => .5 + .36 * Math.sin(t * 4.2 - i * .95),
   making: (t, i) => .5 + .3 * Math.sin(t * 3 - i * 1.4) + .15 * beat, waking: (t, i) => .3 + .2 * Math.sin(t * 2.4 + i * .8), milestone: (t, i) => .7 + .28 * Math.sin(t * 8 + i * 1.6),
   answering: (t, i) => .3 + beat * (.45 + .25 * Math.sin(t * 11 + i * 2.1)) + .12 * Math.sin(t * 5 + i), speaking: (t, i) => .22 + beat * (.55 + .25 * Math.sin(t * 13 + i * 1.9)),
+  call: (t, i) => .45 + .3 * Math.sin(t * 3.4 + i * 1.3),
   listening: (t, i) => .18 + Math.min(1, lit * 1.5) * (.6 + .22 * Math.sin(t * 9 + i * 2.3)),
 };
 function frame(now) {
@@ -141,7 +142,7 @@ function connect() {
   listen(cmd, 'input', () => { typed = active = performance.now(); update(); });
   listen(window, 'reading', (e) => { const d = e.detail.do; reading = d !== 'stop'; active = performance.now(); if (d === 'word') beat = Math.min(1, .55 + e.detail.long / 16); update(); });
   listen(window, 'looked', () => { from = copy(col); kind = theme(); since = performance.now(); drawLook(); fits(); film(); });
-  watch(mic, { attributes: true, attributeFilter: ['data-s', 'style'] }, () => { active = performance.now(); drawMic(); update(); }); watch(call, { attributes: true, attributeFilter: ['style'] }, drawMic);
+  watch(mic, { attributes: true, attributeFilter: ['data-s', 'style'] }, () => { active = performance.now(); drawMic(); update(); }); watch(call, { attributes: true, attributeFilter: ['data-s'] }, () => { drawMic(); update(); });
   watch(body, { attributes: true, attributeFilter: ['class', 'data-view'] }, () => { if (!shown()) show(false); update(); }); watch(statusEl, { attributes: true }, update);
   tick = setInterval(update, 1000);
 }

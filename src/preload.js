@@ -1,5 +1,5 @@
 // The whole bridge between TorinAI's own screen and the main process. It carries a typed message (with chosen pictures),
-// saved chats, the music buttons, the microphone button, the utilities, the Live guide call, window controls and the key box. It is attached only to TorinAI's own pages. There is deliberately NO call that returns the key.
+// saved chats, the music buttons, the microphone button, the utilities, calls, window controls and the key box. It is attached only to TorinAI's own pages. There is deliberately NO call that returns the key.
 const { contextBridge, ipcRenderer } = require('electron');
 const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden', 'utility', 'guide', 'update']);
 const send = (ch, ...a) => ipcRenderer.send(ch, ...a);
@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   getUtilities: () => ipcRenderer.invoke('utilities-get'),
   setUtility: (id, patch) => ipcRenderer.invoke('utility-set', { id: String(id), patch }),
   runUtility: (id, op, args) => ipcRenderer.invoke('utility-run', { id: String(id), op: String(op), args }),
+  call: () => ipcRenderer.invoke('call-start'),
   guide: (what, data) => send('guide-in', { do: String(what), data }),
   media: (what, n) => send('media', { do: String(what), n: Number(n) }),
   transcribe: (wav) => ipcRenderer.invoke('transcribe', String(wav).slice(0, 6000001)),
@@ -31,6 +32,6 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   update: (what) => send('update-do', what === 'install' ? 'install' : 'check'),
   getUsage: () => ipcRenderer.invoke('usage-get'),
   getSettings: () => ipcRenderer.invoke('settings-get'),
-  setSettings: (p) => ipcRenderer.invoke('settings-set', { theme: p && p.theme, model: p && p.model, myLimit: p && p.myLimit, service: p && p.service, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate }),
+  setSettings: (p) => ipcRenderer.invoke('settings-set', { theme: p && p.theme, model: p && p.model, myLimit: p && p.myLimit, service: p && p.service, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls }),
   on: (ch, fn) => { if (EVENTS.has(ch) && typeof fn === 'function') ipcRenderer.on(ch, (_e, d) => fn(d)); },
 }));

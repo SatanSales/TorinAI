@@ -38,6 +38,7 @@
     } catch { say('TorinAI could not use a microphone. Plug one in, or allow desktop apps to use it in Windows Settings, Privacy, Microphone.'); look('off'); } finally { wait = false; }
   };
   window.api.on('hidden', () => { if (rec) rec.stop(); hush(); }); // closing or switching the window ends both; being covered by another window does not
+  window.api.on('guide', (m) => { if (m && m.state === 'begin') { if (rec) rec.stop(); hush(); } }); // a call needs the microphone and the quiet
   look('off');
 
   // ---------- reading aloud ----------

@@ -51,8 +51,15 @@ New tools go here instead of getting their own button. A utility is one file, `u
 - `me` reaches only that utility's own `data`, `save()`, `settings`, and permissions. Settings are a list; the page is made from it.
 - To add one: the file, one line in `KNOWN` in `src/utils.js` (with the permissions it may ask for), one script line in `ui/bar.html`, and its name in `test/no-capabilities.test.js`.
 - Permissions (`media`, `microphone`, `files`, `windows`, `clipboard`, `call`) start as "no", are asked for in plain words, can be taken back, and are checked in the main process on every use. A new kind of permission needs a text in `ui/utilities.js` and a check in `src/main.js`.
-- No utility needs an AI key except Voice typing and the Live guide. They are kept encrypted on this PC in `utilities.bin`.
+- No utility needs an AI key except Voice typing and the Live guide (a plain call needs one too). They are kept encrypted on this PC in `utilities.bin`.
 - Bigger utilities do their work in the main process: `me.run(op, args)` in the screen, one IPC call `utility-run` that checks the permission every time, then `tools[id].run` in `src/main.js`.
+
+### Calls: the phone button (`src/guide.js` with `talk: true`, `call()` in `src/main.js`, `ui/call.js`)
+- The phone button and Call in the samurai's drawer start a plain voice call with TorinAI (the owner's ask, 2026-12-22). The Live guide is started only from Utilities. Both use the same line and the same strip, one call at a time.
+- A plain call sends only the voice: no pictures, no tools (`TALK` holds how it speaks). TorinAI says hello first. It works with the normal free Google key.
+- The microphone question is asked once at the first call and saved as the setting `calls` (Settings, Chats and voice). It is not a utility.
+- The floating bar always holds the call, because the microphone and the voice live there. Started from the full window, that window stays open and the strip appears over it; the phone button turns red and hangs up.
+- What was said is not saved, and the call does not know the written conversation.
 
 ### Live guide (`src/guide.js`, `src/marks.js`, `src/capture.js`, `native/guide.ps1`, `ui/utils/guide.js`, `ui/call.js`)
 - A voice call in which the AI sees one window the person picked and says one step at a time. It can talk and put a mark on the screen (`point_at`); it cannot click or type. Works with the normal free Google key; models are in `LIVE` in `src/providers.js` (the second is tried when the first refuses).
@@ -60,7 +67,7 @@ New tools go here instead of getting their own button. A utility is one file, `u
 - Each word from the app goes out TOGETHER with the newest picture (`clientContent`). Sent separately, the AI answered before it had looked. Answers to `point_at` are `SILENT`, or it keeps talking by itself.
 - When the window changed and settled, `ui/call.js` says "changed" and the guide speaks up, at most every 5 seconds and never over the person. A mark is placed by the button's name in Windows when it is found near the AI's guess, else by the guess.
 - Limits: menus and pop-ups that are windows of their own are not in the picture. The call ends after 5 minutes in which nothing happens. Calls are not counted in "Usage today".
-- Test it: `electron test\harness\call.js <outDir>` (pretend service). With `real <wav>` it uses the saved key and free allowance, and shares only a practice window.
+- Test both kinds of call: `electron test\harness\call.js <outDir>` (pretend service). With `real <wav>` it uses the saved key and free allowance, and shares only a practice window.
 
 ### File workshop (`src/files.js`, `ui/utils/files.js`)
 - Opens only files picked in a Windows file window; the screen gets a number for each file, never its path. Results are new files (never over an old one). Only renaming changes an original; it can be undone until the next rename or restart.

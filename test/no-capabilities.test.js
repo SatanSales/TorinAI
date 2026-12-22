@@ -45,8 +45,9 @@ test('only the one window picked for a call can be seen, handed out once, never 
   assert.ok(!/screenshot|transcribe|media\./.test(rd('src/gemini.js').replace(/const SYSTEM = [^\n]*/, '').replace(/async function transcribe|listModels, transcribe/g, '')), 'the chat engine cannot reach them');
 });
 test('personal things need the person\'s permission, checked in the main process', () => {
-  const m = rd('src/main.js'); assert.ok(/p === 'display-capture' && \(may\.sound\(\) \|\| may\.call\(\)\)/.test(m) && /soundOnly\(d\) && \(may\.mic\(\) \|\| may\.call\(\)\)/.test(m) && /if \(!utils\.can\('voice', 'microphone'\)\) return/.test(m) && /!utils\.can\('audio', 'media'\)\) return; else if \(p && p\.do === 'on'\)/.test(m));
-  assert.ok(/call: \(\) => utils\.can\('guide', 'call'\) && guide\.active\(\)/.test(m) && /if \(!utils\.can\('guide', 'call'\)\) guide\.stop\(\)/.test(m));
+  const m = rd('src/main.js'); assert.ok(/p === 'display-capture' && \(may\.sound\(\) \|\| may\.call\(\)\)/.test(m) && (m.match(/soundOnly\(d\) && \(may\.mic\(\) \|\| may\.call\(\) \|\| may\.talk\(\)\)/g) || []).length === 2 && /if \(!utils\.can\('voice', 'microphone'\)\) return/.test(m) && /!utils\.can\('audio', 'media'\)\) return; else if \(p && p\.do === 'on'\)/.test(m));
+  assert.ok(/call: \(\) => utils\.can\('guide', 'call'\) && guide\.active\(\)/.test(m) && /if \(!guide\.talking\(\) && !utils\.can\('guide', 'call'\)\) guide\.stop\(\)/.test(m));
+  assert.ok(/talk: \(\) => store\.get\(\)\.calls && guide\.talking\(\)/.test(m) && /if \(keys\.has\(LIVE\.id\) && !store\.get\(\)\.calls\) return \{ ask: true \}/.test(m) && /calls: false \}\)/.test(rd('src/store.js')), 'a voice call uses the microphone only after a yes, and only while it runs');
   for (const n of ['files', 'windows', 'clip', 'audio', 'voice', 'guide']) assert.ok(!/window\.api|localStorage|setInterval\([^)]*\);?\s*$|\beval\b|new Function/m.test(rd('ui/utils/' + n + '.js')), n + ' reaches only its own things');
   assert.deepStrictEqual(Object.keys(require('../src/utils').KNOWN).sort(), fs.readdirSync(path.join(root, 'ui/utils')).map((f) => f.replace('.js', '')).sort(), 'every utility is registered');
 });
@@ -64,13 +65,13 @@ test('files are touched in two places: the settings file, and the encrypted vaul
   const s = rd('src/store.js');
   // every touch of the disk in store.js, exactly: read it, write next to it, swap it in, keep one copy, set a damaged one aside
   assert.deepStrictEqual([...s.matchAll(/fs\.(\w+)\(([^,)]*(?:, (?:file \+ '\.bak'|file))?)/g)].map((m) => m[1] + ' ' + m[2]).sort(), ["copyFileSync file, file + '.bak'", 'existsSync file', 'mkdirSync dir', 'readFileSync f', 'renameSync file', "renameSync file + '.new', file", "writeFileSync file + '.new'"]);
-  assert.deepStrictEqual([...s.matchAll(/^ {2}(\w+): \(v\) =>/gm)].map((m) => m[1]).sort(), ['autoUpdate', 'barAnchor', 'customUrl', 'keyEnc', 'keyring', 'model', 'models', 'myLimit', 'saveChats', 'service', 'theme', 'uiMode', 'usage', 'workBounds']);
+  assert.deepStrictEqual([...s.matchAll(/^ {2}(\w+): \(v\) =>/gm)].map((m) => m[1]).sort(), ['autoUpdate', 'barAnchor', 'calls', 'customUrl', 'keyEnc', 'keyring', 'model', 'models', 'myLimit', 'saveChats', 'service', 'theme', 'uiMode', 'usage', 'workBounds']);
 });
 test('the only network code is gemini.js and guide.js; each key goes only to its own service, in a header', () => {
   const net = code.filter((f) => /\bfetch\(|net\.fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|net\.request|doFetch/.test(text(f))).map(rel);
   assert.deepStrictEqual(net, ['src/gemini.js', 'src/guide.js']);
   const gu = require('../src/guide'), { LIVE } = require('../src/providers'); assert.ok(LIVE.url.startsWith('wss://generativelanguage.googleapis.com/') && !/[?&]key=/.test(LIVE.url + rd('src/guide.js')) && /\{ 'x-goog-api-key': getKey\(\) \}/.test(rd('src/guide.js')) && !/console\.|\blog\(|require\('(fs|electron|child_process)'\)/.test(rd('src/guide.js')));
-  assert.deepStrictEqual(gu.TOOLS.flatMap((t) => Object.keys(t).concat(t.functionDeclarations.map((f) => f.name))), ['functionDeclarations', 'point_at', 'nothing_new'], 'on a call the AI can only talk, show a mark, or say nothing');
+  assert.deepStrictEqual(gu.TOOLS.flatMap((t) => Object.keys(t).concat(t.functionDeclarations.map((f) => f.name))), ['functionDeclarations', 'point_at', 'nothing_new'], 'on a call the AI can only talk, show a mark, or say nothing'); assert.ok(/me\.talk \? \{\} : \{ tools: TOOLS \}/.test(rd('src/guide.js')) && /if \(!c \|\| c\.talk \|\| c\.paused/.test(rd('src/guide.js')), 'a plain voice call has no tools and no pictures');
   const g = rd('src/gemini.js');
   const { PROVIDERS } = require('../src/providers'); const site = (u) => new URL(u).hostname.split('.').slice(-2).join('.');
   for (const p of PROVIDERS.filter((x) => x.id !== 'custom')) for (const u of [p.base, p.check, p.list].filter(Boolean)) { assert.ok(u.startsWith('https://'), u); assert.ok([p.id === 'xai' ? 'x.ai' : p.id === 'gemini' ? 'googleapis.com' : p.id === 'together' ? 'together.xyz' : p.id === 'huggingface' ? 'huggingface.co' : p.id + '.' + site(u).split('.')[1]].includes(site(u)), p.id + ' ' + u); }
@@ -106,7 +107,7 @@ test('window settings: sandbox on, isolation on, node off, no webview, no devtoo
 });
 test('the bridge: send a message with pictures, new chat, stop, layout, window controls, theme, the key box, one fixed link; no call returns the key', () => {
   const names = [...rd('src/preload.js').matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]).sort();
-  assert.deepStrictEqual(names, ['ask', 'cancel', 'clearChats', 'deleteChat', 'drag', 'getChats', 'getModels', 'getSettings', 'getUpdate', 'getUsage', 'getUtilities', 'guide', 'hide', 'layout', 'media', 'newChat', 'on', 'openChat', 'openKeyPage', 'quit', 'removeKey', 'runUtility', 'saveKey', 'setSettings', 'setUtility', 'size', 'transcribe', 'update', 'useBackup']);
+  assert.deepStrictEqual(names, ['ask', 'call', 'cancel', 'clearChats', 'deleteChat', 'drag', 'getChats', 'getModels', 'getSettings', 'getUpdate', 'getUsage', 'getUtilities', 'guide', 'hide', 'layout', 'media', 'newChat', 'on', 'openChat', 'openKeyPage', 'quit', 'removeKey', 'runUtility', 'saveKey', 'setSettings', 'setUtility', 'size', 'transcribe', 'update', 'useBackup']);
   const main = rd('src/main.js');
   assert.strictEqual((main.match(/ipcMain\.on\(/g) || []).length, 1); assert.strictEqual((main.match(/ipcMain\.handle\(/g) || []).length, 1);
   assert.ok(/ipcMain\.on\(ch, \(e, \.\.\.a\) => \{ if \(!fromUi\(e\)\) return;/.test(main) && /ipcMain\.handle\(ch, \(e, \.\.\.a\) => \{ if \(!fromUi\(e\)\) throw/.test(main));

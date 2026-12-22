@@ -24,18 +24,19 @@
   }
   // asks once, in plain words; the answer is kept by the main process, which checks it every time
   let asking = null;
-  function allow(id, p) {
-    if (can(id, p)) return Promise.resolve(true); if (asking) return Promise.resolve(false);
+  const allow = (id, p) => (can(id, p) ? Promise.resolve(true) : question(defs.get(id).name, PERMS[p], 'under Utilities', () => set(id, { allow: { [p]: true } })).then((yes) => yes && can(id, p)));
+  function question(who, text, where, agreed) {
+    if (asking) return Promise.resolve(false);
     return new Promise((res) => {
       const back = el('div', 'askback'), box = el('div', 'askbox'), was = document.activeElement; asking = back; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Permission');
-      const done = async (yes) => { document.removeEventListener('keydown', keys, true); back.remove(); asking = null; if (yes) await set(id, { allow: { [p]: true } }); if (was && was.focus) was.focus(); res(yes && can(id, p)); };
+      const done = async (yes) => { document.removeEventListener('keydown', keys, true); back.remove(); asking = null; if (yes) await agreed(); if (was && was.focus) was.focus(); res(yes); };
       const keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
       const no = button('Not now', () => done(false)), yes = button('Allow', () => done(true), 'on'), row = el('div', 'rowb'); row.append(no, yes);
-      box.append(el('small', '', defs.get(id).name + ' asks to'), el('b', '', PERMS[p][0]), el('p', '', PERMS[p][1]), el('p', 'dim', 'You can take this back any time under Utilities.'), row); back.appendChild(box); card.appendChild(back); document.addEventListener('keydown', keys, true); no.focus();
+      box.append(el('small', '', who + ' asks to'), el('b', '', text[0]), el('p', '', text[1]), el('p', 'dim', 'You can take this back any time ' + where + '.'), row); back.appendChild(box); card.appendChild(back); document.addEventListener('keydown', keys, true); no.focus();
     });
   }
   window.utility = (d) => defs.set(d.id, d);
-  window.utils = { el, icon, button, can, allow, set, isOn: (id) => get(id).on, setting: (id, k) => get(id).settings[k], ready: () => loaded, onChange: (fn) => listeners.push(fn), open: (id) => openOne(id) };
+  window.utils = { el, icon, button, can, allow, question, set, isOn: (id) => get(id).on, setting: (id, k) => get(id).settings[k], ready: () => loaded, onChange: (fn) => listeners.push(fn), open: (id) => openOne(id) };
   const changed = (id) => { for (const f of [...listeners]) f(id); };
   window.api.on('utility', (r) => { if (!r || !state[r.id]) return; state[r.id] = { ...state[r.id], ...r }; changed(r.id); });
   // a utility that is switched off takes its button with it
@@ -58,14 +59,14 @@
     toChat(text, png) { setView('chat'); if (png) { if (attached.length + reading >= 4) return addMsg('You can send up to 4 pictures at a time.', 'err'); attached.push({ url: 'data:image/png;base64,' + png, data: png }); renderThumbs(); } if (text) { const all = (cmd.value.trim() ? cmd.value.trimEnd() + '\n\n' : '') + text; cmd.value = all.slice(0, 8000); if (all.length > 8000) addMsg('Only the first 8,000 letters fit in one message.', 'err'); cmd.dispatchEvent(new Event('input')); } cmd.focus(); }, el, icon, button,
   }; };
   const ago = (t) => { if (!t) return 'Not used yet'; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
-  const PLACE = { call: 'Phone button', panel: 'Side panel', button: 'In the message box' };
+  const PLACE = { call: 'Starts from here', panel: 'Side panel', button: 'In the message box' };
   const letters = (e, t, o) => { if (body.classList.contains('desk')) window.pixels(e, t, o); else e.textContent = t; };
   function draw() {
     stopAll(); page.textContent = ''; if (!loaded || body.dataset.view !== 'utils') return;
     if (one) return drawOne(one);
     const tabs = el('div', 'utabs'); tabs.setAttribute('role', 'tablist');
     for (const [k, t, d] of [['dash', 'Dashboard', 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5'], ['all', 'All utilities', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7']]) { const b = button('', () => { tab = k; draw(); }); b.append(icon(d), el('span', '', t)); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === k)); b.dataset.tab = k; tabs.appendChild(b); }
-    const head = el('div', 'uhead'), h = el('h2'), crumb = el('span', 'ucrumb', 'TORINAI / UTILITIES'), local = el('span', 'ulocal', 'LOCAL'); local.title = 'Utilities run on this PC. Only voice typing and a Live guide call send anything, and only to your own AI service.';
+    const head = el('div', 'uhead'), h = el('h2'), crumb = el('span', 'ucrumb', 'TORINAI / UTILITIES'), local = el('span', 'ulocal', 'LOCAL'); local.title = 'Utilities run on this PC. Only Voice typing and a Live guide call send anything, and only to your own AI service.';
     head.append(h, crumb, local); if (tab === 'dash') head.appendChild(button('+ Add utility', () => { tab = 'all'; draw(); }, 'uadd'));
     const grid = el('div', 'ugrid'); page.append(tabs, head, grid); letters(h, tab === 'dash' ? 'Dashboard' : 'All utilities', { size: 13, scale: 2, weight: 600 });
     const list = [...defs.values()].filter((d) => tab === 'all' || (get(d.id).pinned && get(d.id).on));
