@@ -82,6 +82,20 @@ export function createWeather(kind) {
   });
   geometry.setAttribute('aMove', new InstancedBufferAttribute(move, 4)); geometry.setAttribute('aSpin', new InstancedBufferAttribute(spin, 4)); geometry.setAttribute('aCell', new InstancedBufferAttribute(cell, 1));
   mesh.frustumCulled = false; mesh.renderOrder = 3;
-  function tint(colours) { const tints = colours.map((c) => new Color().setStyle(c, LinearSRGBColorSpace)); list.forEach((p, i) => mesh.setColorAt(i, col.copy(tints[p.tint]).multiplyScalar(p.light))); mesh.instanceColor.needsUpdate = true; }
-  return { kind, mesh, u, tint, count: n, leaving: true, dispose() { mesh.dispose(); geometry.dispose(); material.dispose(); art.dispose(); } };
+  let tints = []; function tint(colours) { tints = colours.map((c) => new Color().setStyle(c, LinearSRGBColorSpace)); list.forEach((p, i) => mesh.setColorAt(i, col.copy(tints[p.tint]).multiplyScalar(p.light))); mesh.instanceColor.needsUpdate = true; }
+  // the graphics card moves the pieces, so where one is on the screen is worked out here with the same sums as in the shader above. Far ones are too small to matter
+  const spot = new Vector3(), wrap = (a, b) => a - b * Math.floor(a / b), hex = [1, 1, 1, 1];
+  function near(x, y, r, camera, W, H, pace, out) {
+    const v = (n) => u[n].value;
+    for (let i = 0; i < n; i++) {
+      const p = list[i]; if (p.z < -7) continue; const high = v('uTan') * (v('uCam') - p.z) * 1.18 + .3, across = high * v('uAspect'), hx = mesh.instanceMatrix.array[i * 16 + 12], hy = mesh.instanceMatrix.array[i * 16 + 13], w = spin[i * 4 + 3], a = w + v('uTime') * p.turn;
+      spot.set(wrap(hx * 2 * across + v('uDrift') * (.5 + p.fall), 2 * across) - across + Math.sin(v('uTime') * .9 * (.6 + p.fall) + w) * p.sway * v('uSway'), high - wrap(hy * 2 * high + v('uFall') * p.fall, 2 * high) + Math.cos(v('uTime') * 1.8 * (.6 + p.fall) + w * 2) * p.sway * .18, p.z + Math.sin(a * .5) * p.sway);
+      const unit = H / (2 * v('uTan') * Math.max(.5, v('uCam') - spot.z)); spot.project(camera); const px = (spot.x * .5 + .5) * W, py = (.5 - spot.y * .5) * H; if ((px - x) ** 2 + (py - y) ** 2 > r * r) continue;
+      out.push({ id: i, x: px, y: py, vx: .1 * (.5 + p.fall) * unit, vy: p.fall * pace * unit, size: p.size * unit, colour: tints[p.tint] || hex, kind });
+    }
+    return out;
+  }
+  // a piece that was cut starts again above the window
+  function take(i) { const p = list[i], high = u.uTan.value * (u.uCam.value - p.z) * 1.18 + .3, m16 = mesh.instanceMatrix; m16.array[i * 16 + 12] = Math.random(); m16.array[i * 16 + 13] = wrap(-u.uFall.value * p.fall / (2 * high), 1); m16.addUpdateRange(i * 16, 16); m16.needsUpdate = true; }
+  return { kind, mesh, u, tint, near, take, count: n, leaving: true, dispose() { mesh.dispose(); geometry.dispose(); material.dispose(); art.dispose(); } };
 }

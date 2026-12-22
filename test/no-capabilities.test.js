@@ -20,6 +20,7 @@ test('the drawing library is the published three 0.188.0, unchanged, and only th
   assert.deepStrictEqual(code.filter((f) => /vendor\//.test(text(f))).map(rel), ['ui/dock-avatar.js', 'ui/space/gate.js', 'ui/space/scene.js', 'ui/space/sky.js', 'ui/space/weather.js']);
   assert.deepStrictEqual(code.filter((f) => /space\/scene\.js'/.test(text(f))).map(rel), ['ui/particles.js']); assert.ok(/if \(work\) import\('\.\/space\/scene\.js'\)/.test(rd('ui/particles.js')), 'the floating bar never loads the scene');
   const a = rd('ui/dock-avatar.js'); assert.ok(!/innerHTML|https?:|FileLoader|api\.(?!on\('chat')/.test(a), 'the character only draws and looks'); assert.ok(/'\.\.\/assets\/avatar\/' \+ n \+ '\.png'/.test(a) && /#avatar \{[^}]*pointer-events: none/.test(rd('ui/glass.css')));
+  assert.ok(/window\.TorinParticles = \{ near:/.test(rd('ui/particles.js')) && !/TorinParticles/.test(rd('ui/space/scene.js')));
   for (const n of a.match(/const ART = \{([^\n]*)\};/)[1].matchAll(/(\w+): \[/g)) assert.ok(fs.existsSync(path.join(root, 'assets/avatar', n[1] + '.png')), n[1]);
   for (const n of ['gate', 'scene', 'sky', 'weather']) assert.ok(!/window\.api|localStorage|innerHTML|https?:|TextureLoader|FileLoader|ImageLoader/.test(rd('ui/space/' + n + '.js')), n + ' only draws');
 });
