@@ -17,7 +17,7 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 ## Run and test
 1. Install Node.js. In the app folder run `npm install`, then `npm start`.
 2. In Settings, press "Get a free key", make your own at https://aistudio.google.com/apikey, paste it, press "Check and save key". Other services' keys work too.
-3. Tests: `node --test test/` (69 pass). The real-window check is `test/harness/chat-gemini.js <output folder>`, run with Electron (40 checks); `electron.test.js` starts it and needs `npm install` or `ELECTRON_EXE`. `test/harness/human.js <output folder>` uses the app with real clicks and typing: add `chat` (50 checks), `extras` (20) or `utils` (20), one at a time with nothing covering the window. Tests use a fake server, never Google.
+3. Tests: `node --test test/` (68 pass). The real-window check is `test/harness/chat-gemini.js <output folder>`, run with Electron (40 checks); `electron.test.js` starts it and needs `npm install` or `ELECTRON_EXE`. `test/harness/human.js <output folder>` uses the app with real clicks and typing: add `chat` (50 checks), `extras` (20) or `utils` (20), one at a time with nothing covering the window. Tests use a fake server, never Google.
 
 ## Code map
 - `src/start.js`: entry. Keep it separate from `main.js`, or launching the folder opens no window.
@@ -37,7 +37,7 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 
 ## Utilities
 New tools go here instead of getting their own button. A utility is one file, `ui/utils/<id>.js`, that calls `utility({ id, name, about, icon, settings, preview, open })`.
-- `preview(box, me)` draws its dashboard card, `open(box, me)` its page. Both may return a function that ends what they started; it is called as soon as the card or page leaves the screen, so nothing runs in the background. Use `me.setAlarm` for something that must ring later (one clock in the main process).
+- `preview(box, me)` draws its dashboard card, `open(box, me)` its page. Both may return a function that ends what they started; it is called as soon as the card or page leaves the screen, so nothing runs in the background.
 - `me` reaches only that utility's own `data`, `save()`, `settings`, and permissions. Settings are a list; the page is made from it.
 - To add one: the file, one line in `KNOWN` in `src/utils.js` (with the permissions it may ask for), one script line in `ui/bar.html`, and its name in `test/no-capabilities.test.js`.
 - Permissions (`media`, `screen`, `microphone`) start as "no", are asked for in plain words, can be taken back, and are checked in the main process on every use. A new kind of permission needs a text in `ui/utilities.js` and a check in `src/main.js`.
@@ -55,7 +55,7 @@ New tools go here instead of getting their own button. A utility is one file, `u
 ### Clipboard lab (`src/clips.js`, `ui/utils/clip.js`)
 - Looks once a second, only while allowed and switched on. History is in memory only; pins and collections are saved encrypted in `clipboard.bin`. Likely passwords and keys are hidden, never saved, and what a password manager marks as private is skipped. The check is a guess and can miss some.
 - "Put in the message box" never sends; the person presses Send.
-- There now: Notes, To-do, Timer, Calculator, Chart, Sketch, Audio, Screenshot, Voice typing.
+- There now: File workshop, Window layouts, Clipboard lab, Audio, Screenshot, Voice typing. Only add a utility the owner asked for. (Notes, To-do, Timer, Calculator, Chart and Sketch were removed at his request in 2.4.0; anything saved in them stays untouched in `utilities.bin`.)
 
 ## Features
 - Audio panel: song, artist, cover, moving bars from the real sound, position, previous/pause/next and the volume of the PC.

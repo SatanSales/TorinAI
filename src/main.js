@@ -67,13 +67,7 @@ function createApp(options = {}) {
   };
   const savedIds = () => PROVIDERS.filter((p) => keys.has(p.id)).map((p) => p.id);
   const media = createNowPlaying({ onState: (s) => { if (work && !work.isDestroyed()) work.webContents.send('media', s); }, start: options.mediaStart });
-  const utils = createUtils({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, onAlarm: ring });
-  // a timer ran out: one window says so, and comes into view if TorinAI was tucked away
-  function ring(id, text) {
-    const full = store.get().uiMode === 'work' && work && !work.isDestroyed(), w = full ? work : bar; send('utility', utils.brief(id)); if (!w || w.isDestroyed()) return;
-    if (!w.isVisible() && !options.hidden) w.showInactive(); if (full) { w.flashFrame(true); w.once('focus', () => w.flashFrame(false)); }
-    w.webContents.send('alarm', { id, text, sound: utils.all()[id].settings.sound !== false });
-  }
+  const utils = createUtils({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage });
   // what the bigger utilities can do; each needs its own permission, checked on every call
   const parent = () => ui().find((w) => w.isVisible()), of = (id) => utils.all()[id].settings;
   const pickFiles = options.pickFiles || (async (k) => { const r = await dialog.showOpenDialog(parent(), { title: 'Choose for TorinAI', filters: [k], properties: k.many ? ['openFile', 'multiSelections'] : ['openFile'] }); return r.canceled ? [] : r.filePaths; });
@@ -102,7 +96,7 @@ function createApp(options = {}) {
     wc.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F12' || (i.control && i.shift && /^[ijc]$/i.test(i.key)))) e.preventDefault(); });
     w.on('hide', () => wc.send('hidden'));
     wc.on('devtools-opened', () => wc.closeDevTools());
-    wc.on('did-finish-load', () => { if ((w === work) === (store.get().uiMode === 'work')) utils.start(); sendTheme(); if (said.length) wc.send('chat', { state: 'history', items: said, busy: chat.isBusy() }); });
+    wc.on('did-finish-load', () => { sendTheme(); if (said.length) wc.send('chat', { state: 'history', items: said, busy: chat.isBusy() }); });
     // right-click: copy and paste, nothing else
     wc.on('context-menu', (_e, p) => {
       const items = p.isEditable ? [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] : p.selectionText ? [{ role: 'copy' }] : [];

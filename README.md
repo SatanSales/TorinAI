@@ -3,7 +3,7 @@
 Windows desktop chat window that uses YOUR OWN key from almost any AI service (Google's free one is the easiest start). The AI can only chat: it cannot run programs, open files or browse, and sees your screen only when you press the screenshot button and send the picture.
 
 ## Run without installing anything
-Unzip `TorinAI-2.3.0-win.zip` and open `TorinAI.exe`. It is not signed, so Windows may warn you ("More info", then "Run anyway"). A PC with Smart App Control on may refuse it.
+Unzip `TorinAI-2.4.0-win.zip` and open `TorinAI.exe`. It is not signed, so Windows may warn you ("More info", then "Run anyway"). A PC with Smart App Control on may refuse it.
 
 ## Run from the code
 1. Install Node.js (nodejs.org).

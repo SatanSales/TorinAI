@@ -38,9 +38,6 @@
   window.utils = { el, icon, button, can, allow, set, isOn: (id) => get(id).on, setting: (id, k) => get(id).settings[k], ready: () => loaded, onChange: (fn) => listeners.push(fn), open: (id) => openOne(id) };
   const changed = (id) => { for (const f of [...listeners]) f(id); };
   window.api.on('utility', (r) => { if (!r || !state[r.id]) return; state[r.id] = { ...state[r.id], ...r }; changed(r.id); });
-  window.api.on('alarm', (a) => { toast(a.text); if (a.sound !== false) beep(); if (state[a.id]) state[a.id].alarm = null; changed(a.id); });
-  function toast(text) { const t = el('div', 'toast', text); t.setAttribute('role', 'alert'); t.appendChild(button('OK', () => t.remove())); card.appendChild(t); setTimeout(() => t.remove(), 60000); }
-  function beep() { try { const c = new AudioContext(), t = c.currentTime; for (let i = 0; i < 3; i++) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.18, t + i * .35); g.gain.exponentialRampToValueAtTime(.001, t + i * .35 + .28); o.connect(g).connect(c.destination); o.start(t + i * .35); o.stop(t + i * .35 + .3); } setTimeout(() => c.close(), 1500); } catch {} }
   // a utility that is switched off takes its button with it
   listeners.push(() => { if (loaded) { $('shot').style.display = get('shot').on ? '' : 'none'; $('mic').style.display = get('voice').on ? '' : 'none'; } });
   window.addEventListener('load', () => window.api.getUtilities().then((s) => { state = s; loaded = true; changed(); if (body.dataset.view === 'utils') draw(); }).catch(() => {}));
@@ -53,7 +50,6 @@
   const me = (id) => { const d = defs.get(id); return {
     get data() { return get(id).data; }, save: (v) => set(id, { data: v }),
     get settings() { return { ...Object.fromEntries((d.settings || []).map((s) => [s.key, s.value])), ...get(id).settings }; },
-    get alarm() { return get(id).alarm; }, setAlarm: (a) => { state[id].alarm = a; return set(id, { alarm: a }); },
     can: (p) => can(id, p), allow: (p) => allow(id, p),
     // work done by this utility's part in the main process; asks for its permission first
     async run(op, args) { const p = get(id).needs[0]; if (!(await allow(id, p))) return { error: 'Not allowed. Press the button again to change that.' }; return window.api.runUtility(id, op, args).catch(() => ({ error: 'That did not work.' })); },
