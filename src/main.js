@@ -30,7 +30,7 @@ const KEY_PAGE = byId('gemini').page;
 const BAR_W = 906, BAR_H = 410;
 const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
 const BG = '#0f0b0c';
-const TITLE = { desk: { color: '#5d403e', symbolColor: '#fff3e0' }, dark: { color: '#202020', symbolColor: '#f3f3f3' }, light: { color: '#f3f3f3', symbolColor: '#1b1b1b' } }; // the bar behind minimize / close, same as theme.css
+const TITLE = { desk: { color: '#2b1a19', symbolColor: '#fff3e0' }, dark: { color: '#202020', symbolColor: '#f3f3f3' }, light: { color: '#f3f3f3', symbolColor: '#1b1b1b' } }; // the bar behind minimize / close, same as polish.css
 
 function lockDownEverything(getUi, may) {
   app.on('web-contents-created', (_e, wc) => {

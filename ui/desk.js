@@ -52,6 +52,13 @@
   }
   for (const node of [h1, statusEl]) new MutationObserver(titles).observe(node, { childList: true, characterData: true, subtree: true, attributes: true });
   titles();
+  // ---------- a gust of pixel leaves when you start a new conversation; it blows over once and is gone ----------
+  $('newconv').addEventListener('click', () => {
+    if (!body.classList.contains('desk') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    $('leaves')?.remove(); const r = (a, b) => a + Math.random() * (b - a);
+    const box = el('div', 'leaves', Array.from({ length: 16 }, (_, i) => `<svg viewBox="0 0 9 9" shape-rendering="crispEdges" style="--x:${r(-20, 85).toFixed()}%;--s:${[14, 18, 18, 27][i % 4]}px;--go:${r(120, 420).toFixed()}px;--t:${r(1.8, 3).toFixed(2)}s;--d:${r(0, .7).toFixed(2)}s;--c:${['#ff5a2b', '#c22d08', '#ff8a3d', '#e8380d'][i % 4]}"><path d="M4 0h1v2h1v1h1V2h1v2h1v1H8v1H7v1H5v2H4V7H2V6H1V5H0V4h1V2h1v1h1V2h1z"/></svg>`).join('')); box.setAttribute('aria-hidden', 'true');
+    main.prepend(box); setTimeout(() => box.remove(), 4000);
+  });
   // the send arrow in the TorinAI look
   const sp = $('send').querySelector('path'); const syncArrow = () => sp.setAttribute('d', body.classList.contains('desk') ? 'M3 11.5 21 3l-7 18-3-7.5zM11 13.5 21 3' : 'M12 19V5M5 12l7-7 7 7');
   new MutationObserver(syncArrow).observe(body, { attributes: true, attributeFilter: ['class'] }); syncArrow();

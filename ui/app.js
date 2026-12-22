@@ -59,10 +59,11 @@ function welcome() {
   const w = $('welcome'); w.textContent = '';
   const show = ready && ![...log.children].some((m) => !m.classList.contains('fresh')) && (!work || body.dataset.view === 'chat');
   w.hidden = !show; body.classList.toggle('welcoming', show); if (!show) return;
-  const p = document.createElement('p'); w.appendChild(p);
+  const h = document.createElement('h2'), p = document.createElement('p'); w.append(h, p);
+  const title = (t) => { if (work && window.pixels && body.classList.contains('desk')) window.pixels(h, t, { size: 14, scale: 3, lines: 2, center: true, weight: 600 }); else h.textContent = t; };
   const add = (label, run, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = run; w.appendChild(b); };
-  if (!hasKey) { p.textContent = 'Welcome! TorinAI needs a free key before it can answer. It takes about a minute.'; add('Set it up', goSettings, 'on'); return; }
-  p.textContent = 'What can I help with? Type below, or start with one of these:';
+  if (!hasKey) { title('Welcome'); p.textContent = 'TorinAI needs a free key before it can answer. It takes about a minute.'; add('Set it up', goSettings, 'on'); return; }
+  title('What can I help with?'); p.textContent = work ? 'Type below, or start with one of these.' : 'Type above, or start with one of these.';
   for (const [label, start] of EXAMPLES) add(label, () => { if (start === null) { $('attach').click(); return; } cmd.value = start; cmd.dispatchEvent(new Event('input')); cmd.focus(); cmd.setSelectionRange(start.length, start.length); });
 }
 function needKey() {
@@ -302,6 +303,7 @@ window.api.on('key', showKey);
 window.api.on('view', (v) => { if (work && v === 'guide') { const go = () => window.utils.open('guide'); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); } if (work && v === 'settings') { setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
 $('quit').onclick = () => window.api.quit();
 window.api.getSettings().then((s) => { $('theme').value = s.theme; $('savechats').checked = s.saveChats && s.encrypted; if (!s.encrypted) { $('savechats').disabled = true; $('chatnote').textContent = 'Chats cannot be saved, because Windows encryption is not available for this account.'; } window.appVersion = s.version; services = s.services || []; for (const x of services) option($('service'), x.id, x.name + (x.cost ? ' (' + (x.cost === 'free' ? 'has a free plan' : 'paid') + ')' : '')); showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey && body.dataset.view !== 'utils') setView('settings'); }).catch(() => {});
-window.api.on('theme', (t) => { body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', t === 'desk'); fit(); });
+window.api.on('theme', (t) => { body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', t === 'desk'); welcome(); fit(); });
+if (work) { let t = null; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (!$('welcome').hidden && body.classList.contains('desk')) welcome(); }, 120); }); }
 window.api.on('shown', () => { fit(); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); cmd.focus(); });
 fit();

@@ -32,7 +32,7 @@
   function lettering() {
     const s = now || {}, no = window.utils.ready() && !allowed(), t = no ? 'Not allowed yet' : s.off ? 'Not available' : s.title || 'Nothing playing', a = no ? 'TorinAI shows what is playing only if you say so.' : s.off ? 'Windows did not share what is playing.' : s.title ? s.artist : 'Start a song or video and it shows up here.';
     const key = [t, a, inner.clientWidth, body.className.replace(/busy|welcoming/g, '')].join('|'); if (key === drawn || !inner.clientWidth) return; drawn = key;
-    if (body.classList.contains('desk')) { pixels(name, 'AUDIO', { size: 11, scale: 2, lines: 1, weight: 700 }); pixels(title, t, { size: 13, scale: 2, lines: 2 }); } else { name.textContent = 'Audio'; title.textContent = t; }
+    if (body.classList.contains('desk')) { pixels(name, 'AUDIO', { size: 13, scale: 2, lines: 1, weight: 600 }); pixels(title, t, { size: 13, scale: 2, lines: 2 }); } else { name.textContent = 'Audio'; title.textContent = t; }
     artist.textContent = a; artist.title = a;
   }
   function draw() {

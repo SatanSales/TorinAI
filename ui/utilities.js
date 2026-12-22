@@ -67,7 +67,7 @@
     for (const [k, t, d] of [['dash', 'Dashboard', 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h5'], ['all', 'All utilities', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7']]) { const b = button('', () => { tab = k; draw(); }); b.append(icon(d), el('span', '', t)); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === k)); b.dataset.tab = k; tabs.appendChild(b); }
     const head = el('div', 'uhead'), h = el('h2'), crumb = el('span', 'ucrumb', 'TORINAI / UTILITIES'), local = el('span', 'ulocal', 'LOCAL'); local.title = 'Utilities run on this PC. Only voice typing and a Live guide call send anything, and only to your own AI service.';
     head.append(h, crumb, local); if (tab === 'dash') head.appendChild(button('+ Add utility', () => { tab = 'all'; draw(); }, 'uadd'));
-    const grid = el('div', 'ugrid'); page.append(tabs, head, grid); letters(h, tab === 'dash' ? 'Dashboard' : 'All utilities', { size: 13, scale: 2 });
+    const grid = el('div', 'ugrid'); page.append(tabs, head, grid); letters(h, tab === 'dash' ? 'Dashboard' : 'All utilities', { size: 13, scale: 2, weight: 600 });
     const list = [...defs.values()].filter((d) => tab === 'all' || (get(d.id).pinned && get(d.id).on));
     if (!list.length) grid.appendChild(el('p', 'uempty', 'Nothing here yet. Press "+ Add utility" and choose what you want on your dashboard.'));
     for (const d of list) grid.appendChild(cardFor(d));
@@ -86,7 +86,7 @@
   function drawOne(id) {
     const d = defs.get(id), s = get(id), head = el('div', 'uhead uonehead'), h = el('h2'), gear = button('Settings', () => { const o = side.hidden; side.hidden = !o; gear.setAttribute('aria-expanded', String(o)); }, 'ugear'); gear.setAttribute('aria-expanded', String(!!d.place));
     head.append(button('‹ Back', () => { one = null; draw(); }, 'uback'), h, el('span', 'ucrumb', d.about), gear);
-    const row = el('div', 'uone'), main = el('div', 'umain'), side = el('aside', 'uside'); side.hidden = !d.place; row.append(main, side); page.append(head, row); letters(h, d.name, { size: 13, scale: 2 });
+    const row = el('div', 'uone'), main = el('div', 'umain'), side = el('aside', 'uside'); side.hidden = !d.place; row.append(main, side); page.append(head, row); letters(h, d.name, { size: 13, scale: 2, weight: 600 });
     const run = () => { if (!get(id).on) { main.textContent = ''; main.appendChild(el('p', 'uempty', 'This utility is switched off. Switch it on in its settings.')); return; } main.textContent = ''; const end = d.open(main, me(id)); if (typeof end === 'function') ends.push(end); };
     const again = () => { stopAll(); run(); };
     // settings: made from the utility's own list

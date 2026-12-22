@@ -34,7 +34,7 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 - `src/store.js`: settings and today's usage counts. No chat text or pictures in it.
 - `src/usage.js` + `ui/usage.js`: "Usage today", now in Settings.
 - `src/preload.js`: bridge to the app's own screens; no call returns the key.
-- `ui/`: `bar.html`, `app.js`, `desk.js`, `deskbar.js`, `background.js`, `theme.css`, `chat.css`.
+- `ui/`: `bar.html`, `app.js`, `desk.js`, `deskbar.js`, `background.js`, `theme.css` (the original look), `chat.css`, `polish.css` (loaded last: shared colours, corners, text sizes and states; change the finish here, not in theme.css).
 
 ## Utilities
 New tools go here instead of getting their own button. A utility is one file, `ui/utils/<id>.js`, that calls `utility({ id, name, about, icon, settings, preview, open })`.
