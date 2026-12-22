@@ -1,7 +1,8 @@
 // TorinAI: the original look (floating bar and full window) with an AI service of the person's choice as the chat, using their own key.
 // The AI can only chat. Nothing it writes can run commands, press keys, move the mouse, open files or look at the screen. What the PERSON can
 // do with buttons: dictate, control the music (nowplaying.js), and start a Live guide call in which the AI sees one window they picked and can put a mark
-// on the screen (guide.js, marks.js). No web pages are loaded. The only network traffic is gemini.js and guide.js, which talk to the AI service the person has a key for.
+// on the screen (guide.js, marks.js). No web pages are loaded. The only network traffic is gemini.js and guide.js, which talk to the AI service the person has a key for,
+// and updates.js, which fetches new versions of TorinAI.
 const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -19,6 +20,7 @@ const { createNowPlaying } = require('./nowplaying');
 const { allowSound, openWindows } = require('./capture');
 const { createGuide } = require('./guide');
 const { createMarks } = require('./marks');
+const { createUpdates } = require('./updates');
 
 const ROOT = path.join(__dirname, '..');
 const UI_FILE = path.join(ROOT, 'ui', 'bar.html');
@@ -167,6 +169,8 @@ function createApp(options = {}) {
     fetchImpl: options.fetchImpl, base: options.testBase, testBase: !!options.testBase,
   });
 
+  const updates = createUpdates({ installed: options.installed !== undefined ? options.installed : app.isPackaged, load: options.updater, auto: () => store.get().autoUpdate, tell: (u) => send('update', u), first: options.updateFirst });
+
   const api = {
     async start() {
       lockDownEverything(() => uiContents(), { sound: () => utils.can('audio', 'media'), mic: () => utils.can('voice', 'microphone'), call: () => utils.can('guide', 'call') && guide.active(), shared: oneWindow });
@@ -223,8 +227,11 @@ function createApp(options = {}) {
       // the services' own key pages are the only web addresses TorinAI can open, from a fixed list, only after the person clicks the button for it
       on('open-keypage', (id) => { const page = (byId(id) || byId('gemini')).page; if (!page) return; if (options.onOpenKeyPage) options.onOpenKeyPage(page); else shell.openExternal(page).catch(() => {}); });
       handle('settings-get', () => ({ theme: store.get().theme, version: require('../package.json').version, myLimit: store.get().myLimit, saveChats: store.get().saveChats, services: PROVIDERS.map((p) => ({ id: p.id, name: p.name, cost: p.cost, page: !!p.page })), ...status() }));
-      handle('settings-set', (p) => { store.set({ theme: p && p.theme, myLimit: p && p.myLimit, saveChats: p && p.saveChats }); if (p && typeof p.saveChats === 'boolean') send('chats', chatList()); if (p && p.model) setModel(active(), String(p.model).trim()); if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); tried = []; send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(active()), myLimit: store.get().myLimit }; });
+      handle('settings-set', (p) => { store.set({ theme: p && p.theme, myLimit: p && p.myLimit, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate }); if (p && typeof p.saveChats === 'boolean') send('chats', chatList()); if (p && p.model) setModel(active(), String(p.model).trim()); if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); tried = []; send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(active()), myLimit: store.get().myLimit }; });
       handle('models-get', async () => { const id = active(); return chat.listModels(keys.get(id), id, store.get().customUrl); });
+      handle('update-get', () => ({ ...updates.get(), auto: store.get().autoUpdate }));
+      on('update-do', (what) => { if (what === 'install') updates.install(); else updates.check(); });
+      updates.start();
       handle('usage-get', () => usage.snapshot());
       handle('key-save', async (p) => {
         const k = String((p && p.key) || '').trim(), chosen = p && byId(p.service) ? p.service : '';
@@ -255,7 +262,7 @@ function createApp(options = {}) {
     },
     setLayout,
     show() { setLayout(store.get().uiMode === 'work' ? 'work' : 'compact'); },
-    stop() { quitting = true; store.flush(); chats.flush(); utils.stop(); media.off(); for (const t of Object.values(tools)) t.stop(); },
+    stop() { quitting = true; store.flush(); chats.flush(); utils.stop(); media.off(); updates.stop(); for (const t of Object.values(tools)) t.stop(); },
     get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils, tools, guide, marks,
   };
   return api;

@@ -70,6 +70,11 @@
       <div id="usagebox"></div>
       <div class="note">Counts only messages in this app on this PC, not Live guide calls. Resets at midnight Pacific time.</div>
     </details>
+    <details class="grp" open><summary>New versions</summary>
+      <div class="note" id="updtext" role="status"></div>
+      <label class="tick"><input type="checkbox" id="updauto"> Get new versions by itself</label>
+      <div class="rowb"><button id="updcheck" type="button">Look for a new version</button><button id="updnow" type="button" class="on" hidden>Restart now and install</button></div>
+    </details>
     <div class="rowb"><button id="quit">Quit TorinAI</button></div>
   </div>
   </div>
@@ -91,5 +96,6 @@
 <script src="utils/voice.js"></script>
 <script src="audio.js"></script>
 <script src="usage.js"></script>
+<script src="updates.js"></script>
 <script src="voice.js"></script>
 <script src="call.js"></script>

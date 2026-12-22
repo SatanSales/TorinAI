@@ -3,7 +3,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path');
 const root = path.join(__dirname, '..');
-const walk = (d, out = []) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (['node_modules', 'dist', 'test', '.git'].includes(f.name)) continue; const p = path.join(d, f.name); f.isDirectory() ? walk(p, out) : out.push(p); } return out; };
+const walk = (d, out = []) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (['node_modules', 'dist', 'dist-old', 'test', '.git'].includes(f.name)) continue; const p = path.join(d, f.name); f.isDirectory() ? walk(p, out) : out.push(p); } return out; };
 const all = walk(root);
 const code = all.filter((f) => /\.(js|html|css|json)$/.test(f) && !/package-lock/.test(f));
 const text = (f) => fs.readFileSync(f, 'utf8');
@@ -11,12 +11,12 @@ const rel = (f) => path.relative(root, f).replace(/\\/g, '/');
 const rd = (p) => text(path.join(root, p));
 
 test('the application is these files and no others', () => {
-  const files = all.filter((f) => !/\.(png|ico)$/.test(f)).map(rel).sort();
-  assert.deepStrictEqual(files, ['.gitattributes', '.github/workflows/installer.yml', '.gitignore', 'HANDOFF.md', 'README.md', 'native/guide.ps1', 'native/media.ps1', 'native/paper.ps1', 'native/windows.ps1', 'package.json', 'src/archive.js', 'src/capture.js', 'src/chats.js', 'src/clips.js', 'src/files.js', 'src/gemini.js', 'src/guide.js', 'src/helper.js', 'src/hidden.js', 'src/keystore.js', 'src/layouts.js', 'src/main.js', 'src/marks.js', 'src/nowplaying.js', 'src/pdf.js', 'src/preload.js', 'src/providers.js', 'src/start.js', 'src/store.js', 'src/usage.js', 'src/utils.js', 'src/vault.js', 'ui/app.js', 'ui/audio.js', 'ui/background.js', 'ui/bar.html', 'ui/call.js', 'ui/chat.css', 'ui/desk.js', 'ui/deskbar.js', 'ui/diff.js', 'ui/edge.html', 'ui/format.js', 'ui/mark.html', 'ui/pixels.js', 'ui/rich.js', 'ui/theme.css', 'ui/usage.js', 'ui/utilities.js', 'ui/utils/audio.js', 'ui/utils/clip.js', 'ui/utils/files.js', 'ui/utils/guide.js', 'ui/utils/voice.js', 'ui/utils/windows.js', 'ui/voice.js']);
+  const files = all.filter((f) => !/\.(png|ico)$|package-lock\.json$/.test(f)).map(rel).sort();
+  assert.deepStrictEqual(files, ['.gitattributes', '.github/workflows/installer.yml', '.gitignore', 'HANDOFF.md', 'README.md', 'native/guide.ps1', 'native/media.ps1', 'native/paper.ps1', 'native/windows.ps1', 'package.json', 'src/archive.js', 'src/capture.js', 'src/chats.js', 'src/clips.js', 'src/files.js', 'src/gemini.js', 'src/guide.js', 'src/helper.js', 'src/hidden.js', 'src/keystore.js', 'src/layouts.js', 'src/main.js', 'src/marks.js', 'src/nowplaying.js', 'src/pdf.js', 'src/preload.js', 'src/providers.js', 'src/start.js', 'src/store.js', 'src/updates.js', 'src/usage.js', 'src/utils.js', 'src/vault.js', 'ui/app.js', 'ui/audio.js', 'ui/background.js', 'ui/bar.html', 'ui/call.js', 'ui/chat.css', 'ui/desk.js', 'ui/deskbar.js', 'ui/diff.js', 'ui/edge.html', 'ui/format.js', 'ui/mark.html', 'ui/pixels.js', 'ui/rich.js', 'ui/theme.css', 'ui/updates.js', 'ui/usage.js', 'ui/utilities.js', 'ui/utils/audio.js', 'ui/utils/clip.js', 'ui/utils/files.js', 'ui/utils/guide.js', 'ui/utils/voice.js', 'ui/utils/windows.js', 'ui/voice.js']);
 });
 test('no way to run commands, start programs, open files, capture the screen or press keys', () => {
   const banned = /child_process|\bspawn\b|\bexecFile?\b|\bfork\(|require\(['"]os['"]\)|require\(['"]net['"]\)|require\(['"]https?['"]\)|\beval\(|new Function|powershell|cmd\.exe|SendKeys|keybd_event|SendInput|SetCursorPos|mouse_event|\.ps1|bridge\.ps1|clipboard(?!Data)|desktopCapturer|globalShortcut|autoUpdater|\.openPath|showItemInFolder|\bwebUtils\b|getPathForFile|setLoginItemSettings|powerSaveBlocker|protocol\.(handle|register)|\.debugger|WebContentsView|BrowserView|loadURL|webRequest|executeJavaScript|insertCSS|session\.fromPartition/i;
-  const allowed = { 'src/capture.js': /desktopCapturer/g, 'src/nowplaying.js': /child_process|\bspawn\b|powershell|\.ps1/gi, 'src/helper.js': /child_process|\bspawn\b|powershell|\.ps1/gi, 'src/clips.js': /clipboard/gi, 'src/utils.js': /clipboard/g, 'src/files.js': /showItemInFolder/g, 'src/main.js': /clipboard|showItemInFolder/gi, 'ui/utilities.js': /clipboard/g, 'ui/utils/clip.js': /clipboard/gi };
+  const allowed = { 'src/updates.js': /autoUpdater/g, 'src/capture.js': /desktopCapturer/g, 'src/nowplaying.js': /child_process|\bspawn\b|powershell|\.ps1/gi, 'src/helper.js': /child_process|\bspawn\b|powershell|\.ps1/gi, 'src/clips.js': /clipboard/gi, 'src/utils.js': /clipboard/g, 'src/files.js': /showItemInFolder/g, 'src/main.js': /clipboard|showItemInFolder/gi, 'ui/utilities.js': /clipboard/g, 'ui/utils/clip.js': /clipboard/gi };
   for (const f of code) assert.ok(!/navigator\s*\.\s*clipboard|clipboard\s*\.\s*read(?!Text\(\)\.catch|\(\)\) if)/.test(text(f)), rel(f) + ' reads the clipboard another way');
   for (const f of code) { const m = banned.exec(text(f).replace(allowed[rel(f)] || /$^/, '')); assert.ok(!m, `${rel(f)} contains "${m && m[0]}"`); }
 });
@@ -54,7 +54,7 @@ test('files are touched in two places: the settings file, and the encrypted vaul
   const h = rd('src/vault.js'); assert.ok(!/unlink|rm\(|rmdir|copyFile|readdir/.test(h) && (h.match(/writeFileSync\(/g) || []).length === 1 && /writeFileSync\(file \+ '\.new', safe\.encryptString\(/.test(h), 'chats are only ever written encrypted');
   const s = rd('src/store.js');
   assert.ok(/readFileSync\(file/.test(s) && /writeFileSync\(file/.test(s) && !/readdir|unlink|rm\(|rmdir|copyFile|rename/.test(s));
-  assert.deepStrictEqual([...s.matchAll(/^ {2}(\w+): \(v\) =>/gm)].map((m) => m[1]).sort(), ['barAnchor', 'customUrl', 'keyEnc', 'keyring', 'model', 'models', 'myLimit', 'saveChats', 'service', 'theme', 'uiMode', 'usage', 'workBounds']);
+  assert.deepStrictEqual([...s.matchAll(/^ {2}(\w+): \(v\) =>/gm)].map((m) => m[1]).sort(), ['autoUpdate', 'barAnchor', 'customUrl', 'keyEnc', 'keyring', 'model', 'models', 'myLimit', 'saveChats', 'service', 'theme', 'uiMode', 'usage', 'workBounds']);
 });
 test('the only network code is gemini.js and guide.js; each key goes only to its own service, in a header', () => {
   const net = code.filter((f) => /\bfetch\(|net\.fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|net\.request|doFetch/.test(text(f))).map(rel);
@@ -81,7 +81,9 @@ test('service names appear only in providers.js, no stored keys other than the p
   const keys = /AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_-]{30,}|gsk_[0-9A-Za-z]{20,}|sk-or-[0-9A-Za-z-]{10,}|nvapi-[0-9A-Za-z_-]{10,}|\bsk-[0-9A-Za-z_-]{20,}|\bgh[pousr]_[0-9A-Za-z]{20,}|eyJ[0-9A-Za-z_-]{15,}\.[0-9A-Za-z_-]{15,}/;
   for (const f of code.filter((x) => !/theme\.css$/.test(x))) { const t = text(f); const m = rel(f) === 'src/providers.js' ? null : names.exec(t); assert.ok(!m, `${rel(f)} mentions "${m && m[0]}"`); assert.ok(!keys.test(t), `${rel(f)} has key-shaped text`); }
   assert.strictEqual(code.filter((f) => /safeStorage/.test(text(f).split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n'))).map(rel).join(), 'src/main.js', 'encryption is set up in one place');
-  const pj = JSON.parse(rd('package.json')); assert.ok(!pj.dependencies && !pj.optionalDependencies && Object.keys(pj.devDependencies || {}).join() === 'electron', 'electron is the only package');
+  const pj = JSON.parse(rd('package.json')); assert.ok(/^\{"electron-updater":"\d+\.\d+\.\d+"\}$/.test(JSON.stringify(pj.dependencies)) && !pj.optionalDependencies && Object.keys(pj.devDependencies || {}).join() === 'electron', 'electron and the exact updater are the only packages');
+  assert.deepStrictEqual(pj.build.publish, { provider: 'github', owner: 'SatanSales', repo: 'TorinAI', releaseType: 'release' }, 'new versions come from one fixed place');
+  const u = rd('src/updates.js'); assert.ok(!/setFeedURL|https?:|token|process\.env/i.test(u) && /allowDowngrade = false/.test(u) && code.filter((f) => /electron-updater/.test(text(f))).map(rel).join() === 'package.json,src/updates.js');
 });
 test('window settings: sandbox on, isolation on, node off, no webview, no devtools, no remote pages', () => {
   const joined = code.map(text).join('\n');
@@ -94,7 +96,7 @@ test('window settings: sandbox on, isolation on, node off, no webview, no devtoo
 });
 test('the bridge: send a message with pictures, new chat, stop, layout, window controls, theme, the key box, one fixed link; no call returns the key', () => {
   const names = [...rd('src/preload.js').matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]).sort();
-  assert.deepStrictEqual(names, ['ask', 'cancel', 'clearChats', 'deleteChat', 'drag', 'getChats', 'getModels', 'getSettings', 'getUsage', 'getUtilities', 'guide', 'hide', 'layout', 'media', 'newChat', 'on', 'openChat', 'openKeyPage', 'quit', 'removeKey', 'runUtility', 'saveKey', 'setSettings', 'setUtility', 'size', 'transcribe', 'useBackup']);
+  assert.deepStrictEqual(names, ['ask', 'cancel', 'clearChats', 'deleteChat', 'drag', 'getChats', 'getModels', 'getSettings', 'getUpdate', 'getUsage', 'getUtilities', 'guide', 'hide', 'layout', 'media', 'newChat', 'on', 'openChat', 'openKeyPage', 'quit', 'removeKey', 'runUtility', 'saveKey', 'setSettings', 'setUtility', 'size', 'transcribe', 'update', 'useBackup']);
   const main = rd('src/main.js');
   assert.strictEqual((main.match(/ipcMain\.on\(/g) || []).length, 1); assert.strictEqual((main.match(/ipcMain\.handle\(/g) || []).length, 1);
   assert.ok(/ipcMain\.on\(ch, \(e, \.\.\.a\) => \{ if \(!fromUi\(e\)\) return;/.test(main) && /ipcMain\.handle\(ch, \(e, \.\.\.a\) => \{ if \(!fromUi\(e\)\) throw/.test(main));
@@ -108,7 +110,7 @@ test('text that comes from the AI is only shown as text', () => {
   const ui = rd('ui/app.js') + rd('ui/deskbar.js') + rd('ui/desk.js') + rd('ui/usage.js') + rd('ui/format.js') + rd('ui/audio.js') + rd('ui/voice.js') + rd('ui/call.js');
   for (const bad of ['insertAdjacentHTML', 'document.write', 'outerHTML']) assert.ok(!ui.includes(bad), bad);
   const a = rd('ui/app.js');
-  for (const f of ['app', 'call', 'usage', 'format', 'audio', 'voice', 'pixels', 'utilities', ...['files', 'windows', 'clip', 'audio', 'voice', 'guide'].map((n) => 'utils/' + n)]) assert.ok(!/innerHTML|\.href|createElement\('(a|script|iframe)'/.test(rd('ui/' + f + '.js')), 'no innerHTML or links in ' + f);
+  for (const f of ['app', 'call', 'updates', 'usage', 'format', 'audio', 'voice', 'pixels', 'utilities', ...['files', 'windows', 'clip', 'audio', 'voice', 'guide'].map((n) => 'utils/' + n)]) assert.ok(!/innerHTML|\.href|createElement\('(a|script|iframe)'/.test(rd('ui/' + f + '.js')), 'no innerHTML or links in ' + f);
   assert.ok(/window\.formatInto\(el\.md, text\)/.test(a) && /el\.appendChild\(document\.createTextNode/.test(a));
   assert.ok(!/document\.cookie|localStorage\.setItem\('(key|apikey)/i.test(a), 'the key is never stored by the screen');
 });

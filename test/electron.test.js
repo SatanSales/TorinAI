@@ -3,7 +3,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const { spawnSync } = require('child_process'); const fs = require('fs'); const path = require('path'); const os = require('os');
 const candidates = [process.env.ELECTRON_EXE, path.join(__dirname, '..', 'node_modules', 'electron', 'dist', 'electron.exe')].filter(Boolean);
-const exe = candidates.find((c) => fs.existsSync(c));
+const exe = process.env.ELECTRON_EXE === 'none' ? '' : candidates.find((c) => fs.existsSync(c));
 test('real windows: key box, encrypted key, streaming answers, pictures, errors, Stop, foreign page and outside connections blocked', { skip: !exe && 'no electron.exe found (run npm install or set ELECTRON_EXE)', timeout: 180000 }, () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'torin-t-'));
   const r = spawnSync(exe, [path.join(__dirname, 'harness', 'chat-gemini.js'), out], { timeout: 170000, cwd: path.join(__dirname, '..') });

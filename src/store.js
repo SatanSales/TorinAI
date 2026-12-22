@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = Object.freeze({ theme: 'desk', uiMode: 'compact', workBounds: null, barAnchor: null, model: 'gemini-flash-latest', keyEnc: '', usage: null, myLimit: 0, service: 'gemini', keyring: null, models: null, customUrl: '', saveChats: true });
+const DEFAULTS = Object.freeze({ theme: 'desk', autoUpdate: true, uiMode: 'compact', workBounds: null, barAnchor: null, model: 'gemini-flash-latest', keyEnc: '', usage: null, myLimit: 0, service: 'gemini', keyring: null, models: null, customUrl: '', saveChats: true });
 const { byId, okModel, cleanUrl } = require('./providers');
 const ENC = /^[A-Za-z0-9+/=]{1,4000}$/;
 const perService = (v, ok) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([id, x]) => byId(id) && id !== 'gemini' && typeof x === 'string' && ok(x))) : undefined);
@@ -18,6 +18,7 @@ const CLEAN = {
   myLimit: (v) => (Number.isInteger(v) && v >= 0 && v <= 10000000 ? v : undefined),
   usage: (v) => (v && typeof v === 'object' && /^\d{4}-\d\d-\d\d$/.test(v.day) ? { day: v.day, requests: whole(v.requests), tokens: whole(v.tokens), reported: whole(v.reported), spent: v.spent === true, model: v.model && okModel(v.model) ? v.model : '' } : undefined),
   saveChats: (v) => (typeof v === 'boolean' ? v : undefined),
+  autoUpdate: (v) => (typeof v === 'boolean' ? v : undefined),
   service: (v) => (byId(v) ? v : undefined),
   keyring: (v) => perService(v, (x) => ENC.test(x)),
   models: (v) => perService(v, okModel),

@@ -83,7 +83,9 @@ Nothing the AI writes can reach a program, a file or the screen. One child proce
 - The owner has used a real `AQ.` key: a picture was sent and answered.
 - Not yet confirmed with a real key: whether the retry and light thinking fix the "busy" and slow answers, what Google's daily-limit reply looks like, the lite model (`gemini-flash-lite-latest`).
 - Not yet confirmed by the owner: animated backgrounds (tested in the window checks only).
-- Ready-to-run zip: `npm run dist` (or electron-builder with `--win zip`), then unzip and open `TorinAI.exe`; no Node.js needed. The installer cannot be built on the owner's PC, because Smart App Control blocks an unsigned step. `.github/workflows/installer.yml` builds it on GitHub when started by hand (not run yet).
+- Installer and releases: raise `version` in `package.json` and push to `main`. `.github/workflows/installer.yml` then tests, builds `TorinAI-Setup.exe`, installs a pretend old version on GitHub's computer and checks that it updates itself, and only then publishes the release. The same version again releases nothing. Everyone with an installed copy gets what is released, so test first.
+- Updates: `src/updates.js` (electron-updater, pinned) looks 20 seconds after the start and every 6 hours, checks the SHA-512 and installs on quit. It reads releases without signing in, so it works only if the releases can be read by anyone; from a private repository it finds nothing. NEVER put a GitHub token in the app. The files are not signed, so whoever can push to `main` can change what is installed.
+- The installer cannot be built on the owner's PC, because Smart App Control blocks an unsigned step.
 - Unsigned: Windows shows a warning on other PCs, and a PC with Smart App Control on may refuse it.
 - Voice typing has not been used with a real voice and a real key yet.
 - Only the Google key has been used for real. The other services were checked with a stand-in server, and their addresses answered a made-up key as expected.

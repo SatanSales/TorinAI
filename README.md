@@ -2,8 +2,8 @@
 
 Windows desktop chat window that uses YOUR OWN key from almost any AI service (Google's free one is the easiest start). The AI can only chat: it cannot run programs, open files or browse, and sees only the pictures you send it.
 
-## Run without installing anything
-Unzip `TorinAI-2.4.1-win.zip` and open `TorinAI.exe`. It is not signed, so Windows may warn you ("More info", then "Run anyway"). A PC with Smart App Control on may refuse it.
+## Install
+Open "Releases" on this page, download `TorinAI-Setup.exe` and double-click it. No Node.js and no commands. It is not signed, so Windows may warn you ("More info", then "Run anyway"), and a PC with Smart App Control on may refuse it. After that, new versions arrive by themselves (Settings, "New versions").
 
 ## Run from the code
 1. Install Node.js (nodejs.org).
@@ -13,7 +13,7 @@ Unzip `TorinAI-2.4.1-win.zip` and open `TorinAI.exe`. It is not signed, so Windo
 
 ## Layout
 - src/files.js, src/pdf.js, src/hidden.js, src/archive.js the File workshop; src/layouts.js window layouts; src/clips.js the clipboard lab; src/helper.js + native/ two fixed Windows scripts.
-- src/start.js entry; src/main.js windows and the only IPC; src/providers.js the AI services; src/gemini.js the chat engine (key in a header, no tools); src/keystore.js encrypted key (Windows safeStorage); src/store.js settings file; src/utils.js, ui/utilities.js and ui/utils/ the utilities (how to add one: HANDOFF.md); src/chats.js saved chats; src/nowplaying.js the music panel; src/capture.js the sound for the moving bars; src/preload.js the bridge for TorinAI's own screens
+- src/start.js entry; src/main.js windows and the only IPC; src/providers.js the AI services; src/gemini.js the chat engine (key in a header, no tools); src/keystore.js encrypted key (Windows safeStorage); src/store.js settings file; src/utils.js, ui/utilities.js and ui/utils/ the utilities (how to add one: HANDOFF.md); src/chats.js saved chats; src/nowplaying.js the music panel; src/capture.js the sound for the moving bars; src/guide.js and src/marks.js the Live guide call; src/updates.js new versions; src/preload.js the bridge for TorinAI's own screens
 - ui/ TorinAI's screens (theme.css and assets are the original look; don't redesign)
 - test/ unit tests, source scan, and a real-Electron run with a fake Gemini server
 

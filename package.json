@@ -1,10 +1,15 @@
 {
   "name": "torinai",
   "productName": "TorinAI",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "TorinAI: a Windows desktop chat window that uses your own AI key. The AI can only chat: it cannot run programs, open files or look at your screen by itself.",
   "main": "src/start.js",
-  "devDependencies": { "electron": "^45.0.0" },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0"
+  },
   "scripts": {
     "start": "electron .",
     "test": "node --test test/",
@@ -12,10 +17,37 @@
   },
   "build": {
     "appId": "local.torinai.chat",
-    "files": ["src/**", "ui/**", "assets/**", "native/**", "package.json"],
-    "electronLanguages": ["en-US"],
-    "asarUnpack": ["native/**"],
-    "win": { "target": ["nsis", "zip"], "icon": "assets/icon.png", "signAndEditExecutable": false },
-    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "TorinAI-Setup-${version}.${ext}" }
+    "files": [
+      "src/**",
+      "ui/**",
+      "assets/**",
+      "native/**",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "asarUnpack": [
+      "native/**"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "TorinAI-Setup.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "SatanSales",
+      "repo": "TorinAI",
+      "releaseType": "release"
+    },
+    "electronUpdaterCompatibility": ">=2.16"
   }
 }

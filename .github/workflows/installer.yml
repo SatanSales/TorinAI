@@ -1,25 +1,51 @@
-# Builds the Windows installer on GitHub's own computers. Start it by hand: Actions, "Build installer", Run workflow.
-# The finished installer and zip appear at the bottom of that run's page. Nothing is published anywhere else.
-name: Build installer
-on: workflow_dispatch
+# Makes a new release of TorinAI on GitHub's own computers. It runs when something new lands on "main".
+# To release: raise "version" in package.json and push to main. Same version as before: only the tests run and nothing is released.
+# The release appears under "Releases" with TorinAI-Setup.exe. Installed copies find it there and update themselves.
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: release
 jobs:
-  build:
+  release:
     runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm install
       - run: node --test test/
         env:
           ELECTRON_EXE: none
-      - run: npm run dist
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TorinAI
-          path: |
-            dist/*.exe
-            dist/*.zip
+      - name: Is this version new?
+        id: v
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then echo "new=no" >> "$GITHUB_OUTPUT"; echo "Version $v is already released."; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Build the installer
+        if: steps.v.outputs.new == 'yes'
+        shell: bash
+        run: npm run dist -- -c.win.signAndEditExecutable=true
+      - name: Build a pretend old version to update from
+        if: steps.v.outputs.new == 'yes'
+        shell: bash
+        run: npm run dist -- -c.win.signAndEditExecutable=true -c.extraMetadata.version=0.0.1 -c.directories.output=dist-old
+      - name: Does an installed copy update itself?
+        if: steps.v.outputs.new == 'yes'
+        run: node test/harness/update-check.js dist-old dist
+      - name: Publish the release
+        if: steps.v.outputs.new == 'yes'
+        shell: bash
+        run: |
+          v=${{ steps.v.outputs.version }}
+          gh release create "v$v" dist/TorinAI-Setup.exe dist/TorinAI-Setup.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "TorinAI $v" --notes "Download TorinAI-Setup.exe and double-click it. Windows may warn that it does not know the app: More info, then Run anyway. Installed copies update themselves."

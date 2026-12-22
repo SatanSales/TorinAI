@@ -1,7 +1,7 @@
 // The whole bridge between TorinAI's own screen and the main process. It carries a typed message (with chosen pictures),
 // saved chats, the music buttons, the microphone button, the utilities, the Live guide call, window controls and the key box. It is attached only to TorinAI's own pages. There is deliberately NO call that returns the key.
 const { contextBridge, ipcRenderer } = require('electron');
-const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden', 'utility', 'guide']);
+const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden', 'utility', 'guide', 'update']);
 const send = (ch, ...a) => ipcRenderer.send(ch, ...a);
 contextBridge.exposeInMainWorld('api', Object.freeze({
   ask: (text, images, again) => send('ask', { again: again === true, text: String(text == null ? '' : text).slice(0, 8000), images: Array.isArray(images) ? images.slice(0, 4).map((i) => ({ data: String(i && i.data) })) : [] }),
@@ -27,8 +27,10 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   saveKey: (key, service, url) => ipcRenderer.invoke('key-save', { key: String(key).slice(0, 401), service: String(service || ''), url: String(url || '').slice(0, 300) }),
   removeKey: () => ipcRenderer.invoke('key-remove'),
   getModels: () => ipcRenderer.invoke('models-get'),
+  getUpdate: () => ipcRenderer.invoke('update-get'),
+  update: (what) => send('update-do', what === 'install' ? 'install' : 'check'),
   getUsage: () => ipcRenderer.invoke('usage-get'),
   getSettings: () => ipcRenderer.invoke('settings-get'),
-  setSettings: (p) => ipcRenderer.invoke('settings-set', { theme: p && p.theme, model: p && p.model, myLimit: p && p.myLimit, service: p && p.service, saveChats: p && p.saveChats }),
+  setSettings: (p) => ipcRenderer.invoke('settings-set', { theme: p && p.theme, model: p && p.model, myLimit: p && p.myLimit, service: p && p.service, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate }),
   on: (ch, fn) => { if (EVENTS.has(ch) && typeof fn === 'function') ipcRenderer.on(ch, (_e, d) => fn(d)); },
 }));
