@@ -54,17 +54,23 @@ function retry(b) { if (busy || !lastSent) return; b.closest('.act').remove(); s
 function otherKey(b) { if (busy || !lastSent) return; window.api.useBackup(); retry(b); }
 
 // ---------- the first thing you see: how to start ----------
-const EXAMPLES = [['Explain something simply', 'Explain this to me simply: '], ['Help me write a message', 'Help me write a friendly message to '], ['Give me ideas', 'Give me 5 ideas for '], ['Ask about a picture', null]];
+const EXAMPLES = [
+  ['Explain something simply', 'Explain this to me simply: ', 'M4 5.5c3-1 6-.6 8 1 2-1.600 5-2 8-1v13c-3-1-6-.6-8 1-2-1.600-5-2-8-1zM12 6.500v13'],
+  ['Help me write a message', 'Help me write a friendly message to ', 'M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500'],
+  ['Give me ideas', 'Give me 5 ideas for ', 'M9 17.500h6M10 20.500h4M9 17.500c0-2-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5.500-3 7.500'],
+  ['Ask about a picture', null, 'M4 5h16v14H4zM4 16l4.500-4.500 4 4L15 13l5 4.500M15.500 9h.01']
+];
+const picture = (d) => { const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p); return s; };
 function welcome() {
   const w = $('welcome'); w.textContent = '';
   const show = ready && ![...log.children].some((m) => !m.classList.contains('fresh')) && (!work || body.dataset.view === 'chat');
   w.hidden = !show; body.classList.toggle('welcoming', show); if (!show) return;
   const h = document.createElement('h2'), p = document.createElement('p'); w.append(h, p);
   const title = (t) => { if (work && window.pixels && body.classList.contains('desk')) window.pixels(h, t, { size: 14, scale: 3, lines: 2, center: true, weight: 600 }); else h.textContent = t; };
-  const add = (label, run, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = run; w.appendChild(b); };
+  const add = (label, run, cls, pic) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pic) b.prepend(picture(pic)); if (cls) b.className = cls; b.onclick = run; w.appendChild(b); };
   if (!hasKey) { title('Welcome'); p.textContent = 'TorinAI needs a free key before it can answer. It takes about a minute.'; add('Set it up', goSettings, 'on'); return; }
   title('What can I help with?'); p.textContent = work ? 'Type below, or start with one of these.' : 'Type above, or start with one of these.';
-  for (const [label, start] of EXAMPLES) add(label, () => { if (start === null) { $('attach').click(); return; } cmd.value = start; cmd.dispatchEvent(new Event('input')); cmd.focus(); cmd.setSelectionRange(start.length, start.length); });
+  for (const [label, start, pic] of EXAMPLES) add(label, () => { if (start === null) { $('attach').click(); return; } cmd.value = start; cmd.dispatchEvent(new Event('input')); cmd.focus(); cmd.setSelectionRange(start.length, start.length); }, '', pic);
 }
 function needKey() {
   pending?.remove(); pending = null; setBusy(false); setStatus('approval');

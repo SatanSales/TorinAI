@@ -3,12 +3,12 @@
    Order from back to front: picture, #particles (canvas), glass panels, title bar, pop-ups. */
 
 :root {
-  --spring: cubic-bezier(.22, 1, .36, 1); --rim: rgba(255, 255, 255, .09); --blur: blur(22px) saturate(145%);
+  --spring: cubic-bezier(.22, 1, .36, 1); --rim: rgba(255, 255, 255, .09); --blur: blur(40px) saturate(110%);
   --lift: 0 1px 2px rgba(0, 0, 0, .4), 0 18px 44px rgba(0, 0, 0, .42);
 }
 /* volcanic charcoal, vermilion and amber light, copper meters */
 :root[data-theme="autumn"] {
-  --bg-glass: rgba(27, 18, 18, .8); --bg-scrim: linear-gradient(180deg, rgba(38, 25, 23, .75), rgba(15, 10, 11, .85));
+  --bg-glass: rgba(27, 18, 18, .8); --bg-scrim: linear-gradient(180deg, rgba(36, 23, 22, .84), rgba(15, 10, 11, .9));
   --bg-well: rgba(8, 5, 5, .42); --bg-raised: rgba(255, 176, 130, .07); --bg-raised-2: rgba(255, 150, 95, .15); --bg-solid: #1b1314;
   --border-hairline: rgba(255, 134, 82, .3); --border-strong: rgba(255, 134, 82, .58);
   --accent-primary: #ff7440; --accent-deep: #b5441c; --accent-ink: #1d0b03; --accent-glow: rgba(255, 106, 51, .42);
@@ -17,7 +17,7 @@
 }
 /* glacial slate-indigo, ice-cyan and silver light */
 :root[data-theme="winter"] {
-  --bg-glass: rgba(18, 26, 44, .8); --bg-scrim: linear-gradient(180deg, rgba(28, 39, 66, .76), rgba(9, 14, 28, .85));
+  --bg-glass: rgba(18, 26, 44, .8); --bg-scrim: linear-gradient(180deg, rgba(26, 37, 63, .83), rgba(9, 14, 28, .89));
   --bg-well: rgba(3, 7, 18, .4); --bg-raised: rgba(178, 212, 255, .08); --bg-raised-2: rgba(160, 205, 255, .17); --bg-solid: #131b2c;
   --border-hairline: rgba(178, 214, 250, .3); --border-strong: rgba(190, 224, 255, .6);
   --accent-primary: #8ad2ff; --accent-deep: #3f7fb8; --accent-ink: #061524; --accent-glow: rgba(120, 200, 255, .36);
@@ -79,6 +79,15 @@
     #side, &:not(.nousage) #card > #rail { background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), var(--lift); will-change: transform; }
     #main, &.welcoming #main, &.low #main, &.winter.welcoming:not(.low) #main { background: none; box-shadow: var(--lift); }
     #main::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim); will-change: transform; }
+    /* the start screen is a window onto the picture: the big sheet clears, and only the strip on top, the welcome card and the message box keep their glass */
+    &.welcoming[data-view="chat"]:not(.low) {
+      #main::before { background: linear-gradient(180deg, transparent 62%, rgba(0, 0, 0, .42)); backdrop-filter: none; }
+      #chead { background: var(--bg-scrim); backdrop-filter: var(--blur); border-radius: 17px 17px 0 0; }
+      #welcome { box-sizing: border-box; width: min(692px, 100% - 32px); max-width: none; padding: 34px 36px 36px; border: 1px solid var(--border-hairline); border-radius: 22px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), var(--lift); }
+      #dock #row { background: var(--bg-scrim); backdrop-filter: var(--blur); }
+      @media (max-height: 620px) and (max-width: 640px) { #welcome h2 { display: none; } }
+      @media (max-height: 620px) { #welcome { gap: 8px; padding: 8px 14px; border-radius: 16px; } #welcome p { display: none; } #welcome button { height: 36px; border-radius: 10px; } #welcome button:not(.on) { height: 36px; } }
+    }
     /* the grid under the title bar gets even gaps */
     #card { padding: 66px 18px 18px !important; column-gap: 14px !important; } #side { margin-right: 0 !important; }
 
@@ -106,13 +115,13 @@
     #ctitle { color: var(--accent-primary); } #cmode { color: var(--text-muted); } #cdot { box-shadow: 0 0 8px currentColor; color: var(--ok); }
     #log .msg.user { background: var(--bg-raised-2); border: 1px solid var(--border-hairline); border-radius: 16px 16px 5px 16px; color: var(--text-primary); box-shadow: inset 0 1px 0 var(--rim); }
     #welcome h2 { color: var(--text-primary); filter: drop-shadow(0 2px 14px var(--accent-glow)); } #welcome p { color: var(--text-muted); font-size: 15px; margin-bottom: 18px; text-shadow: none; }
-    #welcome button:not(.on) { height: 52px; border: 1px solid var(--border-hairline); border-radius: 14px; background: var(--bg-raised); box-shadow: inset 0 1px 0 var(--rim); color: var(--text-primary); font-weight: 500; }
+    #welcome button:not(.on) { height: 54px; justify-content: flex-start; padding: 0 16px; gap: 12px; border: 1px solid var(--border-hairline); border-radius: 14px; background: var(--bg-raised); box-shadow: inset 0 1px 0 var(--rim); color: var(--text-primary); font-weight: 500; }
     #welcome button:not(.on):hover { background: var(--bg-raised-2); border-color: var(--border-hairline); transform: translateY(-2px); } #welcome button:active { transform: scale(.98); }
 
     /* the command dock floats on the stage */
     #dock { padding: 6px 16px 16px; }
     #dock #row { max-width: 860px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 11px 11px 9px; border: 1px solid var(--border-hairline); border-radius: 18px; background: linear-gradient(180deg, var(--bg-raised), transparent), var(--bg-glass); box-shadow: inset 0 1px 0 var(--rim), 0 14px 34px -8px rgba(0, 0, 0, .65); transition: border-color .2s, box-shadow .3s; }
-    #dock #row:focus-within { border-color: var(--border-strong); box-shadow: inset 0 1px 0 var(--rim), 0 14px 34px -8px rgba(0, 0, 0, .65), 0 0 0 3px var(--accent-glow); }
+    #dock #row:focus-within { border-color: var(--border-strong); box-shadow: inset 0 1px 0 var(--rim), 0 14px 34px -8px rgba(0, 0, 0, .65), 0 0 26px -6px var(--accent-glow); }
     &.low #dock { padding-top: 14px; }
     #row .icon.ghost { width: 34px; height: 34px; border-radius: 11px; color: var(--text-muted); } #row .icon.ghost:hover { background: var(--bg-raised-2); color: var(--text-primary); }
     #row #send { width: 36px; height: 36px; border-radius: 12px; } #row #send:disabled { background: var(--bg-raised); border: 1px solid var(--border-hairline); color: var(--text-muted); box-shadow: none; }
@@ -122,7 +131,9 @@
     &[data-view="utils"] #view > #utils#utils { --uline: var(--border-hairline); --ucard: var(--bg-raised); --uink: var(--text-primary); --udim: var(--text-muted); background: none; }
     .ucard { border-radius: 15px; background: var(--ucard); box-shadow: inset 0 1px 0 var(--rim), 0 10px 24px -12px rgba(0, 0, 0, .7); transition: transform .4s var(--spring), background-color .2s; }
     .ucard::before { display: none; } .ucard:hover { border-color: var(--border-hairline); background: var(--sheen), var(--bg-raised-2); transform: translateY(-2px); }
-    .upre { border-radius: 10px; background: var(--bg-well); } .uside, .lay { border-radius: 15px; } .uicon { border-radius: 11px; color: var(--accent-primary); background: var(--bg-raised-2); }
+    details.grp > summary { font: 650 15px var(--font); }
+    :is(.usub, .ucrumb, .ufoot, .uhead > *, #utils .ufoot button) { font-family: var(--font); letter-spacing: 0; } .usub { font-size: 13px; } .ufoot, #utils .ufoot button { font-size: 12.5px; }
+    .upre { flex: 1; height: auto; min-height: 88px; max-height: 136px; border-radius: 10px; background: var(--bg-well); } .uside, .lay { border-radius: 15px; } .uicon { border-radius: 11px; color: var(--accent-primary); background: var(--bg-raised-2); }
     .utabs { padding: 3px; border-radius: 13px; background: var(--bg-well); } .utabs button { height: 34px; border-radius: 10px; font: 600 13.5px var(--font); }
     .utabs button[aria-selected="true"] { background: var(--sheen), var(--bg-raised-2); color: var(--text-primary); box-shadow: inset 0 1px 0 var(--rim), 0 2px 8px -2px rgba(0, 0, 0, .6); }
     .uadd { border-color: var(--border-hairline) !important; border-radius: 11px; font: 600 13px var(--font); } .uadd:hover { border-color: var(--border-strong) !important; background: var(--bg-raised-2); }
@@ -161,7 +172,7 @@
     #card .pop:not([hidden]) { left: auto; right: 18px; top: 62px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--bg-solid); color: var(--text-primary); animation: drop .4s var(--spring); } #card .pop .tile { color: var(--text-primary); } #card .pop .tile span { color: var(--text-muted); }
 
     #row { left: 9px; right: 9px; top: 64px; height: 42px; box-sizing: border-box; padding: 4px; gap: 3px; border: 1px solid var(--border-hairline); border-radius: 13px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), 0 8px 20px -8px rgba(0, 0, 0, .7); transition: border-color .2s, box-shadow .3s; }
-    #row:focus-within { border-color: var(--border-strong); box-shadow: inset 0 1px 0 var(--rim), 0 0 0 2px var(--accent-glow); }
+    #row:focus-within { border-color: var(--border-strong); box-shadow: inset 0 1px 0 var(--rim), 0 0 18px -4px var(--accent-glow); }
     #row :is(input, textarea)#cmd, #row :is(input, textarea)#cmd:focus { height: 32px; font: 14px var(--font); border: 0; background: none; box-shadow: none; }
     #row textarea#cmd { line-height: 20px; padding: 6px 10px !important; }
     #row #logo { width: 32px; height: 32px; border-radius: 9px; background: var(--action); box-shadow: inset 0 1px 0 var(--action-rim); } #row #logo::after { background: var(--accent-ink); }
@@ -172,7 +183,7 @@
     #panel > #log:not(:empty) { border: 1px solid var(--border-hairline); border-radius: 13px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim); }
     #log .msg.user { background: var(--bg-raised-2); border-color: var(--border-hairline); color: var(--text-primary); }
     #panel:has(> #welcome:not([hidden])) > #log { display: none !important; } /* an empty conversation needs one sheet of glass, not two */
-    #panel > #welcome { width: max-content; max-width: 100%; margin: auto; padding: 20px 26px; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), var(--lift); }
+    #panel > #welcome { box-sizing: border-box; width: 770px; max-width: 100%; margin: auto; padding: 20px 26px; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), var(--lift); }
     #welcome h2 { color: var(--text-primary); } #welcome p { color: var(--text-muted); } #welcome button:not(.on) { border: 1px solid var(--border-hairline); border-radius: 17px; background: var(--bg-raised); } #welcome button:not(.on):hover { background: var(--bg-raised-2); border-color: var(--border-strong); }
 
     #bfoot { left: 9px; right: 9px; top: 356px; height: 38px; }
@@ -184,9 +195,14 @@
 }
 @keyframes drop { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
 
+/* a picture for each starter */
+#welcome button svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+body:not(.work) #welcome button { gap: 7px; } body:not(.work) #welcome button svg { width: 15px; height: 15px; }
+
 /* opening and closing: panels and lists use the same spring */
 @media (prefers-reduced-motion: no-preference) {
   :root body.desk.work :is(#side, #main) { transition: height .5s var(--spring); }
+  :root body.desk #welcome:not([hidden]) { animation: drop .6s var(--spring); }
   :root body.desk .askbox { animation: drop .45s var(--spring); }
   :root { interpolate-size: allow-keywords; } #telemetry::details-content { transition: height .45s var(--spring), content-visibility .45s allow-discrete; }
 }
