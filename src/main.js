@@ -1,6 +1,6 @@
 // TorinAI: the original look (floating bar and full window) with Google AI Studio (Gemini) as the chat, using the person's own key.
 // This app can only chat. There is no code in it that runs commands, sends keys, moves the mouse, opens files, captures the screen
-// or loads web pages. The only network traffic is the chat engine in gemini.js, which talks to one Google address.
+// or loads web pages. The only network traffic is the chat engine in gemini.js, which talks to the AI service the person has a key for.
 const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, screen, nativeImage, nativeTheme, safeStorage } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -12,7 +12,8 @@ const { createUsage } = require('./usage');
 const ROOT = path.join(__dirname, '..');
 const UI_FILE = path.join(ROOT, 'ui', 'bar.html');
 const UI_URL = pathToFileURL(UI_FILE).href;
-const KEY_PAGE = 'https://aistudio.google.com/apikey';
+const { PROVIDERS, byId, detect, cleanUrl, pickModel, okModel } = require('./providers');
+const KEY_PAGE = byId('gemini').page;
 const BAR_W = 906, BAR_H = 410;
 const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
 const BG = '#0f0b0c';
@@ -51,7 +52,10 @@ function createApp(options = {}) {
   const look = () => (store.get().theme === 'desk' ? 'desk' : isDark() ? 'dark' : 'light');
   const showTheme = () => { send('theme', look()); if (work && !work.isDestroyed()) work.setTitleBarOverlay({ ...TITLE[look()], height: 46 }); };
   const sendTheme = () => { const t = store.get().theme; nativeTheme.themeSource = t === 'desk' ? 'dark' : t; showTheme(); };
-  const status = () => ({ hasKey: keys.has(), encrypted: keys.encryptionAvailable(), model: store.get().model || DEFAULT_MODEL });
+  const active = () => { const s = store.get().service; return keys.has(s) ? s : (PROVIDERS.find((p) => keys.has(p.id)) || { id: s }).id; };
+  const modelOf = (id) => (id === 'gemini' ? store.get().model || DEFAULT_MODEL : (store.get().models || {})[id] || byId(id).model || '');
+  const setModel = (id, m) => { if (id === 'gemini') store.set({ model: m }); else if (okModel(m)) store.set({ models: { ...(store.get().models || {}), [id]: m } }); };
+  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(active()), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
 
   // ---------- the two TorinAI windows (same interface file, two layouts) ----------
   const uiPrefs = { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, webSecurity: true, webviewTag: false, spellcheck: false };
@@ -107,7 +111,7 @@ function createApp(options = {}) {
   const counted = { record: (x) => { usage.record(x); send('usage', usage.snapshot()); }, dayLimitHit: (x) => { usage.dayLimitHit(x); send('usage', usage.snapshot()); } };
   chat = createGemini({
     usage: counted,
-    getKey: () => keys.get(), getModel: () => store.get().model, emit: fromChat,
+    getKey: (id) => keys.get(id), getModel: () => store.get().model, getService: () => ({ id: active(), url: store.get().customUrl, model: modelOf(active()) }), emit: fromChat,
     fetchImpl: options.fetchImpl, base: options.testBase, testBase: !!options.testBase,
   });
 
@@ -138,20 +142,30 @@ function createApp(options = {}) {
         const c0 = screen.getCursorScreenPoint(), b0 = bar.getBounds(); let n = 0;
         dragT = setInterval(() => { if (!bar || bar.isDestroyed() || ++n > 6000) return clearInterval(dragT); const c = screen.getCursorScreenPoint(); bar.setPosition(b0.x + c.x - c0.x, b0.y + c.y - c0.y); }, 15);
       });
-      // the one web address TorinAI can open, only after the person clicks the button for it
-      on('open-keypage', () => { if (options.onOpenKeyPage) options.onOpenKeyPage(KEY_PAGE); else shell.openExternal(KEY_PAGE).catch(() => {}); });
-      handle('settings-get', () => ({ theme: store.get().theme, version: require('../package.json').version, myLimit: store.get().myLimit, ...status() }));
-      handle('settings-set', (p) => { store.set({ theme: p && p.theme, model: p && p.model, myLimit: p && p.myLimit }); sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: store.get().model || DEFAULT_MODEL, myLimit: store.get().myLimit }; });
+      // the services' own key pages are the only web addresses TorinAI can open, from a fixed list, only after the person clicks the button for it
+      on('open-keypage', (id) => { const page = (byId(id) || byId('gemini')).page; if (!page) return; if (options.onOpenKeyPage) options.onOpenKeyPage(page); else shell.openExternal(page).catch(() => {}); });
+      handle('settings-get', () => ({ theme: store.get().theme, version: require('../package.json').version, myLimit: store.get().myLimit, services: PROVIDERS.map((p) => ({ id: p.id, name: p.name, cost: p.cost, page: !!p.page })), ...status() }));
+      handle('settings-set', (p) => { store.set({ theme: p && p.theme, myLimit: p && p.myLimit }); if (p && p.model) setModel(active(), String(p.model).trim()); if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(active()), myLimit: store.get().myLimit }; });
+      handle('models-get', async () => { const id = active(); return chat.listModels(keys.get(id), id, store.get().customUrl); });
       handle('usage-get', () => usage.snapshot());
-      handle('key-save', async (k) => {
-        if (typeof k !== 'string' || k.length > 300) return { ok: false, error: 'That does not look like a key.' };
-        if (!keys.valid(k)) return { ok: false, error: 'That does not look like a Google AI Studio key (it starts with AQ. or AIza).' };
-        const c = await chat.checkKey(k.trim());
+      handle('key-save', async (p) => {
+        const k = String((p && p.key) || '').trim(), chosen = p && byId(p.service) ? p.service : '';
+        if (k.length < 8 || k.length > 400 || /\s/.test(k)) return { ok: false, error: 'That does not look like a key. Copy the whole key and paste it again.' };
+        const id = chosen || detect(k);
+        if (!id) return { ok: false, ask: true, error: 'Several services use keys that look like this one. Choose the service it came from in the list above, then press Check and save again.' };
+        const url = id === 'custom' ? cleanUrl(p.url) : '';
+        if (id === 'custom' && !url) return { ok: false, error: 'Type the address of the service first. It starts with https:// and usually ends in /v1.' };
+        if (!keys.valid(k, id)) return { ok: false, error: 'That does not look like a key from ' + byId(id).name + '. Copy the whole key, or choose another service.' };
+        const c = await chat.checkKey(k, id, url);
         if (!c.ok) return { ok: false, error: c.error };
-        const r = keys.save(k); if (r.ok) send('key', status());
-        return { ...r, note: c.unverified ? c.error : '' };
+        const best = id === 'gemini' ? '' : pickModel(byId(id), await chat.listModels(k, id, url));
+        const r = keys.save(k, id); if (!r.ok) return r;
+        if (id === 'custom') store.set({ customUrl: url });
+        if (best && (id === 'custom' || !(store.get().models || {})[id])) setModel(id, best);
+        store.set({ service: id }); store.flush(); send('key', status());
+        return { ...r, name: byId(id).name, note: c.unverified ? c.error : '', model: modelOf(id) };
       });
-      handle('key-remove', () => { keys.remove(); chat.newChat(); send('key', status()); return status(); });
+      handle('key-remove', () => { keys.remove(active()); store.flush(); chat.newChat(); send('key', status()); return status(); });
 
       tray = new Tray(nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 }));
       tray.setToolTip('TorinAI');

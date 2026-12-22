@@ -41,3 +41,24 @@ body:not(.busy) #row #stop { display: none; }
 #log { scroll-behavior: auto; }
 /* shrunk to the logo: only the logo */
 body.mini #panel { display: none; }
+/* typing box: Shift+Enter makes a new line */
+textarea#cmd { resize: none; overflow-y: auto; line-height: 20px; padding-top: 6px !important; padding-bottom: 6px !important; scrollbar-width: none; }
+body.desk:not(.work):not(.vert):not(.mini) #row textarea#cmd { line-height: 17px; padding-top: 5px !important; padding-bottom: 5px !important; }
+/* first steps and examples */
+#welcome { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 14px; user-select: none; }
+#welcome[hidden], body.mini #welcome { display: none; }
+#welcome p { flex: 1 1 100%; margin: 0 0 4px; text-align: center; font-size: 15px; }
+#welcome button { height: 34px; padding: 0 14px; }
+#welcome button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+body.work #welcome { margin: auto; max-width: 640px; }
+body.work #welcome p { font-size: 20px; font-weight: 600; margin-bottom: 10px; }
+body.work.welcoming #log { flex: none; } body.work.welcoming #log::before { display: none; }
+body.desk:not(.work) #welcome { background: #0f0b0cc7; border-radius: 8px; }
+.msg.bot .act { margin-top: 4px; user-select: none; } .msg.bot .act button { height: 22px; padding: 0 8px; font-size: 11px; opacity: .65; } .msg.bot .act button:hover, .msg.bot .act button:focus-visible { opacity: 1; }
+/* key settings */
+#keygrp .steps { margin: 8px 0; padding-left: 22px; display: grid; gap: 10px; } #keygrp .steps li::marker { color: var(--accent); font-weight: 700; }
+#keygrp .more { margin: 10px 0; } #keygrp .more > summary { cursor: pointer; padding: 4px 0; } #keygrp [hidden] { display: none !important; }
+body.work.welcoming[data-view="chat"] #view > #welcome { display: flex !important; flex: none; margin: auto; }
+body.work.welcoming #view > #log { display: none !important; }
+.msg .act { border: 0 !important; padding: 0 !important; background: none !important; box-shadow: none !important; }
+#keygrp .more[open] { display: grid; gap: 10px; }

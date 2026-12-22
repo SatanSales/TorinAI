@@ -20,7 +20,7 @@
   <header id="head"><h1>Conversation</h1><span id="status" role="status"></span><button type="button" id="compact" class="ghost" title="Compact floating bar (Ctrl+E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg><span class="wide">Compact</span></button></header>
   <div id="row">
     <div id="logo" role="button" tabindex="0" aria-label="TorinAI" title="Double-click the name above to shrink to the logo; click the logo to bring it back"><img src="../assets/icon.png" alt="" draggable="false"></div>
-    <input id="cmd" placeholder="Ask anything…" autofocus spellcheck="false" maxlength="4000" aria-label="Message">
+    <textarea id="cmd" rows="1" placeholder="Ask anything…" autofocus spellcheck="false" maxlength="8000" aria-label="Message"></textarea>
     <button id="attach" type="button" class="icon ghost" aria-label="Attach a picture" title="Attach a picture (or paste or drop one)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.5 12.6 21a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.4-8.3"/></svg></button><input id="pick" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
     <button id="send" type="button" class="icon" aria-label="Send" title="Send (Enter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
     <button id="stop" type="button" aria-label="Stop answering" title="Stop answering (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><span class="lbl">Stop</span></button>
@@ -30,18 +30,31 @@
   <div id="panel">
   <div id="thumbs" aria-label="Pictures to send"></div>
   <div id="log" role="log" aria-live="polite" aria-label="Conversation"></div>
+  <div id="welcome" hidden></div>
   <div id="settings">
+    <details class="grp" open id="keygrp"><summary>Your AI key</summary>
+      <div class="note">TorinAI needs a key from an AI service, like a password that lets it answer. Keys from almost any service work.</div>
+      <ol class="steps">
+        <li><span>No key yet? The easiest free one is from Google.</span> <button id="getkey" type="button">Get a free key (opens Google)</button></li>
+        <li><label>Paste your key <input id="keybox" type="password" autocomplete="off" spellcheck="false" maxlength="400" placeholder="Paste it here"></label></li>
+        <li><button id="savekey" type="button" class="on">Check and save key</button></li>
+      </ol>
+      <div class="note" id="keystate" role="status"></div>
+      <div class="rowb"><button id="startchat" type="button" class="on" hidden>Start chatting</button></div>
+      <label id="usingrow" hidden>Answer with <select id="using"></select></label>
+      <details class="more" id="keymore"><summary>More choices</summary>
+        <label>Which service is the key from? <select id="service"><option value="">Work it out for me</option></select></label>
+        <div class="rowb"><button id="getother" type="button" hidden>Open this service's key page</button></div>
+        <label id="urlrow" hidden>Address of the service <input id="serviceurl" type="text" spellcheck="false" maxlength="300" placeholder="usually ends in /v1"></label>
+        <label>Model (which AI brain answers) <select id="modelpick"></select></label>
+        <label id="modelrow" hidden>Model name <input id="model" type="text" spellcheck="false" maxlength="120"></label>
+        <label>Your daily request limit, optional (from the service's website) <input id="mylimit" type="number" min="0" step="1" placeholder="not set"></label>
+        <div class="rowb"><button id="delkey" type="button" class="danger">Remove saved key</button></div>
+      </details>
+      <div class="note">Your messages and pictures go to the service your key is from, and nowhere else. Free services may use them to improve their products, so keep private things out. Services marked "paid" charge the key's owner. Keys are saved encrypted by Windows and never shown again.</div>
+    </details>
     <details class="grp" open><summary>Look</summary>
       <label>Theme <select id="theme"><option value="system">Match Windows</option><option value="dark">Dark</option><option value="light">Light</option><option value="desk">TorinAI (autumn pixel)</option></select></label>
-    </details>
-    <details class="grp" open id="keygrp"><summary>Google AI Studio key</summary>
-      <div class="note">TorinAI answers with Google's Gemini, using your own free key, so each person makes their own. Your messages and any pictures you send go to Google and nowhere else. On the free tier Google may use them to improve its products, so keep private things out. TorinAI saves the key encrypted with Windows protection and never shows it again.</div>
-      <div class="rowb"><button id="getkey" type="button">Get a free key (opens Google)</button></div>
-      <label>Paste your key <input id="keybox" type="password" autocomplete="off" spellcheck="false" maxlength="300" placeholder="AQ.... or AIza..."></label>
-      <div class="rowb"><button id="savekey" type="button" class="on">Check and save key</button><button id="delkey" type="button" class="danger">Remove saved key</button></div>
-      <div class="note" id="keystate" role="status"></div>
-      <label>Model <input id="model" type="text" spellcheck="false" maxlength="60" placeholder="gemini-flash-latest"></label>
-      <label>Your daily request limit, optional (copy it from the AI Studio rate limit page) <input id="mylimit" type="number" min="0" step="1" placeholder="not set"></label>
     </details>
     <div class="rowb"><button id="quit">Quit TorinAI</button></div>
   </div>

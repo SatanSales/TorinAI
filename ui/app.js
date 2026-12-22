@@ -6,7 +6,7 @@ const work = new URLSearchParams(location.search).get('layout') === 'work';
 const body = document.body, card = $('card');
 const cmd = $('cmd'), log = $('log'), settings = $('settings'), statusEl = $('status'), thumbs = $('thumbs');
 let stick = true, lastTop = 0; // follow the answer as it grows, unless the person scrolled up to read
-let busy = false, pending = null, miniOn = false, hasKey = false, attached = [];
+let busy = false, pending = null, miniOn = false, hasKey = false, ready = false, attached = [];
 
 // ---------- answer area ----------
 const follow = () => { if (stick) log.scrollTop = log.scrollHeight; };
@@ -17,7 +17,7 @@ function addMsg(text, kind, pics) {
   el.appendChild(document.createTextNode(String(text ?? '')));
   log.appendChild(el); while (log.children.length > 200) log.firstChild.remove();
   if (kind === 'user') stick = true;
-  log.style.display = 'flex'; follow(); fit(); return el;
+  log.style.display = 'flex'; welcome(); follow(); fit(); return el;
 }
 function setBusy(b) {
   busy = b; body.classList.toggle('busy', b);
@@ -29,29 +29,56 @@ function setStatus(s) {
   statusEl.dataset.s = s; statusEl.textContent = word;
 }
 const syncSend = () => { $('send').disabled = busy || (!cmd.value.trim() && !attached.length); };
-function clearLog() { log.textContent = ''; stick = true; if (!work) log.style.display = 'none'; pending = null; fit(); }
+function clearLog() { log.textContent = ''; stick = true; if (!work) log.style.display = 'none'; pending = null; welcome(); fit(); }
+// small buttons under a message
+function actions(el, list) {
+  const act = document.createElement('span'); act.className = 'act';
+  for (const [label, run, title] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (title) b.title = title; b.onclick = () => run(b); act.appendChild(b); }
+  el.appendChild(act); follow();
+}
+function copyText(el, b) {
+  const r = document.createRange(); r.selectNodeContents(el.firstChild); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  const ok = document.execCommand('copy'); s.removeAllRanges(); b.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+}
+const goSettings = () => { if (work) setView('settings'); else window.api.layout('work', 'settings'); };
+let lastSent = null; // so "Try again" can send the same thing
+function retry(b) { if (busy || !lastSent) return; b.closest('.act').remove(); setBusy(true); window.api.ask(lastSent.text, lastSent.pics); }
+
+// ---------- the first thing you see: how to start ----------
+const EXAMPLES = [['Explain something simply', 'Explain this to me simply: '], ['Help me write a message', 'Help me write a friendly message to '], ['Give me ideas', 'Give me 5 ideas for '], ['Ask about a picture', null]];
+function welcome() {
+  const w = $('welcome'); w.textContent = '';
+  const show = ready && ![...log.children].some((m) => !m.classList.contains('fresh')) && (!work || body.dataset.view === 'chat');
+  w.hidden = !show; body.classList.toggle('welcoming', show); if (!show) return;
+  const p = document.createElement('p'); w.appendChild(p);
+  const add = (label, run, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = run; w.appendChild(b); };
+  if (!hasKey) { p.textContent = 'Welcome! TorinAI needs a free key before it can answer. It takes about a minute.'; add('Set it up', goSettings, 'on'); return; }
+  p.textContent = 'What can I help with? Type below, or start with one of these:';
+  for (const [label, start] of EXAMPLES) add(label, () => { if (start === null) { $('attach').click(); return; } cmd.value = start; cmd.dispatchEvent(new Event('input')); cmd.focus(); cmd.setSelectionRange(start.length, start.length); });
+}
 function needKey() {
   pending?.remove(); pending = null; setBusy(false); setStatus('approval');
   const el = addMsg('TorinAI needs your API key before it can answer. Add it once in Settings.', 'err');
-  const act = document.createElement('span'); act.className = 'act';
-  const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Add my key';
-  b.onclick = () => { if (work) setView('settings'); else window.api.layout('work', 'settings'); };
-  act.appendChild(b); el.appendChild(act);
+  actions(el, [['Add my key', goSettings]]);
 }
 window.api.on('chat', (m) => {
   if (!m || typeof m !== 'object') return;
   if (m.state === 'user') {
     const pics = (Array.isArray(m.images) ? m.images : []).filter((i) => /^[A-Za-z0-9+/]+={0,2}$/.test(i.data)).map((i) => ({ url: 'data:image/' + (i.data.startsWith('/9j/') ? 'jpeg' : i.data.startsWith('R0lG') ? 'gif' : i.data.startsWith('UklG') ? 'webp' : 'png') + ';base64,' + i.data }));
+    lastSent = { text: pics.length && m.text === '(picture)' ? '' : m.text, pics: m.images || [] };
     addMsg(m.text, 'user', pics); pending = addMsg('Thinking…', 'bot pending'); setBusy(true);
-  } else if (m.state === 'history') { clearLog(); for (const h of m.items || []) addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); } }
+  } else if (m.state === 'history') { clearLog(); for (const h of m.items || []) { const el = addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (h.kind !== 'user') actions(el, [['Copy', (b) => copyText(el, b), 'Copy this answer']]); } if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); } }
   else if (m.state === 'busy') { setBusy(true); }
   else if (m.state === 'answer') { if (!pending) pending = addMsg('', 'bot'); pending.className = 'msg bot'; pending.textContent = m.text; follow(); }
   else if (m.state === 'done') {
     if (pending && m.text) { pending.className = 'msg bot'; pending.textContent = m.text; if (m.cut) pending.textContent += '\n\n[The answer was cut short at the length limit.]'; }
     else if (pending) { pending.remove(); addMsg(m.stopped ? 'Stopped.' : 'No answer came back. Try again.', 'err'); }
+    if (pending && m.text) { const el = pending; actions(el, [['Copy', (b) => copyText(el, b), 'Copy this answer']]); }
     pending = null; setBusy(false); follow();
   } else if (m.state === 'error') {
-    pending?.remove(); pending = null; addMsg(m.text || 'Something went wrong.', 'err'); setBusy(false);
+    pending?.remove(); pending = null; const el = addMsg(m.text || 'Something went wrong.', 'err'); setBusy(false);
+    const fix = ['key', 'credit', 'model'].includes(m.kind);
+    if (fix) actions(el, [['Open Settings', goSettings]]); else if (lastSent && m.kind && m.kind !== 'bad') actions(el, [['Try again', retry]]);
     if (m.kind === 'key') setStatus('approval');
   } else if (m.state === 'no-key') { needKey(); }
   else if (m.state === 'fresh') { clearLog(); addMsg('New conversation.', 'fresh'); setBusy(false); }
@@ -74,12 +101,22 @@ let reading = 0;
 function addFiles(files) {
   for (const f of files) {
     if (attached.length + reading >= 4) { addMsg('You can send up to 4 pictures at a time.', 'err'); break; }
-    if (!OK_TYPES.includes(f.type)) { addMsg('Only PNG, JPEG, WebP and GIF pictures can be sent.', 'err'); continue; }
-    if (f.size > 6 * 1024 * 1024) { addMsg('That picture is bigger than 6 MB.', 'err'); continue; }
-    const r = new FileReader(); reading++; r.onloadend = () => { reading--; };
-    r.onload = () => { const url = String(r.result); const data = url.slice(url.indexOf(',') + 1); if (attached.length < 4) { attached.push({ url, data }); renderThumbs(); } };
-    r.readAsDataURL(f);
+    if (!f.type.startsWith('image/') || f.type === 'image/svg+xml') { addMsg('Only PNG, JPEG, WebP and GIF pictures can be sent.', 'err'); continue; }
+    reading++;
+    readPicture(f).then((p) => { reading--; if (attached.length < 4) { attached.push(p); renderThumbs(); } })
+      .catch(() => { reading--; addMsg('That picture could not be opened. Try a PNG or JPEG.', 'err'); });
   }
+}
+const asUrl = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+async function readPicture(f) {
+  let blob = f;
+  if (!OK_TYPES.includes(f.type) || f.size > 3 * 1024 * 1024) { // phone photos are far bigger than needed
+    const img = await createImageBitmap(f), k = Math.min(1, 2048 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); img.close();
+    blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('empty'))), 'image/jpeg', .88));
+  }
+  const url = await asUrl(blob); return { url, data: url.slice(url.indexOf(',') + 1) };
 }
 $('attach').onclick = () => $('pick').click();
 $('pick').onchange = () => { addFiles([...$('pick').files]); $('pick').value = ''; };
@@ -93,10 +130,13 @@ function submit() {
   const sent = attached; attached = []; cmd.value = ''; renderThumbs(); syncSend();
   setStatus('working');
   busy = true; body.classList.add('busy'); syncSend();
+  grow();
   window.api.ask(v, sent);
 }
-cmd.addEventListener('input', syncSend);
-cmd.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); } else if (e.key === 'Escape') { if (busy) window.api.cancel(); else window.api.hide(); } });
+// the box grows with what you type (the floating bar keeps one line in its fixed layout)
+function grow() { if (!work) return; cmd.style.height = ''; if (cmd.scrollHeight > cmd.clientHeight + 2) cmd.style.height = Math.min(cmd.scrollHeight, 160) + 'px'; }
+cmd.addEventListener('input', () => { syncSend(); grow(); });
+cmd.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } else if (e.key === 'Escape') { if (busy) window.api.cancel(); else window.api.hide(); } });
 $('send').onclick = () => { submit(); cmd.focus(); };
 syncSend(); setStatus('ready');
 // ---------- sizing of the floating bar ----------
@@ -127,8 +167,7 @@ if (!work) {
 // ---------- layouts ----------
 const goLayout = (name) => window.api.layout(name);
 $('expand').onclick = () => goLayout('work');
-const openSettings = () => window.api.layout('work', 'settings');
-$('gear').onclick = openSettings;
+$('gear').onclick = goSettings;
 $('stop').onclick = () => { window.api.cancel(); cmd.focus(); };
 let setView = () => {}, toggleSide = () => {};
 document.addEventListener('keydown', (e) => {
@@ -136,14 +175,14 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'e') { e.preventDefault(); goLayout(work ? 'compact' : 'work'); }
   else if (k === 'k') { e.preventDefault(); if (work) setView('chat'); cmd.focus(); cmd.select(); }
-  else if (k === ',') { e.preventDefault(); if (work) setView('settings'); else openSettings(); }
+  else if (k === ',') { e.preventDefault(); goSettings(); }
   else if (k === 'b' && work) { e.preventDefault(); toggleSide(); }
 });
 if (work) {
   card.classList.add('workcard'); body.classList.add('work', 'nousage'); body.classList.remove('mini'); body.dataset.view = 'chat';
   const make = (id) => { const d = document.createElement('div'); d.id = id; return d; };
   const main = make('main'), view = make('view'), dockBox = make('dock'), rail = make('rail');
-  view.append(log, settings);
+  view.append($('welcome'), log, settings);
   dockBox.append(thumbs, $('row'));
   main.append($('head'), view, dockBox);
   rail.classList.add('empty');
@@ -154,7 +193,7 @@ if (work) {
     $('head').querySelector('h1').textContent = TITLES[name] || 'Conversation';
     document.querySelectorAll('#side [data-view]').forEach((b) => (b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     settings.style.display = name === 'settings' ? 'flex' : 'none';
-    if (name === 'chat') log.scrollTop = log.scrollHeight;
+    welcome(); if (name === 'chat') log.scrollTop = log.scrollHeight; else loadModels();
   };
   document.querySelectorAll('#side [data-view]').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
   let collapsed = false; try { collapsed = localStorage.getItem('torin-side') === '1'; } catch {}
@@ -172,34 +211,59 @@ if (work) {
 
 // ---------- settings ----------
 $('theme').onchange = async () => { await window.api.setSettings({ theme: $('theme').value }); };
-$('getkey').onclick = () => window.api.openKeyPage();
+$('getkey').onclick = () => window.api.openKeyPage('gemini');
+let services = [], current = {};
 const keyState = (text, cls) => { const s = $('keystate'); s.textContent = text; s.className = 'note' + (cls ? ' ' + cls : ''); };
+const option = (sel, value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; sel.appendChild(o); };
+const nameOf = (id) => (current.saved || []).concat(services).find((s) => s.id === id)?.name || 'the service';
 function showKey(s) {
-  hasKey = !!s.hasKey;
+  current = s; hasKey = !!s.hasKey; ready = true;
   if (hasKey && statusEl.dataset.s === 'approval') setStatus('ready');
-  keyState(hasKey ? 'A key is saved' + (s.encrypted ? ' (encrypted by Windows).' : ' for this session only (Windows encryption is not available).') : 'No key yet. Get a free one, paste it above, then press Check and save.', hasKey ? 'good' : '');
-  if (s.model) $('model').value = s.model;
+  keyState(hasKey ? 'You are all set. TorinAI is using your ' + nameOf(s.service) + ' key' + (s.encrypted ? '.' : ', for this session only (Windows encryption is not available).') : 'No key yet.', hasKey ? 'good' : '');
+  const using = $('using'); using.textContent = ''; for (const k of s.saved || []) option(using, k.id, k.name); using.value = s.service; $('usingrow').hidden = (s.saved || []).length < 2;
+  $('delkey').hidden = !hasKey; $('startchat').hidden = true;
+  fillModels([]); if (work && body.dataset.view === 'settings') loadModels();
   if (s.myLimit) $('mylimit').value = s.myLimit;
+  welcome(); fit();
 }
 $('savekey').onclick = async () => {
   const v = $('keybox').value.trim(); if (!v) return keyState('Paste your key first.', 'bad');
-  keyState('Checking with Google…'); $('savekey').disabled = true;
-  try { const r = await window.api.saveKey(v); $('keybox').value = ''; if (r.ok) { keyState('Key saved' + (r.saved === 'session' ? ' for this session only.' : ' (encrypted by Windows).') + (r.note ? ' ' + r.note : ''), 'good'); hasKey = true; } else keyState(r.error || 'The key was not saved.', 'bad'); }
-  catch { keyState('The key was not saved.', 'bad'); }
+  keyState('Checking your key…'); $('savekey').disabled = true;
+  try {
+    const r = await window.api.saveKey(v, $('service').value, $('serviceurl').value);
+    if (r.ok) {
+      $('keybox').value = ''; $('service').value = ''; pickService();
+      keyState('Key saved for ' + r.name + (r.saved === 'session' ? ', for this session only.' : '.') + (r.note ? ' ' + r.note : ' You are ready to chat.'), 'good'); $('startchat').hidden = false;
+    } else { keyState(r.error || 'The key was not saved.', 'bad'); if (r.ask) { $('keymore').open = true; $('service').focus(); } }
+  } catch { keyState('The key was not saved.', 'bad'); }
   $('savekey').disabled = false;
 };
+$('startchat').onclick = () => { setView('chat'); cmd.focus(); };
+function pickService() { const id = $('service').value, s = services.find((x) => x.id === id); $('urlrow').hidden = id !== 'custom'; $('getother').hidden = !(s && s.page); }
+$('service').onchange = pickService;
+$('getother').onclick = () => window.api.openKeyPage($('service').value);
+$('using').onchange = async () => { await window.api.setSettings({ service: $('using').value }); };
 let sure = false;
 $('delkey').onclick = async () => {
   const b = $('delkey');
   if (!sure) { sure = true; b.textContent = 'Click again to remove the key'; setTimeout(() => { sure = false; b.textContent = 'Remove saved key'; }, 5000); return; }
-  sure = false; b.textContent = 'Remove saved key'; showKey(await window.api.removeKey()); clearLog();
+  sure = false; b.textContent = 'Remove saved key'; showKey(await window.api.removeKey());
 };
 $('keybox').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('savekey').click(); } });
-$('model').onchange = async () => { const r = await window.api.setSettings({ model: $('model').value }); $('model').value = r.model; };
+// the model list comes from the service itself, so it is always current
+function fillModels(list) {
+  const sel = $('modelpick'); sel.textContent = ''; const all = [...new Set([current.model, ...list].filter(Boolean))];
+  for (const m of all) option(sel, m, m); option(sel, '', 'Type a name…'); sel.value = current.model || ''; $('modelrow').hidden = true;
+}
+async function loadModels() { if (!hasKey) return; const id = current.service; const list = await window.api.getModels().catch(() => []); if (id === current.service) fillModels(list); }
+const setModel = async (m) => { const r = await window.api.setSettings({ model: m }); current.model = r.model; const list = [...$('modelpick').options].map((o) => o.value).filter(Boolean); fillModels(list); };
+$('modelpick').onchange = () => { const m = $('modelpick').value; if (m) setModel(m); else { $('modelrow').hidden = false; $('model').value = ''; $('model').focus(); } };
+$('model').onchange = () => { if ($('model').value.trim()) setModel($('model').value.trim()); };
 $('mylimit').onchange = async () => { const r = await window.api.setSettings({ myLimit: Math.max(0, Math.floor(Number($('mylimit').value) || 0)) }); $('mylimit').value = r.myLimit || ''; };
 window.api.on('key', showKey);
-window.api.on('view', (v) => { if (work && v === 'settings') { setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });$('quit').onclick = () => window.api.quit();
-window.api.getSettings().then((s) => { $('theme').value = s.theme; window.appVersion = s.version; showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey) setView('settings'); }).catch(() => {});
+window.api.on('view', (v) => { if (work && v === 'settings') { setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
+$('quit').onclick = () => window.api.quit();
+window.api.getSettings().then((s) => { $('theme').value = s.theme; window.appVersion = s.version; services = s.services || []; for (const x of services) option($('service'), x.id, x.name + (x.cost ? ' (' + (x.cost === 'free' ? 'has a free plan' : 'paid') + ')' : '')); showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey) setView('settings'); }).catch(() => {});
 window.api.on('theme', (t) => { body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', t === 'desk'); fit(); });
 window.api.on('shown', () => { fit(); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); cmd.focus(); });
 fit();

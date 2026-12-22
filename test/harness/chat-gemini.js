@@ -70,7 +70,7 @@ app.whenReady().then(async () => {
   await J(work, `(() => { keybox.value = ${JSON.stringify(BAD)}; savekey.click(); })()`); await sleep(1200);
   rec('a wrong key is refused with a plain message and not saved', /was not accepted/.test(await J(work, `keystate.textContent`)) && !ui.keys.has(), await J(work, `keystate.textContent`));
   await J(work, `(() => { keybox.value = 'not a key'; savekey.click(); })()`); await sleep(500);
-  rec('something that is not a key is refused', /does not look like a Google AI Studio key/.test(await J(work, `keystate.textContent`)) && !ui.keys.has(), await J(work, `keystate.textContent`));
+  rec('something that is not a key is refused', /does not look like a key/.test(await J(work, `keystate.textContent`)) && !ui.keys.has(), await J(work, `keystate.textContent`));
   await J(work, `(() => { keybox.value = ${JSON.stringify(GOOD)}; savekey.click(); })()`); await sleep(1500);
   const raw = fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8');
   const listHit = hits.filter((h) => h.url.startsWith('/v1beta/models?')).pop();
@@ -160,7 +160,7 @@ app.whenReady().then(async () => {
   const hasBridge = await evil.webContents.executeJavaScript('typeof window.api');
   await evil.webContents.executeJavaScript(`(async () => { window.api.ask('INJECTED', []); window.api.layout('work'); window.api.quit(); window.api.newChat(); try { await window.api.saveKey(${JSON.stringify(BAD)}); } catch {} try { await window.api.removeKey(); } catch {} try { await window.api.setSettings({ theme: 'light', model: 'evil-model-x' }); } catch {} window.api.openKeyPage(); return 1; })()`).catch(() => {});
   await sleep(1200);
-  rec('a web page that has the bridge attached cannot ask, save/remove the key, change settings, quit or open links', streamHits().length === seen && ui.keys.has() && ui.keys.get() === GOOD && ui.store.get().model === 'gemini-flash-latest' && ui.store.get().theme === 'desk' && opened.length === 1, `bridge visible: ${hasBridge}; hits ${streamHits().length - seen}; opened ${opened.length}`);
+  rec('a web page that has the bridge attached cannot ask, save/remove the key, change settings, quit or open links', streamHits().length === seen && ui.keys.has() && ui.keys.get() === GOOD && ui.store.get().model === 'gemini-flash-latest' && ui.store.get().service === 'gemini' && ui.store.get().theme === 'desk' && opened.length === 1, `bridge visible: ${hasBridge}; hits ${streamHits().length - seen}; opened ${opened.length}`);
   evil.destroy();
   await J(bar, `fetch('${base}/ping').catch(() => 0); new Image().src = '${base}/ping'; 1`); await sleep(700);
   rec('TorinAI\'s own screen cannot make any outside connection (strict policy)', pingHits === 0, 'ping hits ' + pingHits);

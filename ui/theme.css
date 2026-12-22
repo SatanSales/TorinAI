@@ -48,10 +48,10 @@ input, button, textarea, select, #log, #hub, #settings, #approve, #steps, #bview
 #logo img { width: 100%; height: 100%; pointer-events: none; }
 #logo.busy { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px var(--accent-soft); } }
-input#cmd { flex: 1; min-width: 0; height: 34px; background: var(--field); color: inherit; border: 1px solid var(--line); border-radius: var(--r-m); padding: 0 12px; font: inherit; font-size: 14px; outline: none; user-select: text; transition: border-color .15s, box-shadow .15s; margin-right: 2px; }
-input#cmd::placeholder { color: var(--faint); }
-input#cmd:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-input#cmd:focus-visible { outline: none !important; }
+:is(input,textarea)#cmd { flex: 1; min-width: 0; height: 34px; background: var(--field); color: inherit; border: 1px solid var(--line); border-radius: var(--r-m); padding: 0 12px; font: inherit; font-size: 14px; outline: none; user-select: text; transition: border-color .15s, box-shadow .15s; margin-right: 2px; }
+:is(input,textarea)#cmd::placeholder { color: var(--faint); }
+:is(input,textarea)#cmd:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+:is(input,textarea)#cmd:focus-visible { outline: none !important; }
 #tools, #send, #expand { flex: none; }
 #send { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 #send:hover { background: var(--accent); filter: brightness(1.08); }
@@ -250,7 +250,7 @@ body.mini #prov { display: none !important; }
 body.vert #panel { display: none; width: 380px; }
 body.vert.open #panel { display: block; animation: pop .18s ease-out; }
 body.vert #panel > :first-child, body.vert #panel > input:first-child + * { margin-top: 0; }
-body.vert input#cmd { width: 100%; margin-bottom: 4px; }
+body.vert :is(input,textarea)#cmd { width: 100%; margin-bottom: 4px; }
 body.vert #hub, body.vert #log { max-height: 60vh; }
 body.up #card { display: flex; flex-direction: column-reverse; }
 body.up #panel { display: flex; flex-direction: column-reverse; }
@@ -275,7 +275,7 @@ body.desk:not(.work):not(.vert):not(.mini) #row #logo img { display: none; }
 body.desk:not(.work):not(.vert):not(.mini) #row #logo::after { content: ''; width: 14px; height: 14px; background: #1d0b03; clip-path: polygon(0 0, 100% 50%, 0 100%, 24% 50%); }
 body.desk:not(.work):not(.vert):not(.mini) #row #tools { order: 2; display: inline-flex; width: 30px; }
 body.desk:not(.work):not(.vert):not(.mini) #row #prov { order: 3; display: inline-flex; height: 21px; width: auto; max-width: 92px; padding: 0 8px; font-size: 11px; gap: 5px; }
-body.desk:not(.work):not(.vert):not(.mini) #row input#cmd { order: 4; height: 29px; margin: 0; font: 11.5px var(--mono); background: #120e10d9; }
+body.desk:not(.work):not(.vert):not(.mini) #row :is(input,textarea)#cmd { order: 4; height: 29px; margin: 0; font: 11.5px var(--mono); background: #120e10d9; }
 body.desk:not(.work):not(.vert):not(.mini) #row #mode { order: 5; display: inline-flex; height: 29px; padding: 0 11px; border: 1px solid var(--line2); font-size: 11px; }
 body.desk:not(.work):not(.vert):not(.mini) #row #mic { order: 7; } body.desk:not(.work):not(.vert):not(.mini) #row #live { order: 8; } body.desk:not(.work):not(.vert):not(.mini) #row #stop { order: 9; } body.desk:not(.work):not(.vert):not(.mini) #row #bbtn { order: 10; display: inline-flex; } body.desk:not(.work):not(.vert):not(.mini) #row #expand { order: 11; } body.desk:not(.work):not(.vert):not(.mini) #row #gear { order: 12; }
 body.desk:not(.work):not(.vert):not(.mini) #row #send, body.desk:not(.work):not(.vert):not(.mini) #row #vstate { display: none; }
@@ -366,7 +366,7 @@ body.work #hub .chip { max-width: 100%; }
 #dock { flex: none; padding: 0 max(16px, calc((100% - 752px) / 2)) 16px; }
 body.work #dock #row { flex-wrap: wrap; gap: 6px; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); transition: border-color .15s; }
 body.work #dock #row:focus-within { border-color: var(--accent); }
-body.work #dock input#cmd { flex: 1 1 100%; order: -1; background: transparent; border: 0; box-shadow: none; height: 34px; font-size: 15px; padding: 0 6px; margin: 0; }
+body.work #dock :is(input,textarea)#cmd { flex: 1 1 100%; order: -1; background: transparent; border: 0; box-shadow: none; height: 34px; font-size: 15px; padding: 0 6px; margin: 0; }
 body.work #row #logo, body.work #row #gear, body.work #row #expand { display: none; }
 body.work #row #tools { order: 1; } body.work #row #mode { order: 2; } body.work #row #prov { display: none !important; }
 body.work #row #vstate { order: 3; }
@@ -584,7 +584,7 @@ body.desk:not(.work):not(.vert):not(.mini) #bfoot .bact button:disabled { opacit
 /* readability: dark backing behind what you read or press, the artwork stays visible around it; nothing under 11px */
 body.desk:not(.work):not(.vert):not(.mini) #panel > #log:not(:empty) { background: #0f0b0cc7; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 body.desk:not(.work):not(.vert):not(.mini) #approve { background: #170f11f2; }
-body.desk:not(.work):not(.vert):not(.mini) #row input#cmd { font-size: 12.5px; background: #120e10ee; }
+body.desk:not(.work):not(.vert):not(.mini) #row :is(input,textarea)#cmd { font-size: 12.5px; background: #120e10ee; }
 body.desk:not(.work):not(.vert):not(.mini) #bfoot .bact button, body.desk:not(.work):not(.vert):not(.mini) #bquit { background-color: #140c0eeb; }
 body.desk:not(.work):not(.vert):not(.mini) #bfoot .bact #bsend { background-color: var(--accent); }
 #bstat { top: 30px; font-size: 11px; color: #ff9a5c; background: #0f0b0ce6; }

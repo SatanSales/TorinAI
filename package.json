@@ -2,7 +2,7 @@
   "name": "torinai",
   "productName": "TorinAI",
   "version": "2.0.0",
-  "description": "TorinAI: a Windows desktop chat window for Google AI Studio (Gemini) with your own key. Chat only: it cannot run programs, open files or see your screen.",
+  "description": "TorinAI: a Windows desktop chat window that uses your own AI key. Chat only: it cannot run programs, open files or see your screen.",
   "main": "src/start.js",
   "devDependencies": { "electron": "^45.0.0" },
   "scripts": {

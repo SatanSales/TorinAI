@@ -17,7 +17,10 @@ const server = http.createServer((req, res) => {
   let body = ''; req.on('data', (c) => (body += c));
   req.on('end', async () => {
     if (req.url.startsWith('/v1beta/models?')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"models":[]}'); }
+    if (req.url.startsWith('/openai/v1/models') || req.url.startsWith('/v1/models')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"data":[{"id":"openai/gpt-oss-120b"},{"id":"whisper-large"},{"id":"mistral-small-latest"}]}'); }
     const j = JSON.parse(body); asked.push(j);
+    if (j.messages) { asked.other = { url: req.url, auth: req.headers.authorization }; res.writeHead(200, { 'content-type': 'text/event-stream' }); return res.end('data: {"choices":[{"delta":{"content":"Other service here"}}]}\n\n'); }
+    if (/BUSY/.test(body) && asked.busy !== 0) { asked.busy = 0; res.writeHead(429, { 'content-type': 'application/json' }); return res.end('{"error":{"message":"slow down"}}'); }
     if (failNext > 0) { failNext--; res.writeHead(403, { 'content-type': 'application/json' }); return res.end('{"error":{"message":"no"}}'); }
     const last = j.contents[j.contents.length - 1], txt = last.parts.map((p) => p.text || '').join(' '), pics = last.parts.filter((p) => p.inlineData).length;
     res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -48,7 +51,7 @@ app.whenReady().then(async () => {
   const say = async (wc, t) => { await click(wc, '#cmd'); await type(wc, t); await key(wc, 'Enter'); };
 
   // first start, no key
-  rec('first start shows the bar', ui.bar.isVisible()); await shot(bar, '01-first');
+  rec('first start shows the bar', ui.bar.isVisible()); await shot(bar, '01-first'); rec('first start explains what to do, with a button', await J(bar, `!welcome_().hidden && /needs a free key/.test(welcome_().textContent)`.replaceAll('welcome_()', "document.getElementById('welcome')")));
   await say(bar, 'hi there'); await sleep(500);
   rec('Enter without a key asks for a key', (await log(bar)).some((x) => /needs your API key/.test(x)), JSON.stringify(await log(bar)));
   rec('Add my key can be clicked', await click(bar, '#log .act button')); await sleep(2000);
@@ -56,9 +59,20 @@ app.whenReady().then(async () => {
   rec('the key box can be clicked', await click(work, '#keybox')); await type(work, KEY); rec('Check and save can be clicked', await click(work, '#savekey')); await sleep(900);
   rec('the key is saved', ui.keys.has(), await J(work, `keystate.textContent`));
   rec('after saving a key the status is no longer "Needs you"', (await J(work, `statusEl.textContent`)) === 'Ready' && (await J(bar, `statusEl.textContent`)) === 'Ready', (await J(work, `statusEl.textContent`)) + '/' + (await J(bar, `statusEl.textContent`)));
+  rec('Start chatting appears and works', (await click(work, '#startchat')) && (await view(work)) === 'chat'); await sleep(200); await shot(work, '02b-saved');
+  await click(work, '#newconv'); await sleep(400); await shot(work, '02c-welcome'); rec('an example fills in the message box', (await click(work, '#welcome button')) && /Explain this/.test(await J(work, `cmd.value`)), await J(work, `cmd.value`)); await J(work, `cmd.value = ''`);
   // full window chat
   await click(work, '#side [data-view="chat"]'); await say(work, 'first question'); await idle(work);
-  rec('typing and Enter in the full window gets an answer', (await log(work)).some((x) => /Answer to "first question"/.test(x))); await shot(work, '03-chat');
+  rec('typing and Enter in the full window gets an answer', (await log(work)).some((x) => /Answer to "first question"/.test(x))); await shot(work, '03-chat'); rec('Copy works', (await click(work, '#log .msg.bot .act button')) && /Copied/.test(await J(work, `document.querySelector('#log .msg.bot .act button').textContent`)));
+  await say(work, 'BUSY now'); await idle(work); rec('Try again sends the same message again', await click(work, '#log .msg.err:last-child .act button')); await idle(work); rec('and it is answered', (await log(work)).some((x) => /Answer to "BUSY now"/.test(x)));
+  await click(work, '#cmd'); await type(work, 'line one'); work.sendInputEvent({ type: 'keyDown', keyCode: 'Enter', modifiers: ['shift'] }); work.sendInputEvent({ type: 'char', keyCode: '\r', modifiers: ['shift'] }); work.sendInputEvent({ type: 'keyUp', keyCode: 'Enter', modifiers: ['shift'] }); await type(work, 'line two'); rec('Shift+Enter makes a new line', (await J(work, `cmd.value`)) === 'line one\nline two', JSON.stringify(await J(work, `cmd.value`))); await shot(work, '03b-lines'); await key(work, 'Enter'); await idle(work);
+  // a second service
+  await click(work, '#side [data-view="settings"]'); await click(work, '#keybox'); await type(work, 'gsk_' + 'x1'.repeat(24)); await click(work, '#savekey'); await sleep(900); rec('a key from another service is recognised and used', /Key saved for Groq/.test(await J(work, `keystate.textContent`)) && ui.store.get().service === 'groq', await J(work, `keystate.textContent`));
+  await click(work, '#keybox'); await type(work, 'Zz9'.repeat(11)); await click(work, '#savekey'); await sleep(500); rec('a look-alike key asks which service, and opens the list', /Choose the service/.test(await J(work, `keystate.textContent`)) && (await J(work, `keymore.open && keybox.value.length > 0`)), await J(work, `keystate.textContent`)); await sleep(300); await shot(work, '02d-choose');
+  await J(work, `(() => { service.value = 'mistral'; service.onchange(); savekey.click(); })()`); await sleep(900); rec('after choosing it is saved, with a model from its list', ui.store.get().service === 'mistral' && ui.store.get().models.mistral === 'mistral-small-latest' && ui.store.get().models.groq === 'openai/gpt-oss-120b', JSON.stringify(ui.store.get().models)); await shot(work, '02e-three');
+  await J(work, `(() => { using.value = 'groq'; using.onchange(); })()`); await sleep(500); await click(work, '#side [data-view="chat"]'); await say(work, 'hello other'); await idle(work); rec('the chosen service answers, with its own key', (await log(work)).some((x) => /Other service here/.test(x)) && asked.other.url === '/openai/v1/chat/completions' && /gsk_/.test(asked.other.auth), JSON.stringify(asked.other && asked.other.url));
+  rec('the chat screen still names no service', !/groq|mistral|google|gemini|openai/i.test(await J(work, `document.body.innerText`)));
+  await J(work, `(() => { using.value = 'gemini'; using.onchange(); })()`); await sleep(400); rec('switching back uses the first key', ui.store.get().service === 'gemini');
   // settings button of the bar
   rec('Compact button works', await click(work, '#compact')); await sleep(600); rec('the bar is back', ui.bar.isVisible() && !ui.work.isVisible());
   rec('the gear can be clicked', await click(bar, '#gear')); await sleep(800); rec('the gear opens Settings', (await view(work)) === 'settings', await view(work));
