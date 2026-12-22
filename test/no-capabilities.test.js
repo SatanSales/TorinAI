@@ -1,5 +1,5 @@
-// Proof by inspection that the dangerous code is GONE, not hidden: no command execution, no automation, no browser engine for web pages,
-// no file access except one tiny settings file, one network address, one bridge for TorinAI's own screens.
+// Proof by inspection that the AI can only chat: nothing it writes can reach a command, a file or the screen. The few things the PERSON can do
+// (screenshot button, microphone, music buttons) each live in one small file, checked here.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path');
 const root = path.join(__dirname, '..');
@@ -12,18 +12,32 @@ const rd = (p) => text(path.join(root, p));
 
 test('the application is these files and no others', () => {
   const files = all.filter((f) => !/\.(png|ico)$/.test(f)).map(rel).sort();
-  assert.deepStrictEqual(files, ['.gitattributes', '.gitignore', 'HANDOFF.md', 'README.md', 'package.json', 'src/gemini.js', 'src/keystore.js', 'src/main.js', 'src/preload.js', 'src/providers.js', 'src/start.js', 'src/store.js', 'src/usage.js', 'ui/app.js', 'ui/background.js', 'ui/bar.html', 'ui/chat.css', 'ui/desk.js', 'ui/deskbar.js', 'ui/theme.css', 'ui/usage.js']);
+  assert.deepStrictEqual(files, ['.gitattributes', '.github/workflows/installer.yml', '.gitignore', 'HANDOFF.md', 'README.md', 'native/media.ps1', 'package.json', 'src/capture.js', 'src/chats.js', 'src/gemini.js', 'src/keystore.js', 'src/main.js', 'src/nowplaying.js', 'src/preload.js', 'src/providers.js', 'src/start.js', 'src/store.js', 'src/usage.js', 'ui/app.js', 'ui/audio.js', 'ui/background.js', 'ui/bar.html', 'ui/chat.css', 'ui/desk.js', 'ui/deskbar.js', 'ui/format.js', 'ui/theme.css', 'ui/usage.js', 'ui/voice.js']);
 });
 test('no way to run commands, start programs, open files, capture the screen or press keys', () => {
   const banned = /child_process|\bspawn\b|\bexecFile?\b|\bfork\(|require\(['"]os['"]\)|require\(['"]net['"]\)|require\(['"]https?['"]\)|\beval\(|new Function|powershell|cmd\.exe|SendKeys|keybd_event|SendInput|SetCursorPos|mouse_event|\.ps1|bridge\.ps1|clipboard(?!Data)|desktopCapturer|globalShortcut|autoUpdater|\.openPath|showItemInFolder|\bwebUtils\b|getPathForFile|setLoginItemSettings|powerSaveBlocker|protocol\.(handle|register)|\.debugger|WebContentsView|BrowserView|loadURL|webRequest|executeJavaScript|insertCSS|session\.fromPartition/i;
-  for (const f of code) { const m = banned.exec(text(f)); assert.ok(!m, `${rel(f)} contains "${m && m[0]}"`); }
+  const allowed = { 'src/nowplaying.js': /child_process|\bspawn\b|powershell|\.ps1/gi, 'src/capture.js': /desktopCapturer/g };
+  for (const f of code) { const m = banned.exec(text(f).replace(allowed[rel(f)] || /$^/, '')); assert.ok(!m, `${rel(f)} contains "${m && m[0]}"`); }
 });
-test('files are touched in exactly one place: the settings file (look, window position, model name, the encrypted key)', () => {
+test('the music helper is one fixed script that takes five fixed words; nothing else can be started', () => {
+  const n = rd('src/nowplaying.js'), { word } = require('../src/nowplaying');
+  assert.strictEqual((n.match(/spawn\(/g) || []).length, 1); assert.ok(/spawn\(SHELL, \['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT\]/.test(n) && !/shell:/.test(n));
+  for (const bad of [null, {}, { do: 'exit' }, { do: 'toggle\nseek 1' }, { do: 'run', n: 'calc' }]) assert.strictEqual(word(bad), '');
+  assert.strictEqual(word({ do: 'vol', n: '9; calc' }), 'vol 0'); assert.strictEqual(word({ do: 'vol', n: 900 }), 'vol 100'); assert.strictEqual(word({ do: 'seek', n: 12.4 }), 'seek 12');
+  const s = rd('native/media.ps1'); assert.ok(!/Invoke-Expression|\biex\b|Start-Process|Invoke-WebRequest|Net\.|Set-Content|Out-File|Remove-Item|SendKeys|keybd_event|DllImport|Registry/i.test(s));
+});
+test('the screen and the sound can be taken only for TorinAI\'s own screens, and never a camera', () => {
+  const c = rd('src/capture.js'), m = rd('src/main.js');
+  assert.ok(/if \(isOurs\(req\.frame\)\) cb\(\{ video: req\.frame, audio: 'loopback' \}\); else cb\(\{\}\)/.test(c)); assert.ok(/t\.every\(\(x\) => x === 'audio'\)/.test(m) && /cb\(ours\(wc\) &&/.test(m));
+  assert.ok(!/screenshot|transcribe|media\./.test(rd('src/gemini.js').replace(/const SYSTEM = [^\n]*/, '').replace(/async function transcribe|listModels, transcribe/g, '')), 'the chat engine cannot reach them');
+});
+test('files are touched in two places: the settings file, and the encrypted saved chats', () => {
   const users = code.filter((f) => /require\(['"]fs['"]\)/.test(text(f))).map(rel);
-  assert.deepStrictEqual(users, ['src/store.js']);
+  assert.deepStrictEqual(users, ['src/chats.js', 'src/store.js']);
+  const h = rd('src/chats.js'); assert.ok(!/unlink|rm\(|rmdir|copyFile|readdir/.test(h) && (h.match(/writeFileSync\(/g) || []).length === 1 && /writeFileSync\(file \+ '\.new', safe\.encryptString\(/.test(h), 'chats are only ever written encrypted');
   const s = rd('src/store.js');
   assert.ok(/readFileSync\(file/.test(s) && /writeFileSync\(file/.test(s) && !/readdir|unlink|rm\(|rmdir|copyFile|rename/.test(s));
-  assert.deepStrictEqual([...s.matchAll(/^ {2}(\w+): \(v\) =>/gm)].map((m) => m[1]).sort(), ['barAnchor', 'customUrl', 'keyEnc', 'keyring', 'model', 'models', 'myLimit', 'service', 'theme', 'uiMode', 'usage', 'workBounds']);
+  assert.deepStrictEqual([...s.matchAll(/^ {2}(\w+): \(v\) =>/gm)].map((m) => m[1]).sort(), ['barAnchor', 'customUrl', 'keyEnc', 'keyring', 'model', 'models', 'myLimit', 'saveChats', 'service', 'theme', 'uiMode', 'usage', 'workBounds']);
 });
 test('the only network code is gemini.js; each key goes only to its own service, in a header', () => {
   const net = code.filter((f) => /\bfetch\(|net\.fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|net\.request|doFetch/.test(text(f))).map(rel);
@@ -60,7 +74,7 @@ test('window settings: sandbox on, isolation on, node off, no webview, no devtoo
 });
 test('the bridge: send a message with pictures, new chat, stop, layout, window controls, theme, the key box, one fixed link; no call returns the key', () => {
   const names = [...rd('src/preload.js').matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]).sort();
-  assert.deepStrictEqual(names, ['ask', 'cancel', 'drag', 'getModels', 'getSettings', 'getUsage', 'hide', 'layout', 'newChat', 'on', 'openKeyPage', 'quit', 'removeKey', 'saveKey', 'setSettings', 'size']);
+  assert.deepStrictEqual(names, ['ask', 'cancel', 'clearChats', 'deleteChat', 'drag', 'getChats', 'getModels', 'getSettings', 'getUsage', 'hide', 'layout', 'media', 'newChat', 'on', 'openChat', 'openKeyPage', 'quit', 'removeKey', 'saveKey', 'screenshot', 'setSettings', 'size', 'transcribe', 'useBackup']);
   const main = rd('src/main.js');
   assert.strictEqual((main.match(/ipcMain\.on\(/g) || []).length, 1); assert.strictEqual((main.match(/ipcMain\.handle\(/g) || []).length, 1);
   assert.ok(/ipcMain\.on\(ch, \(e, \.\.\.a\) => \{ if \(!fromUi\(e\)\) return;/.test(main) && /ipcMain\.handle\(ch, \(e, \.\.\.a\) => \{ if \(!fromUi\(e\)\) throw/.test(main));
@@ -71,11 +85,11 @@ test('the bridge: send a message with pictures, new chat, stop, layout, window c
   assert.ok(!/send\([^)]*keys\.get/.test(main));
 });
 test('text that comes from the AI is only shown as text', () => {
-  const ui = rd('ui/app.js') + rd('ui/deskbar.js') + rd('ui/desk.js') + rd('ui/usage.js');
+  const ui = rd('ui/app.js') + rd('ui/deskbar.js') + rd('ui/desk.js') + rd('ui/usage.js') + rd('ui/format.js') + rd('ui/audio.js') + rd('ui/voice.js');
   for (const bad of ['insertAdjacentHTML', 'document.write', 'outerHTML']) assert.ok(!ui.includes(bad), bad);
   const a = rd('ui/app.js');
-  assert.ok(!/innerHTML/.test(a) && !/innerHTML/.test(rd('ui/usage.js')), 'no innerHTML');
-  assert.ok(/pending\.textContent = m\.text/.test(a) && /el\.appendChild\(document\.createTextNode/.test(a));
+  for (const f of ['app', 'usage', 'format', 'audio', 'voice']) assert.ok(!/innerHTML|\.href|createElement\('(a|script|iframe)'/.test(rd('ui/' + f + '.js')), 'no innerHTML or links in ' + f);
+  assert.ok(/window\.formatInto\(el\.md, text\)/.test(a) && /el\.appendChild\(document\.createTextNode/.test(a));
   assert.ok(!/document\.cookie|localStorage\.setItem\('(key|apikey)/i.test(a), 'the key is never stored by the screen');
 });
 test('TorinAI\'s own page loads only its own files (strict CSP: no outside connections, no outside pictures)', () => {
@@ -83,8 +97,8 @@ test('TorinAI\'s own page loads only its own files (strict CSP: no outside conne
   assert.ok(/default-src 'none'/.test(html) && /script-src 'self'/.test(html) && /img-src 'self' data:/.test(html) && !/unsafe-eval|onclick=|connect-src/.test(html.replace(/<meta[^>]*>/g, '')));
   assert.ok(/<input id="keybox" type="password"/.test(html), 'the key box hides what is typed');
 });
-test('the old controls are gone from the screen: no microphone, live voice, mode, provider, browser panel, quick commands, tasks, workflows, reminders, usage', () => {
+test('the old controls are gone from the screen: no live voice, mode, provider, browser panel, quick commands, tasks, workflows, reminders, usage', () => {
   const h = rd('ui/bar.html');
-  for (const id of ['mic', 'live', 'mode', 'prov', 'tools', 'bbtn', 'bpanel', 'hub', 'steps', 'suggest', 'heard', 'approve']) assert.ok(!new RegExp(`id="${id}"`).test(h), id);
+  for (const id of ['live', 'mode', 'prov', 'tools', 'bbtn', 'bpanel', 'hub', 'steps', 'suggest', 'heard', 'approve']) assert.ok(!new RegExp(`id="${id}"`).test(h), id);
   for (const view of ['tasks', 'workflows', 'reminders', 'usage']) assert.ok(!new RegExp(`data-view="${view}"`).test(h), view);
 });

@@ -1,0 +1,25 @@
+# Builds the Windows installer on GitHub's own computers. Start it by hand: Actions, "Build installer", Run workflow.
+# The finished installer and zip appear at the bottom of that run's page. Nothing is published anywhere else.
+name: Build installer
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: node --test test/
+        env:
+          ELECTRON_EXE: none
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TorinAI
+          path: |
+            dist/*.exe
+            dist/*.zip

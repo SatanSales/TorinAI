@@ -1,5 +1,5 @@
 // Uses TorinAI the way a person does: real mouse clicks, real key presses and typing (Electron input events) in the real windows,
-// against a FAKE Gemini server on this PC. electron.exe test\harness\human.js <outDir>
+// against a FAKE server on this PC. electron.exe test\harness\human.js <outDir> [chat|extras]   (two halves; run one at a time, a covered window behaves differently)
 const { app } = require('electron');
 const path = require('path'); const fs = require('fs'); const os = require('os'); const http = require('http');
 const out = process.argv[2] || path.join(os.tmpdir(), 'torin-human'); fs.mkdirSync(out, { recursive: true });
@@ -18,8 +18,9 @@ const server = http.createServer((req, res) => {
   req.on('end', async () => {
     if (req.url.startsWith('/v1beta/models?')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"models":[]}'); }
     if (req.url.startsWith('/openai/v1/models') || req.url.startsWith('/v1/models')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"data":[{"id":"openai/gpt-oss-120b"},{"id":"whisper-large"},{"id":"mistral-small-latest"}]}'); }
+    if (/:generateContent/.test(req.url)) { asked.voice = JSON.parse(body); res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"candidates":[{"content":{"parts":[{"text":"spoken words"}]}}]}'); }
     const j = JSON.parse(body); asked.push(j);
-    if (j.messages) { asked.other = { url: req.url, auth: req.headers.authorization }; res.writeHead(200, { 'content-type': 'text/event-stream' }); return res.end('data: {"choices":[{"delta":{"content":"Other service here"}}]}\n\n'); }
+    if (j.messages) { if (/OTHERFULL/.test(body)) { res.writeHead(429); return res.end('{}'); } asked.other = { url: req.url, auth: req.headers.authorization }; res.writeHead(200, { 'content-type': 'text/event-stream' }); return res.end('data: {"choices":[{"delta":{"content":"Other service here"}}]}\n\n'); }
     if (/BUSY/.test(body) && asked.busy !== 0) { asked.busy = 0; res.writeHead(429, { 'content-type': 'application/json' }); return res.end('{"error":{"message":"slow down"}}'); }
     if (failNext > 0) { failNext--; res.writeHead(403, { 'content-type': 'application/json' }); return res.end('{"error":{"message":"no"}}'); }
     const last = j.contents[j.contents.length - 1], txt = last.parts.map((p) => p.text || '').join(' '), pics = last.parts.filter((p) => p.inlineData).length;
@@ -32,7 +33,8 @@ const server = http.createServer((req, res) => {
 app.whenReady().then(async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const { createApp } = require('../../src/main');
-  const ui = createApp({ testBase: 'http://127.0.0.1:' + server.address().port, dataDir, onOpenKeyPage: () => {} });
+  const words = [], PIC = require('electron').nativeImage.createFromBitmap(Buffer.alloc(64 * 36 * 4, 120), { width: 64, height: 36 }).toJPEG(80).toString('base64');
+  const ui = createApp({ mediaStart: () => { const E = require('events'), p = new E(); p.stdout = new E(); p.stdout.setEncoding = () => {}; let s = { title: 'Faucet Failure', artist: 'Ski Mask The Slump God', playing: true, pos: 67, len: 201, vol: 70, canSeek: true }; const tell = () => p.stdout.emit('data', JSON.stringify(s) + '\n'); const t = setInterval(tell, 300); p.stdin = { on() {}, end() { clearInterval(t); }, write(w) { words.push(w.trim()); if (/toggle/.test(w)) s = { ...s, playing: !s.playing }; if (/^vol/.test(w)) s = { ...s, vol: +w.slice(4) }; tell(); } }; p.kill = () => {}; return p; }, screenshot: async () => PIC, testBase: 'http://127.0.0.1:' + server.address().port, dataDir, onOpenKeyPage: () => {} });
   await ui.start(); await sleep(2500);
   const bar = ui.bar.webContents; let work = null;
   const J = (wc, c) => Promise.race([wc.executeJavaScript(c, true), sleep(15000).then(() => 'TIMEOUT')]);
@@ -50,6 +52,8 @@ app.whenReady().then(async () => {
   const view = (wc) => J(wc, `document.body.dataset.view`);
   const say = async (wc, t) => { await click(wc, '#cmd'); await type(wc, t); await key(wc, 'Enter'); };
 
+  const finish = () => { rec('no errors were logged by the screens', !errs.length, errs.join(' ; ')); save(); ui.stop(); app.exit(0); };
+  if (process.argv[3] === 'extras') { await extras(); return finish(); }
   // first start, no key
   rec('first start shows the bar', ui.bar.isVisible()); await shot(bar, '01-first'); rec('first start explains what to do, with a button', await J(bar, `!welcome_().hidden && /needs a free key/.test(welcome_().textContent)`.replaceAll('welcome_()', "document.getElementById('welcome')")));
   await say(bar, 'hi there'); await sleep(500);
@@ -124,8 +128,29 @@ app.whenReady().then(async () => {
   { const p = await at(bar, '#logo'); if (p) { bar.sendInputEvent({ type: 'mouseDown', x: p.x, y: p.y, globalX: 500, globalY: 300, button: 'left', clickCount: 1 }); bar.sendInputEvent({ type: 'mouseMove', x: p.x + 12, y: p.y + 6, globalX: 540, globalY: 330, button: 'left', modifiers: ['leftButtonDown'] }); await sleep(100); bar.sendInputEvent({ type: 'mouseUp', x: p.x + 12, y: p.y + 6, globalX: 540, globalY: 330, button: 'left', clickCount: 1 }); await sleep(400); } rec('dragging the logo does not open the bar', ui.bar.getBounds().width < 200, JSON.stringify(ui.bar.getBounds())); }
   await J(bar, `setMini(false)`); await sleep(400);
   await click(bar, '#cmd'); await key(bar, 'Escape'); rec('Escape hides the bar', !ui.bar.isVisible()); ui.show(); await sleep(400); rec('opening TorinAI again brings it back', ui.bar.isVisible());
-  rec('no errors were logged by the screens', !errs.length, errs.join(' ; '));
-  save(); app.exit(0);
+  finish();
+
+  async function extras() {
+  ui.keys.save(KEY); ui.keys.save('gsk_' + 'x1'.repeat(24), 'groq'); ui.store.set({ models: { groq: 'openai/gpt-oss-120b' } }); ui.setLayout('work'); await sleep(2000); work = ui.work.webContents;
+  await say(work, 'first question'); await idle(work);
+  // saved chats
+  await click(work, '#side [data-view="chat"]'); rec('earlier chats are listed', (await J(work, `document.querySelectorAll('#chatlist .chatrow').length`)) >= 1, await J(work, `chatlist.innerText`)); await click(work, '#newconv'); await sleep(300); await say(work, 'about blue whales'); await idle(work);
+  await click(work, '#findchat'); await type(work, 'first question'); await sleep(200); rec('Find a chat finds words inside a chat', (await J(work, `document.querySelectorAll('#chatlist .chatrow').length`)) === 1, await J(work, `chatlist.innerText`));
+  rec('clicking an old chat opens it', (await click(work, '#chatlist .copen')) && (await log(work)).some((x) => /Answer to "first question"/.test(x)), JSON.stringify(await log(work)).slice(0, 200)); await say(work, 'carry on'); await idle(work); rec('and it carries on from there', /first question/.test(JSON.stringify(asked[asked.length - 1].contents)) && !/blue whales/.test(JSON.stringify(asked[asked.length - 1].contents)));
+  await J(work, `(() => { findchat.value = ''; findchat.oninput(); })()`); await shot(work, '12-chats'); const before = ui.chats.list().length; const del = '#chatlist .chatrow:last-child .cdel'; await click(work, del); rec('deleting a chat takes two clicks', ui.chats.list().length === before && (await click(work, del)) && ui.chats.list().length === before - 1, before + ' ' + ui.chats.list().length); ui.chats.flush();
+  { const raw = fs.readFileSync(path.join(dataDir, 'chats.bin')); rec('the saved file is encrypted', raw.length > 50 && !raw.includes('whales')); }
+  // a second key when the first one is busy
+  await J(work, `(() => { using.value = 'groq'; using.onchange(); })()`); await sleep(400); await click(work, '#newconv'); await say(work, 'OTHERFULL hello'); await idle(work); rec('when one service is used up, the other key is offered', /Use my other key/.test(await J(work, `document.querySelector('#log .msg.err:last-child .act').innerText`))); await shot(work, '13-backup');
+  await click(work, '#log .msg.err:last-child .act button'); await idle(work); rec('one click switches and answers', ui.store.get().service === 'gemini' && (await log(work)).some((x) => /Answer to "OTHERFULL hello"/.test(x)), JSON.stringify((await log(work)).slice(-2)));
+  // the audio panel
+  rec('the audio panel shows the song', (await J(work, `document.querySelector('#audiop .atitle').title + '/' + document.querySelector('#audiop .aartist').textContent`)) === 'Faucet Failure/Ski Mask The Slump God'); await shot(work, '14-audio');
+  rec('pause, next and back reach the player', (await click(work, '#aplay')) && (await click(work, '#anext')) && (await click(work, '#aprev')) && words.join() === 'toggle,next,prev', words.join() + JSON.stringify(await at(work, "#aprev"))); await sleep(400); rec('it then says Paused', /Paused/.test(await J(work, `document.querySelector('#audiop .astate').innerText`)));
+  rec('the volume slider works', (await click(work, '#avolume')) && /vol (4|5)\d/.test(words.join()), words.join() + JSON.stringify(await at(work, "#avolume"))); rec('the panel can be hidden and shown', (await click(work, '#audiox')) && (await J(work, `getComputedStyle(rail).display`)) === 'none' && (await click(work, '#audiobtn')) && (await J(work, `getComputedStyle(rail).display`)) !== 'none');
+  // screenshot, voice
+  rec('the screenshot button adds a preview and sends nothing', await (async () => { const n = asked.length; return (await click(work, '#shot')) && (await J(work, `document.querySelectorAll('#thumbs .th').length`)) === 1 && asked.length === n; })()); await say(work, 'what is this'); await idle(work); rec('it is sent with the question', (await log(work)).some((x) => /what is this" with 1 pictures/.test(x)), JSON.stringify((await log(work)).slice(-3)));
+  rec('the microphone button can be clicked', !!(await at(work, '#mic')) && (await at(work, '#mic')).hit); await J(work, `(() => { const c = new AudioContext(), o = c.createOscillator(), d = c.createMediaStreamDestination(); o.connect(d); o.start(); navigator.mediaDevices.getUserMedia = async () => d.stream; })()`); await click(work, '#mic'); await sleep(1200); await shot(work, '15-listening'); await click(work, '#mic'); await sleep(1500);
+  rec('spoken words land in the box and are not sent', (await J(work, `cmd.value`)) === 'spoken words' && !!asked.voice && Buffer.from(asked.voice.contents[0].parts[0].inlineData.data, 'base64').toString('latin1', 0, 4) === 'RIFF', await J(work, `cmd.value`)); await J(work, `(() => { cmd.value = ''; syncSend(); })()`);
+  }
 });
 const errs = [];
 app.on('web-contents-created', (_e, wc) => wc.on('console-message', (e, lvl, msg) => { const m = e.message || msg, L = e.level || lvl; if (L === 'error' || L === 3) errs.push(m); }));

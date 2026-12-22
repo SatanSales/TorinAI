@@ -1,6 +1,6 @@
-// TorinAI: the original look (floating bar and full window) with Google AI Studio (Gemini) as the chat, using the person's own key.
-// This app can only chat. There is no code in it that runs commands, sends keys, moves the mouse, opens files, captures the screen
-// or loads web pages. The only network traffic is the chat engine in gemini.js, which talks to the AI service the person has a key for.
+// TorinAI: the original look (floating bar and full window) with an AI service of the person's choice as the chat, using their own key.
+// The AI can only chat. Nothing it writes can run commands, press keys, move the mouse, open files or look at the screen. What the PERSON can
+// do with buttons: take a screenshot (capture.js), dictate, and control the music (nowplaying.js). No web pages are loaded. The only network traffic is the chat engine in gemini.js, which talks to the AI service the person has a key for.
 const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, screen, nativeImage, nativeTheme, safeStorage } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -8,11 +8,14 @@ const { createStore } = require('./store');
 const { createKeyStore } = require('./keystore');
 const { createGemini, DEFAULT_MODEL } = require('./gemini');
 const { createUsage } = require('./usage');
+const { createChats } = require('./chats');
+const { createNowPlaying } = require('./nowplaying');
+const { screenshot, allowSound } = require('./capture');
 
 const ROOT = path.join(__dirname, '..');
 const UI_FILE = path.join(ROOT, 'ui', 'bar.html');
 const UI_URL = pathToFileURL(UI_FILE).href;
-const { PROVIDERS, byId, detect, cleanUrl, pickModel, okModel } = require('./providers');
+const { PROVIDERS, byId, detect, cleanUrl, pickModel, okModel, voiceService, backupFor } = require('./providers');
 const KEY_PAGE = byId('gemini').page;
 const BAR_W = 906, BAR_H = 410;
 const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
@@ -26,8 +29,12 @@ function lockDownEverything(getUi) {
     wc.on('will-navigate', (e) => { if (!e.url.startsWith(UI_URL)) e.preventDefault(); });
     wc.on('will-redirect', (e) => e.preventDefault());
   });
-  session.defaultSession.setPermissionRequestHandler((_w, _p, cb) => cb(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
+  // only TorinAI's own screens may use the microphone (never a camera) and hear the PC's sound for the bars; everything else is refused
+  const ours = (wc) => !!wc && getUi().includes(wc);
+  const soundOnly = (d) => { const t = (d && (d.mediaTypes || [d.mediaType])) || []; return t.length > 0 && t.every((x) => x === 'audio'); };
+  session.defaultSession.setPermissionRequestHandler((wc, p, cb, d) => cb(ours(wc) && (p === 'display-capture' || (p === 'media' && soundOnly(d)))));
+  session.defaultSession.setPermissionCheckHandler((wc, p, _o, d) => ours(wc) && p === 'media' && soundOnly(d));
+  allowSound(session.defaultSession, (frame) => !!frame && getUi().some((wc) => wc.mainFrame === frame));
   session.defaultSession.on('will-download', (e) => e.preventDefault());
   app.on('certificate-error', (e, _wc, _url, _err, _cert, cb) => { e.preventDefault(); cb(false); });
   app.on('select-client-certificate', (e) => e.preventDefault());
@@ -42,9 +49,19 @@ function createApp(options = {}) {
   const ui = () => [bar, work].filter((w) => w && !w.isDestroyed());
   const uiContents = () => ui().map((w) => w.webContents);
   const send = (ch, data) => { for (const w of ui()) w.webContents.send(ch, data); };
-  let said = []; // this conversation's words, in memory only, so both windows show the same thing
+  const chats = createChats({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage });
+  let said = [], current = chats.newId(), tried = []; // this conversation's words, shown in both windows; tried = services that just could not answer
+  const chatList = () => ({ list: chats.list(), current, on: store.get().saveChats && chats.available() });
+  const keep = () => { if (store.get().saveChats) { chats.put(current, said); send('chats', chatList()); } };
   const note = (kind, text) => { said.push({ kind, text }); if (said.length > 200) said.shift(); };
-  const fromChat = (m) => { if (m.state === 'done' && m.text) note('bot', m.text); if (m.state === 'fresh') said = []; send('chat', m); };
+  const fromChat = (m) => {
+    if (m.state === 'done' && m.text) { note('bot', m.text); tried = []; keep(); }
+    if (m.state === 'fresh') { said = []; current = chats.newId(); send('chats', chatList()); }
+    if (m.state === 'error' && ['quota', 'busy', 'credit', 'key', 'model'].includes(m.kind)) { const b = backupFor(savedIds(), [...tried, active()]); if (b) m = { ...m, backup: b.cost === 'paid' ? 'paid' : 'free' }; }
+    send('chat', m);
+  };
+  const savedIds = () => PROVIDERS.filter((p) => keys.has(p.id)).map((p) => p.id);
+  const media = createNowPlaying({ onState: (s) => { if (work && !work.isDestroyed()) work.webContents.send('media', s); }, start: options.mediaStart });
   const fromUi = (e) => uiContents().includes(e.sender) && e.senderFrame && String(e.senderFrame.url).startsWith(UI_URL);
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromUi(e)) return; try { fn(...a); } catch {} });
   const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!fromUi(e)) throw new Error('not allowed'); return fn(...a); });
@@ -62,6 +79,7 @@ function createApp(options = {}) {
   const guard = (w) => {
     const wc = w.webContents;
     wc.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F12' || (i.control && i.shift && /^[ijc]$/i.test(i.key)))) e.preventDefault(); });
+    w.on('hide', () => wc.send('hidden'));
     wc.on('devtools-opened', () => wc.closeDevTools());
     wc.on('did-finish-load', () => { sendTheme(); if (said.length) wc.send('chat', { state: 'history', items: said, busy: chat.isBusy() }); });
     // right-click: copy and paste, nothing else
@@ -126,11 +144,28 @@ function createApp(options = {}) {
         if (!p || typeof p !== 'object') return;
         if (chat.isBusy()) return send('chat', { state: 'busy' });
         const text = String(p.text || '').slice(0, 8000), images = Array.isArray(p.images) ? p.images.slice(0, 4) : [];
+        if (p.again && said.length && said[said.length - 1].kind === 'user') said.pop(); // the same question once more
         note('user', text || '(picture)'); send('chat', { state: 'user', text: text || '(picture)', images });
         chat.ask(text, images);
       });
       on('new-chat', () => chat.newChat());
       on('cancel', () => chat.cancel());
+      on('use-backup', () => { const b = backupFor(savedIds(), [...tried, active()]); if (!b || chat.isBusy()) return; tried.push(active()); store.set({ service: b.id }); send('key', status()); });
+      on('media', (p) => { if (p && p.do === 'on') media.on(); else if (p && p.do === 'off') media.off(); else media.send(p); });
+      on('chat-open', (id) => {
+        const c = chats.get(id); if (!c || id === current) return;
+        chat.load(c.items); said = c.items.slice(); current = c.id; tried = [];
+        send('chat', { state: 'history', items: said, busy: false }); send('chats', chatList());
+      });
+      on('chat-delete', (id) => { chats.remove(id); if (id === current) chat.newChat(); else send('chats', chatList()); });
+      on('chats-clear', () => { chats.clear(); chat.newChat(); });
+      handle('chats-get', () => chatList());
+      handle('screenshot', () => (options.screenshot || screenshot)(ui()));
+      handle('transcribe', async (wav) => {
+        const p = voiceService(savedIds(), active());
+        if (!p) return { ok: false, setup: true, error: 'Voice typing needs a key from a service that understands speech. The free Google key in Settings can do it.' };
+        return chat.transcribe(wav, p, keys.get(p.id));
+      });
       on('layout', (n, v) => setLayout(n === 'work' ? 'work' : 'compact', n === 'work' && v === 'settings' ? 'settings' : undefined));
       on('hide', () => { if (bar && bar.isVisible()) bar.hide(); });
       on('quit', () => { quitting = true; app.quit(); });
@@ -144,8 +179,8 @@ function createApp(options = {}) {
       });
       // the services' own key pages are the only web addresses TorinAI can open, from a fixed list, only after the person clicks the button for it
       on('open-keypage', (id) => { const page = (byId(id) || byId('gemini')).page; if (!page) return; if (options.onOpenKeyPage) options.onOpenKeyPage(page); else shell.openExternal(page).catch(() => {}); });
-      handle('settings-get', () => ({ theme: store.get().theme, version: require('../package.json').version, myLimit: store.get().myLimit, services: PROVIDERS.map((p) => ({ id: p.id, name: p.name, cost: p.cost, page: !!p.page })), ...status() }));
-      handle('settings-set', (p) => { store.set({ theme: p && p.theme, myLimit: p && p.myLimit }); if (p && p.model) setModel(active(), String(p.model).trim()); if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(active()), myLimit: store.get().myLimit }; });
+      handle('settings-get', () => ({ theme: store.get().theme, version: require('../package.json').version, myLimit: store.get().myLimit, saveChats: store.get().saveChats, services: PROVIDERS.map((p) => ({ id: p.id, name: p.name, cost: p.cost, page: !!p.page })), ...status() }));
+      handle('settings-set', (p) => { store.set({ theme: p && p.theme, myLimit: p && p.myLimit, saveChats: p && p.saveChats }); if (p && typeof p.saveChats === 'boolean') send('chats', chatList()); if (p && p.model) setModel(active(), String(p.model).trim()); if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); tried = []; send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(active()), myLimit: store.get().myLimit }; });
       handle('models-get', async () => { const id = active(); return chat.listModels(keys.get(id), id, store.get().customUrl); });
       handle('usage-get', () => usage.snapshot());
       handle('key-save', async (p) => {
@@ -177,8 +212,8 @@ function createApp(options = {}) {
     },
     setLayout,
     show() { setLayout(store.get().uiMode === 'work' ? 'work' : 'compact'); },
-    stop() { quitting = true; store.flush(); },
-    get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys,
+    stop() { quitting = true; store.flush(); chats.flush(); media.off(); },
+    get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats,
   };
   return api;
 }

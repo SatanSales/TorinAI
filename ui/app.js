@@ -1,5 +1,5 @@
 // TorinAI's screen logic: the chat box, picture attaching, the answer area, layouts, settings and the key box. No commands, no tools.
-// Everything that arrives from the AI is untrusted text and is only ever shown with textContent. The key is typed into a box and sent to the main process; it is never shown again.
+// Everything that arrives from the AI is untrusted text and is only ever shown as text (see format.js). The key is typed into a box and sent to the main process; it is never shown again.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const work = new URLSearchParams(location.search).get('layout') === 'work';
@@ -10,15 +10,19 @@ let busy = false, pending = null, miniOn = false, hasKey = false, ready = false,
 
 // ---------- answer area ----------
 const follow = () => { if (stick) log.scrollTop = log.scrollHeight; };
-log.addEventListener('scroll', () => { const t = log.scrollTop; if (log.scrollHeight - t - log.clientHeight < 40) stick = true; else if (t < lastTop) stick = false; lastTop = t; });
+log.addEventListener('scroll', () => { const t = log.scrollTop, left = log.scrollHeight - t - log.clientHeight; if (left < 2) stick = true; else if (t < lastTop) stick = false; else if (left < 40) stick = true; lastTop = t; });
 function addMsg(text, kind, pics) {
   const el = document.createElement('div'); el.className = 'msg ' + (kind || 'bot');
   if (pics && pics.length) { const box = document.createElement('div'); box.className = 'pics'; for (const p of pics) { const im = document.createElement('img'); im.alt = 'picture you sent'; im.src = p.url; box.appendChild(im); } el.appendChild(box); }
-  el.appendChild(document.createTextNode(String(text ?? '')));
+  if (el.classList.contains('bot')) setAnswer(el, String(text ?? '')); else el.appendChild(document.createTextNode(String(text ?? '')));
   log.appendChild(el); while (log.children.length > 200) log.firstChild.remove();
   if (kind === 'user') stick = true;
   log.style.display = 'flex'; welcome(); follow(); fit(); return el;
 }
+// an answer: its words are kept as they came (for Copy) and shown neatly
+function setAnswer(el, text) { el.raw = text; if (!el.md) { el.md = document.createElement('div'); el.md.className = 'md'; el.prepend(el.md); } window.formatInto(el.md, text); }
+let drawing = false; // while it streams, redraw at most once per frame
+function answerSoon(el, text) { el.raw = text; if (drawing) return; drawing = true; setTimeout(() => { drawing = false; if (el === pending) { setAnswer(el, el.raw); follow(); } }, 40); }
 function setBusy(b) {
   busy = b; body.classList.toggle('busy', b);
   setStatus(b ? 'working' : 'ready');
@@ -36,13 +40,16 @@ function actions(el, list) {
   for (const [label, run, title] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (title) b.title = title; b.onclick = () => run(b); act.appendChild(b); }
   el.appendChild(act); follow();
 }
-function copyText(el, b) {
-  const r = document.createRange(); r.selectNodeContents(el.firstChild); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-  const ok = document.execCommand('copy'); s.removeAllRanges(); b.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+function copyPlain(text, b) {
+  let ok = false; const put = (e) => { e.preventDefault(); e.clipboardData.setData('text/plain', text); ok = true; };
+  document.addEventListener('copy', put, { once: true }); document.execCommand('copy'); document.removeEventListener('copy', put);
+  b.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(() => { b.textContent = 'Copy'; }, 1500);
 }
+const answerButtons = (el) => actions(el, [['Copy', (b) => copyPlain(el.raw, b), 'Copy this answer'], ['Read aloud', (b) => window.readAloud(el.md.innerText.replace(/^Copy$/gm, ''), b), 'Read this answer aloud']]);
 const goSettings = () => { if (work) setView('settings'); else window.api.layout('work', 'settings'); };
 let lastSent = null; // so "Try again" can send the same thing
-function retry(b) { if (busy || !lastSent) return; b.closest('.act').remove(); setBusy(true); window.api.ask(lastSent.text, lastSent.pics); }
+function retry(b) { if (busy || !lastSent) return; b.closest('.act').remove(); setBusy(true); window.api.ask(lastSent.text, lastSent.pics, true); }
+function otherKey(b) { if (busy || !lastSent) return; window.api.useBackup(); retry(b); }
 
 // ---------- the first thing you see: how to start ----------
 const EXAMPLES = [['Explain something simply', 'Explain this to me simply: '], ['Help me write a message', 'Help me write a friendly message to '], ['Give me ideas', 'Give me 5 ideas for '], ['Ask about a picture', null]];
@@ -67,18 +74,20 @@ window.api.on('chat', (m) => {
     const pics = (Array.isArray(m.images) ? m.images : []).filter((i) => /^[A-Za-z0-9+/]+={0,2}$/.test(i.data)).map((i) => ({ url: 'data:image/' + (i.data.startsWith('/9j/') ? 'jpeg' : i.data.startsWith('R0lG') ? 'gif' : i.data.startsWith('UklG') ? 'webp' : 'png') + ';base64,' + i.data }));
     lastSent = { text: pics.length && m.text === '(picture)' ? '' : m.text, pics: m.images || [] };
     addMsg(m.text, 'user', pics); pending = addMsg('Thinking…', 'bot pending'); setBusy(true);
-  } else if (m.state === 'history') { clearLog(); for (const h of m.items || []) { const el = addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (h.kind !== 'user') actions(el, [['Copy', (b) => copyText(el, b), 'Copy this answer']]); } if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); } }
+  } else if (m.state === 'history') { clearLog(); setBusy(false); for (const h of m.items || []) { const el = addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (h.kind !== 'user') answerButtons(el); } if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); } }
   else if (m.state === 'busy') { setBusy(true); }
-  else if (m.state === 'answer') { if (!pending) pending = addMsg('', 'bot'); pending.className = 'msg bot'; pending.textContent = m.text; follow(); }
+  else if (m.state === 'answer') { if (!pending) pending = addMsg('', 'bot'); pending.className = 'msg bot'; answerSoon(pending, m.text); }
   else if (m.state === 'done') {
-    if (pending && m.text) { pending.className = 'msg bot'; pending.textContent = m.text; if (m.cut) pending.textContent += '\n\n[The answer was cut short at the length limit.]'; }
+    if (pending && m.text) { pending.className = 'msg bot'; setAnswer(pending, m.text + (m.cut ? '\n\n[The answer was cut short at the length limit.]' : '')); }
     else if (pending) { pending.remove(); addMsg(m.stopped ? 'Stopped.' : 'No answer came back. Try again.', 'err'); }
-    if (pending && m.text) { const el = pending; actions(el, [['Copy', (b) => copyText(el, b), 'Copy this answer']]); }
+    if (pending && m.text) answerButtons(pending);
     pending = null; setBusy(false); follow();
   } else if (m.state === 'error') {
     pending?.remove(); pending = null; const el = addMsg(m.text || 'Something went wrong.', 'err'); setBusy(false);
     const fix = ['key', 'credit', 'model'].includes(m.kind);
-    if (fix) actions(el, [['Open Settings', goSettings]]); else if (lastSent && m.kind && m.kind !== 'bad') actions(el, [['Try again', retry]]);
+    const list = fix ? [['Open Settings', goSettings]] : lastSent && m.kind && m.kind !== 'bad' ? [['Try again', retry]] : [];
+    if (m.backup && lastSent) list.unshift([m.backup === 'paid' ? 'Use my other key (paid)' : 'Use my other key', otherKey, 'Send this again with your other saved key, and keep using that one']);
+    if (list.length) actions(el, list);
     if (m.kind === 'key') setStatus('approval');
   } else if (m.state === 'no-key') { needKey(); }
   else if (m.state === 'fresh') { clearLog(); addMsg('New conversation.', 'fresh'); setBusy(false); }
@@ -118,6 +127,12 @@ async function readPicture(f) {
   }
   const url = await asUrl(blob); return { url, data: url.slice(url.indexOf(',') + 1) };
 }
+$('shot').onclick = async () => {
+  if (attached.length + reading >= 4) return addMsg('You can send up to 4 pictures at a time.', 'err');
+  $('shot').disabled = true; reading++;
+  try { const data = await window.api.screenshot(); if (!data) throw new Error('none'); attached.push({ url: 'data:image/jpeg;base64,' + data, data }); renderThumbs(); cmd.focus(); }
+  catch { addMsg('The screenshot could not be taken. Try again.', 'err'); } finally { reading--; $('shot').disabled = false; }
+};
 $('attach').onclick = () => $('pick').click();
 $('pick').onchange = () => { addFiles([...$('pick').files]); $('pick').value = ''; };
 cmd.addEventListener('paste', (e) => { const fs = [...(e.clipboardData ? e.clipboardData.files : [])].filter((f) => f.type.startsWith('image/')); if (fs.length) { e.preventDefault(); addFiles(fs); } });
@@ -201,6 +216,25 @@ if (work) {
   toggleSide = () => { collapsed = !body.classList.contains('collapsed'); try { localStorage.setItem('torin-side', collapsed ? '1' : '0'); } catch {} if (!collapsed && window.innerWidth < 760) body.classList.remove('collapsed'); else applySide(); };
   $('sidetoggle').onclick = toggleSide; window.addEventListener('resize', applySide); applySide();
   $('newconv').onclick = () => { window.api.newChat(); setView('chat'); cmd.focus(); };
+  // ---------- saved chats ----------
+  const box = $('convs'), find = document.createElement('input'), items = document.createElement('div'); find.type = 'search'; find.id = 'findchat'; find.placeholder = 'Find a chat'; find.setAttribute('aria-label', 'Find a chat'); items.id = 'chatlist'; box.append(find, items);
+  let saved = { list: [] };
+  const when = (t) => { const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? 'This week' : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
+  function drawChats() {
+    const q = find.value.trim().toLowerCase(), hits = saved.list.filter((c) => !q || c.title.toLowerCase().includes(q) || c.find.includes(q)); let day = '';
+    box.hidden = !saved.list.length; items.textContent = '';
+    for (const c of hits) {
+      const w = when(c.at); if (w !== day) { day = w; const h = document.createElement('h5'); h.textContent = w; items.appendChild(h); }
+      const r = document.createElement('div'), b = document.createElement('button'), s = document.createElement('span'), x = document.createElement('button'); r.className = 'chatrow'; b.type = x.type = 'button'; b.className = 'copen'; s.textContent = c.title; b.title = c.title; b.appendChild(s);
+      if (c.id === saved.current) b.setAttribute('aria-current', 'true');
+      b.onclick = () => { window.api.openChat(c.id); setView('chat'); cmd.focus(); };
+      x.className = 'cdel'; x.textContent = '×'; x.title = 'Delete this chat'; x.setAttribute('aria-label', 'Delete chat: ' + c.title);
+      x.onclick = () => { if (x.textContent === '×') { x.textContent = 'Delete?'; r.classList.add('sure'); setTimeout(() => { x.textContent = '×'; r.classList.remove('sure'); }, 4000); } else window.api.deleteChat(c.id); };
+      r.append(b, x); items.appendChild(r);
+    }
+    if (!hits.length && q) { const n = document.createElement('div'); n.className = 'note'; n.textContent = 'No chat has those words.'; items.appendChild(n); }
+  }
+  find.oninput = drawChats; const gotChats = (c) => { saved = c; drawChats(); }; window.api.on('chats', gotChats); window.api.getChats().then(gotChats).catch(() => {});
   $('compact').onclick = () => goLayout('compact');
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && body.dataset.view !== 'chat') setView('chat'); });
   cmd.placeholder = 'Ask anything…';
@@ -259,11 +293,14 @@ async function loadModels() { if (!hasKey) return; const id = current.service; c
 const setModel = async (m) => { const r = await window.api.setSettings({ model: m }); current.model = r.model; const list = [...$('modelpick').options].map((o) => o.value).filter(Boolean); fillModels(list); };
 $('modelpick').onchange = () => { const m = $('modelpick').value; if (m) setModel(m); else { $('modelrow').hidden = false; $('model').value = ''; $('model').focus(); } };
 $('model').onchange = () => { if ($('model').value.trim()) setModel($('model').value.trim()); };
+$('savechats').onchange = () => window.api.setSettings({ saveChats: $('savechats').checked });
+let sureAll = false;
+$('clearchats').onclick = () => { const b = $('clearchats'), back = () => { sureAll = false; b.textContent = 'Delete all saved chats'; }; if (!sureAll) { sureAll = true; b.textContent = 'Click again to delete them all for good'; setTimeout(back, 5000); return; } back(); window.api.clearChats(); };
 $('mylimit').onchange = async () => { const r = await window.api.setSettings({ myLimit: Math.max(0, Math.floor(Number($('mylimit').value) || 0)) }); $('mylimit').value = r.myLimit || ''; };
 window.api.on('key', showKey);
 window.api.on('view', (v) => { if (work && v === 'settings') { setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
 $('quit').onclick = () => window.api.quit();
-window.api.getSettings().then((s) => { $('theme').value = s.theme; window.appVersion = s.version; services = s.services || []; for (const x of services) option($('service'), x.id, x.name + (x.cost ? ' (' + (x.cost === 'free' ? 'has a free plan' : 'paid') + ')' : '')); showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey) setView('settings'); }).catch(() => {});
+window.api.getSettings().then((s) => { $('theme').value = s.theme; $('savechats').checked = s.saveChats && s.encrypted; if (!s.encrypted) { $('savechats').disabled = true; $('chatnote').textContent = 'Chats cannot be saved, because Windows encryption is not available for this account.'; } window.appVersion = s.version; services = s.services || []; for (const x of services) option($('service'), x.id, x.name + (x.cost ? ' (' + (x.cost === 'free' ? 'has a free plan' : 'paid') + ')' : '')); showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey) setView('settings'); }).catch(() => {});
 window.api.on('theme', (t) => { body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', t === 'desk'); fit(); });
 window.api.on('shown', () => { fit(); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); cmd.focus(); });
 fit();

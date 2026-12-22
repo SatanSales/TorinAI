@@ -8,7 +8,7 @@ const MODEL_RE = /^[a-z0-9][a-z0-9._-]{2,59}$/;
 const DEFAULT_MODEL = 'gemini-flash-latest';
 const MAX_TEXT = 8000, MAX_IMAGES = 4, MAX_IMAGE_BYTES = 6 * 1024 * 1024, MAX_TOTAL_IMAGE_BYTES = 12 * 1024 * 1024;
 const MAX_HISTORY_MESSAGES = 40, MAX_HISTORY_CHARS = 60000, MAX_ANSWER = 60000;
-const SYSTEM = 'You are TorinAI, a friendly assistant inside a Windows desktop chat window. Your name is TorinAI and you introduce yourself only as TorinAI. Do not name the company, product or model that powers you; if asked, say you are TorinAI and that setup details are on the settings page. You can only chat: you cannot open files, run programs, browse the web or see the screen, and you must never claim to. You may be shown pictures the user chose to send. Write plain text only: no markdown symbols such as **, #, or backticks. Use short paragraphs and simple dashes for lists. Put code on its own lines indented by four spaces. Be clear and concise.';
+const SYSTEM = 'You are TorinAI, a friendly assistant inside a Windows desktop chat window. Your name is TorinAI and you introduce yourself only as TorinAI. Do not name the company, product or model that powers you; if asked, say you are TorinAI and that setup details are on the settings page. You can only chat: you cannot open files, run programs or browse the web, and you must never claim to. You see only the pictures and screenshots the user chose to send. Use short paragraphs. Simple Markdown is shown neatly, so use it where it helps: lists, tables, a few headings in long answers, and fenced code blocks for code. No HTML and no LaTeX. Be clear and concise.';
 
 // ---- pictures: only the four common web formats, checked by their first bytes, never trusted by the name the page gives ----
 function sniff(buf) {
@@ -163,6 +163,26 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     } finally { if (live()) { busy = false; abort = null; } if (answered && usage) usage.record({ tokens, model: answered }); }
   }
 
+  // writes down a short recording (16 kHz WAV) with a service that can; the recording is not kept
+  async function transcribe(wav, p, key) {
+    const bytes = typeof wav === 'string' && wav.length < 6000000 && /^[A-Za-z0-9+/]+={0,2}$/.test(wav) ? Buffer.from(wav, 'base64') : null;
+    if (!bytes || bytes.length < 100 || bytes.toString('latin1', 0, 4) !== 'RIFF') return { ok: false, error: 'The recording could not be read. Try again.' };
+    try {
+      let res;
+      if (p.kind === 'gemini') {
+        const body = { contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'audio/wav', data: wav } }, { text: 'Write down exactly what is said in this recording, in the language it is said in. Reply with only those words. If nobody speaks, reply with nothing.' }] }], generationConfig: { maxOutputTokens: 4096 } };
+        res = await doFetch(`${homeOf(p)}/v1beta/models/${p.voice}:generateContent`, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', ...authOf(p, key) }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) });
+      } else {
+        const form = new FormData(); form.append('model', p.voice); form.append('file', new Blob([bytes], { type: 'audio/wav' }), 'speech.wav');
+        res = await doFetch(homeOf(p) + '/audio/transcriptions', { method: 'POST', redirect: 'error', headers: authOf(p, key), body: form, signal: AbortSignal.timeout(60000) });
+      }
+      if (!res.ok) { const f = describeFailure(res.status, (await res.text().catch(() => '')).slice(0, 4000)); return { ok: false, setup: f.kind === 'key' || f.kind === 'credit', error: f.kind === 'model' || f.kind === 'bad' ? 'Your AI service could not write that down.' : f.text }; }
+      const j = await res.json(); if (usage) usage.record({ tokens: j.usageMetadata && j.usageMetadata.totalTokenCount, model: modelName() });
+      const text = String(p.kind === 'gemini' ? ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter((x) => !x.thought).map((x) => x.text || '').join('') : j.text || '').trim().slice(0, MAX_TEXT);
+      return text ? { ok: true, text } : { ok: false, error: 'No words were heard. Try again a little closer to the microphone.' };
+    } catch { return { ok: false, error: 'TorinAI could not connect. Check your internet connection and try again.' }; }
+  }
+
   const look = (url, p, key) => doFetch(url, { method: 'GET', redirect: 'error', headers: authOf(p, String(key)), signal: AbortSignal.timeout(15000) });
 
   // asks the service whether a key works, with the cheapest call there is; never stores anything
@@ -191,7 +211,13 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
   }
 
   return {
-    ask, checkKey, listModels,
+    ask, checkKey, listModels, transcribe,
+    // carries on with a saved chat: only its words, as pairs of question and answer
+    load(items) {
+      const old = abort; abort = null; if (old) old.abort(); busy = false; history = [];
+      items.forEach((m, i) => { const q = items[i - 1]; if (m.kind === 'bot' && q && q.kind === 'user') history.push({ role: 'user', parts: [{ text: q.text }] }, { role: 'model', parts: [{ text: m.text }] }); });
+      trim();
+    },
     cancel() { if (abort) abort.abort(); },
     newChat() { const old = abort; abort = null; if (old) old.abort(); history = []; busy = false; emit({ state: 'fresh' }); },
     isBusy: () => busy,

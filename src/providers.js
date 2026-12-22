@@ -2,13 +2,13 @@
 // the one exception is "custom", where the person types the address. Three ways of talking cover all of them: gemini, openai (the
 // common format most services copy) and anthropic. These names are shown only in the key section of Settings.
 const PROVIDERS = [
-  { id: 'gemini', name: 'Google AI Studio (Gemini)', cost: 'free', kind: 'gemini', base: 'https://generativelanguage.googleapis.com', page: 'https://aistudio.google.com/apikey', key: /^(AIza[0-9A-Za-z_-]{30,60}|AQ\.[0-9A-Za-z_.-]{20,250})$/, model: 'gemini-flash-latest', prefer: [/^gemini-flash-latest$/, /flash/] },
-  { id: 'groq', name: 'Groq', cost: 'free', kind: 'openai', base: 'https://api.groq.com/openai/v1', page: 'https://console.groq.com/keys', key: /^gsk_/, prefer: [/gpt-oss-120b/, /versatile/] },
+  { id: 'gemini', name: 'Google AI Studio (Gemini)', cost: 'free', kind: 'gemini', base: 'https://generativelanguage.googleapis.com', page: 'https://aistudio.google.com/apikey', key: /^(AIza[0-9A-Za-z_-]{30,60}|AQ\.[0-9A-Za-z_.-]{20,250})$/, model: 'gemini-flash-latest', prefer: [/^gemini-flash-latest$/, /flash/], voice: 'gemini-flash-latest' },
+  { id: 'groq', name: 'Groq', cost: 'free', kind: 'openai', base: 'https://api.groq.com/openai/v1', page: 'https://console.groq.com/keys', key: /^gsk_/, prefer: [/gpt-oss-120b/, /versatile/], voice: 'whisper-large-v3-turbo' },
   { id: 'openrouter', name: 'OpenRouter', cost: 'free', kind: 'openai', base: 'https://openrouter.ai/api/v1', check: 'https://openrouter.ai/api/v1/key', page: 'https://openrouter.ai/settings/keys', key: /^sk-or-/, model: 'openrouter/free', prefer: [/^openrouter\/free$/, /:free$/] },
   { id: 'nvidia', name: 'NVIDIA', cost: 'free', kind: 'openai', base: 'https://integrate.api.nvidia.com/v1', checkByAsking: true, page: 'https://build.nvidia.com', key: /^nvapi-/, prefer: [/nemotron.*super/, /nemotron.*ultra/, /nemotron/] },
   { id: 'cohere', name: 'Cohere', cost: 'free', kind: 'openai', base: 'https://api.cohere.ai/compatibility/v1', check: 'https://api.cohere.com/v1/models?page_size=1', list: 'https://api.cohere.com/v1/models?endpoint=chat&page_size=200', page: 'https://dashboard.cohere.com/api-keys', key: null, prefer: [/^command-a/, /^command/] },
   { id: 'huggingface', name: 'Hugging Face', cost: 'free', kind: 'openai', base: 'https://router.huggingface.co/v1', check: 'https://huggingface.co/api/whoami-v2', page: 'https://huggingface.co/settings/tokens', key: /^hf_/, prefer: [/gpt-oss-120b$/, /gpt-oss/] },
-  { id: 'openai', name: 'OpenAI (ChatGPT)', cost: 'paid', kind: 'openai', base: 'https://api.openai.com/v1', page: 'https://platform.openai.com/api-keys', key: /^sk-(proj|svcacct|admin)-|^sk-.*T3BlbkFJ/, prefer: [/^gpt-[\d.]+-mini$/, /^gpt-[\d.]+$/, /^gpt-/] },
+  { id: 'openai', name: 'OpenAI (ChatGPT)', cost: 'paid', kind: 'openai', base: 'https://api.openai.com/v1', page: 'https://platform.openai.com/api-keys', key: /^sk-(proj|svcacct|admin)-|^sk-.*T3BlbkFJ/, prefer: [/^gpt-[\d.]+-mini$/, /^gpt-[\d.]+$/, /^gpt-/], voice: 'gpt-transcribe' },
   { id: 'anthropic', name: 'Anthropic (Claude)', cost: 'paid', kind: 'anthropic', base: 'https://api.anthropic.com/v1', list: 'https://api.anthropic.com/v1/models?limit=100', page: 'https://console.anthropic.com/settings/keys', key: /^sk-ant-/, prefer: [/haiku/, /sonnet/] },
   { id: 'xai', name: 'xAI (Grok)', cost: 'paid', kind: 'openai', base: 'https://api.x.ai/v1', page: 'https://console.x.ai', key: /^xai-/, prefer: [/^grok.*(fast|mini)/, /^grok/] },
   { id: 'deepseek', name: 'DeepSeek', cost: 'paid', kind: 'openai', base: 'https://api.deepseek.com', page: 'https://platform.deepseek.com/api_keys', key: /^sk-[0-9a-f]{32}$/, prefer: [/flash|chat/] },
@@ -42,6 +42,13 @@ function readModels(j) {
     .map((m) => ({ id: String(m.id || m.name || '').replace(/^models\//, ''), at: Number(m.created) || 0 }))
     .filter((m) => okModel(m.id) && !NOT_CHAT.test(m.id)).sort((a, b) => b.at - a.at).map((m) => m.id).slice(0, 500);
 }
+// which of the person's services can write down speech: the one in use if it can, then free ones, then paid ones
+function voiceService(ids, current) {
+  const can = PROVIDERS.filter((p) => p.voice && ids.includes(p.id));
+  return can.find((p) => p.id === current) || can.find((p) => p.cost === 'free') || can[0] || null;
+}
+// another saved service to offer when one cannot answer: free ones first
+const backupFor = (ids, tried) => { const left = PROVIDERS.filter((p) => ids.includes(p.id) && !tried.includes(p.id)); return left.find((p) => p.cost === 'free') || left[0] || null; };
 function pickModel(p, ids) {
   for (const re of p.prefer) { const hit = ids.find((m) => re.test(m)); if (hit) return hit; }
   return p.model || ids[0] || '';
@@ -76,4 +83,4 @@ function piece(p, j) {
   return { text: typeof said === 'string' ? said : Array.isArray(said) ? said.filter((x) => x && x.type === 'text').map((x) => x.text).join('') : '', finish: { length: 'MAX_TOKENS', content_filter: 'SAFETY' }[c.finish_reason], tokens: n(j.usage && j.usage.total_tokens) };
 }
 
-module.exports = { PROVIDERS, byId, detect, cleanUrl, okModel, readModels, pickModel, authOf, question, piece };
+module.exports = { PROVIDERS, byId, detect, cleanUrl, okModel, readModels, pickModel, voiceService, backupFor, authOf, question, piece };

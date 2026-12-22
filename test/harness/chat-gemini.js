@@ -39,7 +39,8 @@ app.whenReady().then(async () => {
   await listen(server); const base = 'http://127.0.0.1:' + server.address().port;
   const { createApp, KEY_PAGE } = require('../../src/main');
   const opened = [];
-  const ui = createApp({ testBase: base, dataDir, hidden: true, onOpenKeyPage: (u) => opened.push(u) });
+  const words = [], PIC = require('electron').nativeImage.createFromBitmap(Buffer.alloc(64 * 36 * 4, 120), { width: 64, height: 36 }).toJPEG(80).toString('base64');
+  const ui = createApp({ mediaStart: () => { const E = require('events'), p = new E(); p.stdout = new E(); p.stdout.setEncoding = () => {}; let s = { title: 'Faucet Failure', artist: 'Ski Mask The Slump God', playing: true, pos: 67, len: 201, vol: 70, canSeek: true }; const tell = () => p.stdout.emit('data', JSON.stringify(s) + '\n'); const t = setInterval(tell, 300); p.stdin = { on() {}, end() { clearInterval(t); }, write(w) { words.push(w.trim()); if (/toggle/.test(w)) s = { ...s, playing: !s.playing }; if (/^vol/.test(w)) s = { ...s, vol: +w.slice(4) }; tell(); } }; p.kill = () => {}; return p; }, screenshot: async () => PIC, testBase: base, dataDir, hidden: true, onOpenKeyPage: (u) => opened.push(u) });
   await ui.start(); ui.bar.showInactive(); await sleep(2500);
   const bar = ui.bar.webContents;
   const J = (wc, c) => Promise.race([wc.executeJavaScript(c, true), sleep(8000).then(() => 'TIMEOUT')]);
@@ -93,15 +94,15 @@ app.whenReady().then(async () => {
   // usage panel
   ui.setLayout('work'); await sleep(1200);
   const both = (await bubbles(work)).filter((x) => x.startsWith('user|'));
-  rec('the full window shows what was typed in the small bar, and counts it', both.includes('user|and times 9?') && /Messages\s*[1-9]/.test(await J(work, "document.querySelector('#rail .umsgs').innerText")), JSON.stringify(both));
+  rec('the full window shows what was typed in the small bar', both.includes('user|and times 9?'), JSON.stringify(both));
   const u1 = await J(bar, 'window.api.getUsage()');
   ui.setLayout('work'); await sleep(1200);
-  const up = await J(work, "document.getElementById('usagep').innerText + ' | ' + document.getElementById('rail').className");
-  rec('the usage panel shows the counted requests and tokens, limit not known', u1.requests === 2 && u1.tokens === 200 && u1.left === null && /requests sent/.test(up) && /200 today/.test(up) && /not known/.test(up) && !/empty/.test(up), JSON.stringify(u1) + ' ' + up);
+  const up = await J(work, "document.getElementById('usagebox').textContent");
+  rec('the usage panel shows the counted requests and tokens, limit not known', u1.requests === 2 && u1.tokens === 200 && u1.left === null && /Requests sent2/.test(up) && /Tokens200/.test(up) && /not known/.test(up), JSON.stringify(u1) + ' ' + up);
   await J(work, "mylimit.value = '50'; mylimit.onchange()"); await sleep(600);
-  rec('a limit you type gives a percentage left', /96% left/.test(await J(work, "document.getElementById('usagep').innerText")), await J(work, "document.getElementById('usagep').innerText"));
+  rec('a limit you type gives a percentage left', /96% left/.test(await J(work, "document.getElementById('usagebox').textContent")), await J(work, "document.getElementById('usagebox').textContent"));
   await J(work, "setView('chat')"); await sleep(400); await shot(work, 'work-usage.png');
-  await J(work, 'usagex.click()'); const hid = await J(work, 'getComputedStyle(rail).display'); await J(work, 'usagebtn.click()');
+  await J(work, 'audiox.click()'); const hid = await J(work, 'getComputedStyle(rail).display'); await J(work, 'audiobtn.click()');
   rec('the panel can be hidden and brought back', hid === 'none' && (await J(work, 'getComputedStyle(rail).display')) !== 'none', hid);
   ui.setLayout('compact'); await sleep(800);
 

@@ -1,12 +1,21 @@
 {
   "name": "torinai",
   "productName": "TorinAI",
-  "version": "2.0.0",
-  "description": "TorinAI: a Windows desktop chat window that uses your own AI key. Chat only: it cannot run programs, open files or see your screen.",
+  "version": "2.1.0",
+  "description": "TorinAI: a Windows desktop chat window that uses your own AI key. The AI can only chat: it cannot run programs, open files or look at your screen by itself.",
   "main": "src/start.js",
   "devDependencies": { "electron": "^45.0.0" },
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "dist": "npx --yes electron-builder@26.18.0 --win --x64 --publish never"
+  },
+  "build": {
+    "appId": "local.torinai.chat",
+    "files": ["src/**", "ui/**", "assets/**", "native/**", "package.json"],
+    "electronLanguages": ["en-US"],
+    "asarUnpack": ["native/**"],
+    "win": { "target": ["nsis", "zip"], "icon": "assets/icon.png", "signAndEditExecutable": false },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "TorinAI-Setup-${version}.${ext}" }
   }
 }

@@ -4,3 +4,4 @@ settings.json
 .env
 *.log
 *.zip
+package-lock.json
