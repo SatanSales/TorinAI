@@ -10,7 +10,9 @@ let busy = false, pending = null, miniOn = false, hasKey = false, ready = false,
 
 // ---------- answer area ----------
 const follow = () => { if (stick) log.scrollTop = log.scrollHeight; };
-log.addEventListener('scroll', () => { const t = log.scrollTop, left = log.scrollHeight - t - log.clientHeight; if (left < 2) stick = true; else if (t < lastTop) stick = false; else if (left < 40) stick = true; lastTop = t; });
+// the wheel moves the page smoothly in small steps; words that arrive during the first step must not pull it back down
+let wheelUp = 0; log.addEventListener('wheel', (e) => { if (e.deltaY < 0 && log.scrollTop > 0) { wheelUp = Date.now(); stick = false; } else if (e.deltaY > 0) wheelUp = 0; }, { passive: true });
+log.addEventListener('scroll', () => { const t = log.scrollTop, left = log.scrollHeight - t - log.clientHeight; if (left < 2 && Date.now() - wheelUp > 400) stick = true; else if (t < lastTop) stick = false; else if (left < 40) stick = true; lastTop = t; });
 function addMsg(text, kind, pics) {
   const el = document.createElement('div'); el.className = 'msg ' + (kind || 'bot');
   if (pics && pics.length) { const box = document.createElement('div'); box.className = 'pics'; for (const p of pics) { const im = document.createElement('img'); im.alt = 'picture you sent'; im.src = p.url; box.appendChild(im); } el.appendChild(box); }

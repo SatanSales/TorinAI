@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   getChats: () => ipcRenderer.invoke('chats-get'),
   getUtilities: () => ipcRenderer.invoke('utilities-get'),
   setUtility: (id, patch) => ipcRenderer.invoke('utility-set', { id: String(id), patch }),
+  runUtility: (id, op, args) => ipcRenderer.invoke('utility-run', { id: String(id), op: String(op), args }),
   media: (what, n) => send('media', { do: String(what), n: Number(n) }),
   screenshot: () => ipcRenderer.invoke('screenshot'),
   transcribe: (wav) => ipcRenderer.invoke('transcribe', String(wav).slice(0, 6000001)),

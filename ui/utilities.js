@@ -11,6 +11,11 @@
     screen: ['Take a picture of your screen', 'Only when you press the screenshot button. You see the picture first, and it is sent only if you press Send.'],
     microphone: ['Use your microphone', 'Only while you are recording. The recording goes to the AI service your key is from, to be written down, and is not kept by TorinAI.'],
   };
+  Object.assign(PERMS, {
+    files: ['Open files you choose', 'Only files you pick in a Windows file window. New files are saved as copies. The one tool that changes an original is renaming, and that can be undone. Nothing is sent anywhere.'],
+    windows: ['See and move your open windows', 'Reads their program names, titles and places when you save or use a layout, and moves them. Titles are saved encrypted on this PC so the right window can be found again. Nothing is sent anywhere.'],
+    clipboard: ['Keep what you copy', 'While TorinAI is open, also in the tray, it looks once a second for something new you copied, in any program. The history is forgotten when TorinAI closes. Only what you pin or put in a collection is saved, encrypted. Nothing is sent unless you put it in a message and press Send.'],
+  });
   const get = (id) => state[id] || { on: false, pinned: false, settings: {}, allow: {}, needs: [], data: null };
   const can = (id, p) => get(id).on && get(id).allow[p] === true;
   async function set(id, patch) {
@@ -31,7 +36,7 @@
   }
   window.utility = (d) => defs.set(d.id, d);
   window.utils = { el, icon, button, can, allow, set, isOn: (id) => get(id).on, setting: (id, k) => get(id).settings[k], ready: () => loaded, onChange: (fn) => listeners.push(fn), open: (id) => openOne(id) };
-  const changed = (id) => { for (const f of listeners) f(id); };
+  const changed = (id) => { for (const f of [...listeners]) f(id); };
   window.api.on('utility', (r) => { if (!r || !state[r.id]) return; state[r.id] = { ...state[r.id], ...r }; changed(r.id); });
   window.api.on('alarm', (a) => { toast(a.text); if (a.sound !== false) beep(); if (state[a.id]) state[a.id].alarm = null; changed(a.id); });
   function toast(text) { const t = el('div', 'toast', text); t.setAttribute('role', 'alert'); t.appendChild(button('OK', () => t.remove())); card.appendChild(t); setTimeout(() => t.remove(), 60000); }
@@ -49,7 +54,12 @@
     get data() { return get(id).data; }, save: (v) => set(id, { data: v }),
     get settings() { return { ...Object.fromEntries((d.settings || []).map((s) => [s.key, s.value])), ...get(id).settings }; },
     get alarm() { return get(id).alarm; }, setAlarm: (a) => { state[id].alarm = a; return set(id, { alarm: a }); },
-    can: (p) => can(id, p), allow: (p) => allow(id, p), el, icon, button,
+    can: (p) => can(id, p), allow: (p) => allow(id, p),
+    // work done by this utility's part in the main process; asks for its permission first
+    async run(op, args) { const p = get(id).needs[0]; if (!(await allow(id, p))) return { error: 'Not allowed. Press the button again to change that.' }; return window.api.runUtility(id, op, args).catch(() => ({ error: 'That did not work.' })); },
+    listen(fn) { const f = (x) => { if (x === id) fn(); }; listeners.push(f); return () => { const i = listeners.indexOf(f); if (i >= 0) listeners.splice(i, 1); }; },
+    // into the message box, where the person decides about sending
+    toChat(text, png) { setView('chat'); if (png) { if (attached.length + reading >= 4) return addMsg('You can send up to 4 pictures at a time.', 'err'); attached.push({ url: 'data:image/png;base64,' + png, data: png }); renderThumbs(); } if (text) { const all = (cmd.value.trim() ? cmd.value.trimEnd() + '\n\n' : '') + text; cmd.value = all.slice(0, 8000); if (all.length > 8000) addMsg('Only the first 8,000 letters fit in one message.', 'err'); cmd.dispatchEvent(new Event('input')); } cmd.focus(); }, el, icon, button,
   }; };
   const ago = (t) => { if (!t) return 'Not used yet'; const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
   const PLACE = { panel: 'Side panel', button: 'In the message box' };

@@ -1,7 +1,7 @@
 // TorinAI: the original look (floating bar and full window) with an AI service of the person's choice as the chat, using their own key.
 // The AI can only chat. Nothing it writes can run commands, press keys, move the mouse, open files or look at the screen. What the PERSON can
 // do with buttons: take a screenshot (capture.js), dictate, and control the music (nowplaying.js). No web pages are loaded. The only network traffic is the chat engine in gemini.js, which talks to the AI service the person has a key for.
-const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, screen, nativeImage, nativeTheme, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { createStore } = require('./store');
@@ -9,7 +9,11 @@ const { createKeyStore } = require('./keystore');
 const { createGemini, DEFAULT_MODEL } = require('./gemini');
 const { createUsage } = require('./usage');
 const { createChats } = require('./chats');
-const { createUtils } = require('./utils');
+const { createUtils, KNOWN } = require('./utils');
+const { createFiles } = require('./files');
+const { createLayouts } = require('./layouts');
+const { createClips, createBoard } = require('./clips');
+const { createHelper } = require('./helper');
 const { createNowPlaying } = require('./nowplaying');
 const { screenshot, allowSound } = require('./capture');
 
@@ -70,6 +74,15 @@ function createApp(options = {}) {
     if (!w.isVisible() && !options.hidden) w.showInactive(); if (full) { w.flashFrame(true); w.once('focus', () => w.flashFrame(false)); }
     w.webContents.send('alarm', { id, text, sound: utils.all()[id].settings.sound !== false });
   }
+  // what the bigger utilities can do; each needs its own permission, checked on every call
+  const parent = () => ui().find((w) => w.isVisible()), of = (id) => utils.all()[id].settings;
+  const pickFiles = options.pickFiles || (async (k) => { const r = await dialog.showOpenDialog(parent(), { title: 'Choose for TorinAI', filters: [k], properties: k.many ? ['openFile', 'multiSelections'] : ['openFile'] }); return r.canceled ? [] : r.filePaths; });
+  const pickFolder = options.pickFolder || (async () => { const r = await dialog.showOpenDialog(parent(), { title: 'Where should the new files go?', properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0]; });
+  const tools = {
+    files: createFiles({ choose: pickFiles, chooseFolder: pickFolder, helper: options.paper || createHelper('paper'), picture: nativeImage, showInFolder: options.showInFolder || ((p) => shell.showItemInFolder(p)), where: () => of('files').where }),
+    windows: createLayouts({ helper: options.windowHelper || createHelper('windows') }),
+    clip: createClips({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, board: options.board || createBoard({ clipboard, ClipboardItem }), picture: nativeImage, on: () => utils.can('clip', 'clipboard'), setting: (k) => of('clip')[k], changed: () => send('utility', utils.brief('clip')) }),
+  };
   const fromUi = (e) => uiContents().includes(e.sender) && e.senderFrame && String(e.senderFrame.url).startsWith(UI_URL);
   const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromUi(e)) return; try { fn(...a); } catch {} });
   const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!fromUi(e)) throw new Error('not allowed'); return fn(...a); });
@@ -170,7 +183,9 @@ function createApp(options = {}) {
       handle('chats-get', () => chatList());
       handle('screenshot', () => (utils.can('shot', 'screen') ? (options.screenshot || screenshot)(ui(), utils.all().shot.settings.hide !== false) : null));
       handle('utilities-get', () => Object.fromEntries(Object.entries(utils.all()).map(([id, u]) => [id, { ...utils.brief(id), data: u.data }])));
-      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (!utils.can('audio', 'media')) media.off(); send('utility', r); return r; });
+      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (!utils.can('audio', 'media')) media.off(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
+      handle('utility-run', async (p) => { const id = p && Object.prototype.hasOwnProperty.call(tools, p.id) ? p.id : ''; if (!id || !utils.can(id, KNOWN[id][0])) return { error: 'This is not allowed yet. Allow it in the settings of this utility.' }; return tools[id].run(String(p.op), p.args); });
+      tools.clip.sync();
       handle('transcribe', async (wav) => {
         if (!utils.can('voice', 'microphone')) return { ok: false, error: 'Voice typing is not allowed yet. Press the microphone button to allow it.' };
         const p = voiceService(savedIds(), active());
@@ -223,8 +238,8 @@ function createApp(options = {}) {
     },
     setLayout,
     show() { setLayout(store.get().uiMode === 'work' ? 'work' : 'compact'); },
-    stop() { quitting = true; store.flush(); chats.flush(); utils.stop(); media.off(); },
-    get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils,
+    stop() { quitting = true; store.flush(); chats.flush(); utils.stop(); media.off(); for (const t of Object.values(tools)) t.stop(); },
+    get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils, tools,
   };
   return api;
 }

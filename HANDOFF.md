@@ -17,14 +17,14 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 ## Run and test
 1. Install Node.js. In the app folder run `npm install`, then `npm start`.
 2. In Settings, press "Get a free key", make your own at https://aistudio.google.com/apikey, paste it, press "Check and save key". Other services' keys work too.
-3. Tests: `node --test test/` (58 pass). The real-window check is `test/harness/chat-gemini.js <output folder>`, run with Electron (40 checks); `electron.test.js` starts it and needs `npm install` or `ELECTRON_EXE`. `test/harness/human.js <output folder>` uses the app with real clicks and typing: add `chat` (50 checks), `extras` (20) or `utils` (20), one at a time with nothing covering the window. Tests use a fake server, never Google.
+3. Tests: `node --test test/` (69 pass). The real-window check is `test/harness/chat-gemini.js <output folder>`, run with Electron (40 checks); `electron.test.js` starts it and needs `npm install` or `ELECTRON_EXE`. `test/harness/human.js <output folder>` uses the app with real clicks and typing: add `chat` (50 checks), `extras` (20) or `utils` (20), one at a time with nothing covering the window. Tests use a fake server, never Google.
 
 ## Code map
 - `src/start.js`: entry. Keep it separate from `main.js`, or launching the folder opens no window.
 - `src/main.js`: two windows (floating bar, full window), the only IPC, shares the conversation between both windows.
 - `src/chats.js`: saved chats, words only. `src/vault.js`: writes the encrypted files (`chats.bin`, `utilities.bin`); one that cannot be read is set aside, never overwritten.
 - `src/utils.js` + `ui/utilities.js` + `ui/utils/*.js`: the utility system (see "Utilities").
-- `src/nowplaying.js` + `native/media.ps1` + `ui/audio.js`: the Audio panel. The only code that starts a program (Windows PowerShell with one fixed script and five fixed words). Runs only while the panel is on screen.
+- `src/nowplaying.js` + `native/media.ps1` + `ui/audio.js`: the Audio panel. Starts Windows PowerShell with one fixed script and five fixed words; the only other code that starts a program is `src/helper.js`. Runs only while the panel is on screen.
 - `src/capture.js`: the screenshot button, and the PC sound for the moving bars (measured, never kept).
 - `ui/format.js`: shows Markdown answers using text nodes only. `ui/voice.js`: voice typing and reading aloud.
 - `src/providers.js`: the AI services: fixed addresses, how to recognise a key, default model choice, and the three request formats (gemini, openai-style, anthropic). "custom" is an address the person types (https, or http on this PC). Look-alike keys are asked about, never sent around to find out.
@@ -42,6 +42,19 @@ New tools go here instead of getting their own button. A utility is one file, `u
 - To add one: the file, one line in `KNOWN` in `src/utils.js` (with the permissions it may ask for), one script line in `ui/bar.html`, and its name in `test/no-capabilities.test.js`.
 - Permissions (`media`, `screen`, `microphone`) start as "no", are asked for in plain words, can be taken back, and are checked in the main process on every use. A new kind of permission needs a text in `ui/utilities.js` and a check in `src/main.js`.
 - No utility needs an AI key except Voice typing. They are kept encrypted on this PC in `utilities.bin`.
+- Bigger utilities do their work in the main process: `me.run(op, args)` in the screen, one IPC call `utility-run` that checks the permission every time, then `tools[id].run` in `src/main.js`.
+
+### File workshop (`src/files.js`, `ui/utils/files.js`)
+- Opens only files picked in a Windows file window; the screen gets a number for each file, never its path. Results are new files (never over an old one). Only renaming changes an original; it can be undone until the next rename or restart.
+- `src/pdf.js` is our own PDF engine (join, reorder, turn, split, shrink, pictures to PDF). Joining drops bookmarks; PDFs with a password are refused. `src/hidden.js` removes photo details, `src/archive.js` lists ZIP/TAR/GZ (no RAR or 7z), `ui/diff.js` compares words.
+- Page pictures and reading scans use what is built into Windows through `src/helper.js` + `native/paper.ps1`, which starts when needed and ends after 8 quiet seconds. The reading language is the one Windows has installed.
+
+### Window layouts (`src/layouts.js`, `ui/utils/windows.js`, `native/windows.ps1`)
+- Matches saved windows by program, then by the closest title. A missing monitor falls back to the main one in proportion. It does not start programs that are closed, and Windows refuses to let it move programs run as administrator.
+
+### Clipboard lab (`src/clips.js`, `ui/utils/clip.js`)
+- Looks once a second, only while allowed and switched on. History is in memory only; pins and collections are saved encrypted in `clipboard.bin`. Likely passwords and keys are hidden, never saved, and what a password manager marks as private is skipped. The check is a guess and can miss some.
+- "Put in the message box" never sends; the person presses Send.
 - There now: Notes, To-do, Timer, Calculator, Chart, Sketch, Audio, Screenshot, Voice typing.
 
 ## Features
