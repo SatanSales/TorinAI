@@ -9,7 +9,7 @@ Open "Releases" on this page, download `TorinAI-Setup.exe` and double-click it. 
 1. Install Node.js (nodejs.org).
 2. In this folder: `npm install` then `npm start`.
 3. Open Settings, press "Get a free key" (opens aistudio.google.com/apikey in your browser), make your key there, paste it in the key box and press "Check and save key". TorinAI never creates keys for you.
-4. Tests: `node --test test/`
+4. Tests: `npm test`
 
 ## Layout
 - src/files.js, src/pdf.js, src/hidden.js, src/archive.js the File workshop; src/layouts.js window layouts; src/clips.js the clipboard lab; src/helper.js + native/ two fixed Windows scripts.
