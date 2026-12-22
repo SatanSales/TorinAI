@@ -1,5 +1,5 @@
 // The key box and the chat when keys go wrong, on the real screens, against a FAKE server on this PC.
-// electron.exe test\harness\keys.js <outDir> [main|locked|damaged]
+// electron.exe test\harness\keys.js <outDir> [main|locked|damaged|voice]
 const { app } = require('electron'); const path = require('path'); const fs = require('fs'); const os = require('os'); const http = require('http');
 const out = process.argv[2], part = process.argv[3] || 'main'; fs.mkdirSync(out, { recursive: true });
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'torin-kyd-')); app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'torin-kyp-')));
@@ -11,6 +11,7 @@ const server = http.createServer((req, res) => { let b = ''; req.on('data', (c) 
   const key = req.headers['x-goog-api-key'] || String(req.headers.authorization).slice(7), groq = req.url.startsWith('/openai'); hits.push([req.method, groq ? 'groq' : 'gemini', key]); const bad = (s, m) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: m } })); };
   if (key !== G && key !== Q) return bad(401, 'Invalid API Key'); if (req.method === 'GET') { res.writeHead(200); return res.end('{"data":[{"id":"openai/gpt-oss-120b"}],"models":[]}'); }
   if (!groq && mode === 'revoked') return bad(403, 'key disabled'); if (!groq && mode === 'full') return bad(429, 'quota'); if (!groq && mode === 'country') return bad(400, 'User location is not supported for the API use.');
+  if (/:generateContent/.test(req.url)) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"candidates":[{"content":{"parts":[{"text":"spoken words"}]}}]}'); }
   res.writeHead(200, { 'content-type': 'text/event-stream' }); const say = (t) => res.write('data: ' + JSON.stringify(groq ? { choices: [{ delta: { content: t } }] } : { candidates: [{ content: { parts: [{ text: t }] } }] }) + '\n\n');
   if (mode === 'cut') { say('Half an answer'); await sleep(200); return res.destroy(); } if (mode === 'slow') { say('Slow '); await sleep(1500); }
   say(groq ? 'Second service' : 'First service'); res.end(); }); });
@@ -25,7 +26,15 @@ app.whenReady().then(async () => {
   const key = async (k) => { await J(`(setView('settings'), keybox.value = ${JSON.stringify(k)}, savekey.click())`); await sleep(80); await wait('!savekey.disabled'); return state(); };
   const last = () => J(`(() => { const m = [...document.querySelectorAll('#log .msg')].pop(); return m ? m.textContent : ''; })()`), ask = async (t) => { await J(`(setView('chat'), cmd.value = ${JSON.stringify(t)}, cmd.dispatchEvent(new Event('input')), send.click())`); await sleep(120); await wait(`!document.body.classList.contains('busy')`); return last(); };
   let s;
-  if (part === 'locked') {
+  if (part === 'voice') {
+    await key(G); ui.utils.set('voice', { allow: { microphone: true } }); await J(`window.utils.set('voice', { allow: { microphone: true } })`); await J(`setView('chat')`);
+    const fakeMic = (what) => J(`(() => { navigator.mediaDevices.getUserMedia = async () => { ${what} }; })()`), talk = async (ms) => { await J('mic.click()'); await sleep(ms); if ((await J('mic.dataset.s')) === 'on') await J('mic.click()'); await wait(`mic.dataset.s === 'off'`); return last(); }, tone = (vol) => `const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(), d = c.createMediaStreamDestination(); g.gain.value = ${vol}; o.connect(g); g.connect(d); o.start(); return d.stream;`;
+    for (const n of ['NotAllowedError', 'NotFoundError', 'NotReadableError']) { await fakeMic(`throw new DOMException('no', '${n}')`); s = await talk(300); rec('microphone ' + n + ': explained, and the button is ready again', /could not use a microphone/.test(s) && !(await J('mic.disabled')), s); }
+    await fakeMic(tone(0)); s = await talk(1500); rec('a silent microphone is explained', /heard nothing/.test(s), s);
+    await fakeMic(tone(.3)); mode = 'full'; s = await talk(1500); rec('used up while writing it down', /used up/.test(s), s); mode = 'revoked'; s = await talk(1500); rec('a revoked key while writing it down offers Settings', /refused/.test(s) && /Open Settings/.test(s), s); mode = 'words'; await talk(1500); s = await J('cmd.value'); rec('and with everything right the words land in the box', s === 'spoken words', s);
+    await J(`(() => { const t = navigator.mediaDevices.getUserMedia; navigator.mediaDevices.getUserMedia = async () => { const s = await t(); setTimeout(() => s.getTracks().forEach((x) => x.stop()), 900); return s; }; })()`); await J('mic.click()'); await sleep(300); await wait(`mic.dataset.s === 'off'`, 6000); rec('a microphone pulled out while talking ends the recording by itself', (await J('mic.dataset.s')) === 'off');
+    mode = 'ok'; await J(`cmd.value = ''`); await ask('before the crash'); wc.forcefullyCrashRenderer(); await sleep(2500); s = await J(`document.getElementById('log').textContent`); rec('a crashed screen comes back with the conversation', /before the crash/.test(s) && /First service/.test(s), s); s = await ask('after'); rec('and it still answers', /First service/.test(s), s);
+  } else  if (part === 'locked') {
     s = await state(); rec('a key Windows cannot unlock is explained in Settings', /can no longer unlock your saved Google/.test(s) && !/all set/.test(s), s); await shot('locked'); s = await ask('hi'); rec('the chat asks for a key instead of failing', /needs your API key/.test(s), s); s = await key(G); rec('pasting it again fixes it', /Key saved/.test(s), s); s = await ask('hi'); rec('and the chat works', /First service/.test(s), s);
   } else if (part === 'damaged') {
     rec('the last good settings are used', ui.store.get().theme === 'dark' && ui.store.get().myLimit === 77, JSON.stringify(ui.store.get())); rec('the damaged file is kept aside', fs.readdirSync(dataDir).some((n) => /unreadable/.test(n))); s = await key(G); rec('a key can be saved', /Key saved/.test(s), s);

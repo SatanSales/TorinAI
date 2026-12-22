@@ -116,6 +116,8 @@ function createApp(options = {}) {
     const wc = w.webContents;
     wc.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F12' || (i.control && i.shift && /^[ijc]$/i.test(i.key)))) e.preventDefault(); });
     w.on('hide', () => wc.send('hidden'));
+    // a screen that crashed comes back by itself, with the conversation; after three times in a minute it is left alone
+    let falls = []; wc.on('render-process-gone', (_e, d) => { if (quitting || d.reason === 'clean-exit') return; guide.stop('The call was cut off. You can start it again.'); falls = [...falls.filter((t) => Date.now() - t < 60000), Date.now()]; if (falls.length < 4) setTimeout(() => { if (!quitting && !w.isDestroyed()) wc.reload(); }, 300); });
     wc.on('devtools-opened', () => wc.closeDevTools());
     wc.on('did-finish-load', () => { sendTheme(); if (said.length) wc.send('chat', { state: 'history', items: said, busy: chat.isBusy() }); });
     // right-click: copy and paste, nothing else
