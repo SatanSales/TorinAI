@@ -4,9 +4,9 @@ const { createUtils } = require('../src/utils');
 const flip = (b) => Buffer.from(Buffer.from(b).map((c) => c ^ 0x5a)); const safe = { isEncryptionAvailable: () => true, encryptString: (s) => flip(s), decryptString: (b) => flip(b).toString() };
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'torin-ut-'));
 test('nothing personal is allowed until the person says so, and it can be taken back', () => {
-  const d = dir(), u = createUtils({ dir: d, safe }); for (const [a, b] of [['audio', 'media'], ['shot', 'screen'], ['voice', 'microphone']]) assert.strictEqual(u.can(a, b), false);
-  u.set('shot', { allow: { screen: true, microphone: true } }); assert.strictEqual(u.can('shot', 'screen'), true); assert.strictEqual(u.can('shot', 'microphone'), false, 'only what it declared'); assert.strictEqual(u.can('voice', 'microphone'), false, 'one answer is for one utility');
-  u.set('files', { allow: { screen: true } }); assert.strictEqual(u.can('files', 'screen'), false); u.set('shot', { on: false }); assert.strictEqual(u.can('shot', 'screen'), false, 'switched off means no'); u.set('shot', { on: true, allow: { screen: false } }); assert.strictEqual(u.can('shot', 'screen'), false);
+  const d = dir(), u = createUtils({ dir: d, safe }); for (const [a, b] of [['audio', 'media'], ['voice', 'microphone']]) assert.strictEqual(u.can(a, b), false);
+  u.set('audio', { allow: { media: true, microphone: true } }); assert.strictEqual(u.can('audio', 'media'), true); assert.strictEqual(u.can('audio', 'microphone'), false, 'only what it declared'); assert.strictEqual(u.can('voice', 'microphone'), false, 'one answer is for one utility');
+  u.set('files', { allow: { media: true } }); assert.strictEqual(u.can('files', 'media'), false); u.set('audio', { on: false }); assert.strictEqual(u.can('audio', 'media'), false, 'switched off means no'); u.set('audio', { on: true, allow: { media: false } }); assert.strictEqual(u.can('audio', 'media'), false);
   u.set('voice', { allow: { microphone: 'yes' } }); assert.strictEqual(u.can('voice', 'microphone'), false); u.stop();
 });
 test('each keeps its own data and settings, encrypted, across a restart', () => {

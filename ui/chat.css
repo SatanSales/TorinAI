@@ -100,9 +100,8 @@ body.desk.work #convs .chatrow button.copen span { text-decoration: none; color:
 .md .ctop { display: flex; justify-content: space-between; align-items: center; padding: 3px 4px 3px 10px; font-size: 11px; color: var(--dim); border-bottom: 1px solid var(--line2); user-select: none; } .md .ctop button { height: 22px; padding: 0 8px; font-size: 11px; }
 .md pre { margin: 0; padding: 10px; overflow: auto; font: 12.5px/1.5 var(--mono); white-space: pre; }
 .md .twrap { overflow: auto; margin: 0 0 .8em; } .md table { border-collapse: collapse; } .md :is(th, td) { border: 1px solid var(--line2); padding: 5px 9px; text-align: left; vertical-align: top; } .md th { background: #ffffff12; }
-/* screenshot and microphone buttons */
-body.work #row #shot { order: 4; margin-right: auto; } body.work #row #attach { margin-right: 0; } body.work #row #mic { order: 6; }
-body.desk:not(.work):not(.vert):not(.mini) #row #shot { order: 10; width: 29px; height: 29px; padding: 0; flex: none; color: #ffe9cf; background-color: #0f0b0ccc; border-radius: 6px; }
+/* microphone button */
+body.work #row #mic { order: 6; }
 body.desk:not(.work):not(.vert):not(.mini) #row #mic { position: static; order: 9; width: 29px; height: 29px; border: 0; border-radius: 6px; background: #0f0b0ccc; color: #ffe9cf; box-shadow: none; }
 #row #mic[data-s="on"], body.desk:not(.work):not(.vert):not(.mini) #row #mic[data-s="on"] { background: var(--stop); color: #fff; animation: blink 1.2s ease-in-out infinite; }
 .tick { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; } .tick input { width: auto !important; height: auto !important; }

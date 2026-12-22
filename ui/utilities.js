@@ -8,7 +8,6 @@
   const button = (text, run, cls) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = () => run(b); return b; };
   const PERMS = {
     media: ['See what is playing', 'Reads the song, artist and cover from Windows, can pause and skip, and measures the sound of this PC to move the bars. Nothing is recorded or sent.'],
-    screen: ['Take a picture of your screen', 'Only when you press the screenshot button. You see the picture first, and it is sent only if you press Send.'],
     microphone: ['Use your microphone', 'Only while you are recording. The recording goes to the AI service your key is from, to be written down, and is not kept by TorinAI.'],
   };
   Object.assign(PERMS, {
@@ -39,7 +38,7 @@
   const changed = (id) => { for (const f of [...listeners]) f(id); };
   window.api.on('utility', (r) => { if (!r || !state[r.id]) return; state[r.id] = { ...state[r.id], ...r }; changed(r.id); });
   // a utility that is switched off takes its button with it
-  listeners.push(() => { if (loaded) { $('shot').style.display = get('shot').on ? '' : 'none'; $('mic').style.display = get('voice').on ? '' : 'none'; } });
+  listeners.push(() => { if (loaded) { $('mic').style.display = get('voice').on ? '' : 'none'; } });
   window.addEventListener('load', () => window.api.getUtilities().then((s) => { state = s; loaded = true; changed(); if (body.dataset.view === 'utils') draw(); }).catch(() => {}));
   if (!work) return;
 

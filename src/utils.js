@@ -7,7 +7,6 @@ const KNOWN = Object.freeze({
   windows: ['windows'],   // names and places of open windows, and moving them
   clip: ['clipboard'],    // what is copied while TorinAI is open
   audio: ['media'],       // what is playing on this PC, and its sound for the moving bars
-  shot: ['screen'],       // a picture of the screen, on each press
   voice: ['microphone'],  // the microphone while recording; the recording goes to the person's AI service
 });
 const START = ['files', 'windows', 'clip']; // on the dashboard until the person changes it

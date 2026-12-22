@@ -129,13 +129,6 @@ async function readPicture(f) {
   }
   const url = await asUrl(blob); return { url, data: url.slice(url.indexOf(',') + 1) };
 }
-$('shot').onclick = async () => {
-  if (!(await window.utils.allow('shot', 'screen'))) return;
-  if (attached.length + reading >= 4) return addMsg('You can send up to 4 pictures at a time.', 'err');
-  $('shot').disabled = true; reading++;
-  try { const data = await window.api.screenshot(); if (!data) throw new Error('none'); attached.push({ url: 'data:image/jpeg;base64,' + data, data }); renderThumbs(); cmd.focus(); }
-  catch { addMsg('The screenshot could not be taken. Try again.', 'err'); } finally { reading--; $('shot').disabled = false; }
-};
 $('attach').onclick = () => $('pick').click();
 $('pick').onchange = () => { addFiles([...$('pick').files]); $('pick').value = ''; };
 cmd.addEventListener('paste', (e) => { const fs = [...(e.clipboardData ? e.clipboardData.files : [])].filter((f) => f.type.startsWith('image/')); if (fs.length) { e.preventDefault(); addFiles(fs); } });

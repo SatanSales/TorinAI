@@ -39,8 +39,8 @@ app.whenReady().then(async () => {
   await listen(server); const base = 'http://127.0.0.1:' + server.address().port;
   const { createApp, KEY_PAGE } = require('../../src/main');
   const opened = [];
-  const words = [], PIC = require('electron').nativeImage.createFromBitmap(Buffer.alloc(64 * 36 * 4, 120), { width: 64, height: 36 }).toJPEG(80).toString('base64');
-  const ui = createApp({ mediaStart: () => { const E = require('events'), p = new E(); p.stdout = new E(); p.stdout.setEncoding = () => {}; let s = { title: 'Faucet Failure', artist: 'Ski Mask The Slump God', playing: true, pos: 67, len: 201, vol: 70, canSeek: true }; const tell = () => p.stdout.emit('data', JSON.stringify(s) + '\n'); const t = setInterval(tell, 300); p.stdin = { on() {}, end() { clearInterval(t); }, write(w) { words.push(w.trim()); if (/toggle/.test(w)) s = { ...s, playing: !s.playing }; if (/^vol/.test(w)) s = { ...s, vol: +w.slice(4) }; tell(); } }; p.kill = () => {}; return p; }, screenshot: async () => PIC, testBase: base, dataDir, hidden: true, onOpenKeyPage: (u) => opened.push(u) });
+  const words = [];
+  const ui = createApp({ mediaStart: () => { const E = require('events'), p = new E(); p.stdout = new E(); p.stdout.setEncoding = () => {}; let s = { title: 'Faucet Failure', artist: 'Ski Mask The Slump God', playing: true, pos: 67, len: 201, vol: 70, canSeek: true }; const tell = () => p.stdout.emit('data', JSON.stringify(s) + '\n'); const t = setInterval(tell, 300); p.stdin = { on() {}, end() { clearInterval(t); }, write(w) { words.push(w.trim()); if (/toggle/.test(w)) s = { ...s, playing: !s.playing }; if (/^vol/.test(w)) s = { ...s, vol: +w.slice(4) }; tell(); } }; p.kill = () => {}; return p; }, testBase: base, dataDir, hidden: true, onOpenKeyPage: (u) => opened.push(u) });
   await ui.start(); ui.bar.showInactive(); await sleep(2500);
   const bar = ui.bar.webContents;
   const J = (wc, c) => Promise.race([wc.executeJavaScript(c, true), sleep(8000).then(() => 'TIMEOUT')]);

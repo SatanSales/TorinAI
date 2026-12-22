@@ -1,6 +1,6 @@
 // TorinAI: the original look (floating bar and full window) with an AI service of the person's choice as the chat, using their own key.
 // The AI can only chat. Nothing it writes can run commands, press keys, move the mouse, open files or look at the screen. What the PERSON can
-// do with buttons: take a screenshot (capture.js), dictate, and control the music (nowplaying.js). No web pages are loaded. The only network traffic is the chat engine in gemini.js, which talks to the AI service the person has a key for.
+// do with buttons: dictate, and control the music (nowplaying.js). No web pages are loaded. The only network traffic is the chat engine in gemini.js, which talks to the AI service the person has a key for.
 const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -15,7 +15,7 @@ const { createLayouts } = require('./layouts');
 const { createClips, createBoard } = require('./clips');
 const { createHelper } = require('./helper');
 const { createNowPlaying } = require('./nowplaying');
-const { screenshot, allowSound } = require('./capture');
+const { allowSound } = require('./capture');
 
 const ROOT = path.join(__dirname, '..');
 const UI_FILE = path.join(ROOT, 'ui', 'bar.html');
@@ -175,7 +175,6 @@ function createApp(options = {}) {
       on('chat-delete', (id) => { chats.remove(id); if (id === current) chat.newChat(); else send('chats', chatList()); });
       on('chats-clear', () => { chats.clear(); chat.newChat(); });
       handle('chats-get', () => chatList());
-      handle('screenshot', () => (utils.can('shot', 'screen') ? (options.screenshot || screenshot)(ui(), utils.all().shot.settings.hide !== false) : null));
       handle('utilities-get', () => Object.fromEntries(Object.entries(utils.all()).map(([id, u]) => [id, { ...utils.brief(id), data: u.data }])));
       handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (!utils.can('audio', 'media')) media.off(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
       handle('utility-run', async (p) => { const id = p && Object.prototype.hasOwnProperty.call(tools, p.id) ? p.id : ''; if (!id || !utils.can(id, KNOWN[id][0])) return { error: 'This is not allowed yet. Allow it in the settings of this utility.' }; return tools[id].run(String(p.op), p.args); });
