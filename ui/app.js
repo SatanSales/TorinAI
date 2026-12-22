@@ -78,7 +78,11 @@ window.api.on('chat', (m) => {
     addMsg(m.text, 'user', pics); pending = addMsg('Thinking…', 'bot pending'); setBusy(true);
   } else if (m.state === 'history') { clearLog(); setBusy(false); for (const h of m.items || []) { const el = addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (h.kind !== 'user') answerButtons(el); } if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); } }
   else if (m.state === 'busy') { setBusy(true); }
-  else if (m.state === 'answer') { if (!pending) pending = addMsg('', 'bot'); pending.className = 'msg bot'; answerSoon(pending, m.text); }
+  else if (m.state === 'update') { // a short note on what is being done, above the answer; it is not kept with the chat
+    const at = m.id + '-' + m.block; let el = [...log.querySelectorAll('.msg.update')].find((x) => x.dataset.at === at);
+    if (!el) { el = addMsg('', 'update'); el.dataset.at = at; if (pending) log.insertBefore(el, pending); }
+    el.textContent = m.text; follow();
+  } else if (m.state === 'answer') { if (!pending) pending = addMsg('', 'bot'); pending.className = 'msg bot'; answerSoon(pending, m.text); }
   else if (m.state === 'done') {
     if (pending && m.text) { pending.className = 'msg bot'; setAnswer(pending, m.text + (m.cut ? '\n\n[The answer was cut short at the length limit.]' : '')); }
     else if (pending) { pending.remove(); addMsg(m.stopped ? 'Stopped.' : 'No answer came back. Try again.', 'err'); }

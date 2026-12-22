@@ -29,6 +29,7 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 - `ui/format.js`: shows Markdown answers using text nodes only. `ui/voice.js`: voice typing and reading aloud.
 - `src/providers.js`: the AI services: fixed addresses, how to recognise a key, default model choice, and the three request formats (gemini, openai-style, anthropic). "custom" is an address the person types (https, or http on this PC). Look-alike keys are asked about, never sent around to find out.
 - `src/gemini.js`: chat engine for all services (the name is historical). Key in a header, no tools. Retries 500/503 twice (2 s, 5 s), never 429. Asks for `thinkingLevel: low` (not on "lite" models) and resends without it if refused. The model list in Settings comes from the service itself.
+- Progress updates (Claude keys): `question()` asks for `thinking.display: "updates"` with the `thinking-display-updates-2026-08-18` beta on the models that have them, and thinking blocks with text show as a small note above the answer (chat state `update`, not saved). Claude writes them only before tool calls, and the chat has no tools, so none appear until it gets some.
 - `src/keystore.js`: one key per service, encrypted with Windows protection (safeStorage). Other programs of the same Windows user could still decrypt it.
 - `src/store.js`: settings and today's usage counts. No chat text or pictures in it.
 - `src/usage.js` + `ui/usage.js`: "Usage today", now in Settings.

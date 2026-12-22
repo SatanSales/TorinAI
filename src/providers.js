@@ -57,16 +57,20 @@ function pickModel(p, ids) {
 // ---- the three ways of asking. The conversation is kept in one shape and translated here ----
 const textOf = (m) => m.parts.map((p) => p.text || '').filter(Boolean).join('\n');
 const authOf = (p, key) => (p.kind === 'gemini' ? { 'x-goog-api-key': key } : p.kind === 'anthropic' ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' } : { authorization: 'Bearer ' + key });
+// these models write short progress updates while they work (thinking they do anyway, so asking for the updates costs nothing extra)
+const UPDATES = /^claude-(fable-5|mythos-5-[1-9]|(opus|sonnet)-5-[5-9])/, UPDATES_BETA = 'thinking-display-updates-2026-08-18';
 function question(p, base, { model, system, history, plain }) {
   if (p.kind === 'gemini') return { url: `${base}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
     body: { systemInstruction: { parts: [{ text: system }] }, contents: history, generationConfig: { maxOutputTokens: 8192, thinkingConfig: plain || model.includes('lite') ? undefined : { thinkingLevel: 'low' } } } };
-  if (p.kind === 'anthropic') return { url: base + '/messages', body: { model, system, max_tokens: 8192, stream: true,
+  const updates = p.kind === 'anthropic' && !plain && UPDATES.test(model);
+  if (p.kind === 'anthropic') return { url: base + '/messages', headers: updates ? { 'anthropic-beta': UPDATES_BETA } : {}, body: { model, system, max_tokens: 8192, stream: true, ...(updates ? { thinking: { type: 'adaptive', display: 'updates' } } : {}),
     messages: history.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.parts.map((x) => (x.inlineData ? { type: 'image', source: { type: 'base64', media_type: x.inlineData.mimeType, data: x.inlineData.data } } : { type: 'text', text: x.text })) })) } };
   const messages = [{ role: 'system', content: system }, ...history.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user',
     content: m.parts.some((x) => x.inlineData) ? m.parts.map((x) => (x.inlineData ? { type: 'image_url', image_url: { url: `data:${x.inlineData.mimeType};base64,${x.inlineData.data}` } } : { type: 'text', text: x.text })) : textOf(m) }))];
   return { url: base + '/chat/completions', body: { model, messages, stream: true, ...(plain ? {} : { stream_options: { include_usage: true } }) } };
 }
-// one piece of a streamed reply -> { text, finish, blocked, tokens, add, failed }
+// one piece of a streamed reply -> { text, update, block, finish, blocked, tokens, failed }. With display "updates" the reasoning comes back empty,
+// so every thinking block that has text is a progress update
 function piece(p, j) {
   const n = (v) => (Number.isInteger(v) ? v : undefined);
   if (j.error || j.type === 'error') return { failed: true };
@@ -77,6 +81,7 @@ function piece(p, j) {
   if (p.kind === 'anthropic') {
     if (j.type === 'message_start') return { inTokens: n(j.message && j.message.usage && j.message.usage.input_tokens) };
     if (j.type === 'message_delta') return { outTokens: n(j.usage && j.usage.output_tokens), finish: { max_tokens: 'MAX_TOKENS', refusal: 'SAFETY' }[j.delta && j.delta.stop_reason] };
+    if (j.type === 'content_block_delta' && j.delta && j.delta.type === 'thinking_delta') return { update: String(j.delta.thinking || ''), block: n(j.index) || 0 };
     return { text: j.type === 'content_block_delta' && j.delta && j.delta.type === 'text_delta' ? String(j.delta.text) : '' };
   }
   const c = (j.choices && j.choices[0]) || {}, said = c.delta && c.delta.content;

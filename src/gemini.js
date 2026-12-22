@@ -106,7 +106,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     let inTok = 0, outTok = 0, broke = false;
     try {
       let plain = false; // the first try asks for extras (less thinking, a token count); a service that refuses them gets a plain question
-      const send = () => { const q = question(p, homeOf(p, url), { model: used, system: SYSTEM, history, plain }); return doFetch(q.url, { method: 'POST', redirect: 'error', signal: ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key) }, body: JSON.stringify(q.body) }); };
+      const send = () => { const q = question(p, homeOf(p, url), { model: used, system: SYSTEM, history, plain }); return doFetch(q.url, { method: 'POST', redirect: 'error', signal: ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) }); };
       let res = await send();
       if (res.status === 400 || res.status === 422) {
         const why = await res.clone().text().catch(() => '');
@@ -125,7 +125,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         if (res.status === 429 && usage) { const q = dailyLimit(raw); if (q.daily) usage.dayLimitHit({ limit: q.limit, model: used }); }
         return emit({ state: 'error', kind: f.kind, text: f.text }); }
       answered = used;
-      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '', raw = '';
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '', raw = ''; const updates = {};
       const take = (block) => {
         const data = block.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('');
         if (!data || data === '[DONE]') return;
@@ -136,6 +136,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         if (got.finish) finish = String(got.finish);
         if (got.tokens !== undefined) tokens = got.tokens; // a running total
         if (got.inTokens) inTok = got.inTokens; if (got.outTokens) outTok = got.outTokens; if (inTok + outTok) tokens = inTok + outTok;
+        if (got.update) { const all = updates[got.block] = ((updates[got.block] || '') + got.update).slice(0, MAX_ANSWER); if (all.trim() && live()) emit({ state: 'update', id, block: got.block, text: all }); }
         if (!got.text) return;
         raw += got.text; answer = raw.replace(/^\s*<think>[\s\S]*?(<\/think>\s*|$)/, ''); // some models write their thinking into the answer
         if (answer.length > MAX_ANSWER) answer = answer.slice(0, MAX_ANSWER);
