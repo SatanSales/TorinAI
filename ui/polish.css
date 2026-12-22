@@ -56,7 +56,7 @@ body:not(.desk) #audiop input[type=range]::-webkit-slider-thumb { border-color: 
 /* ---------- the TorinAI look ---------- */
 body.desk {
   --bg: var(--k-17100f); --card: var(--k-17100ff5); --side: var(--k-17100f); --titlebar: var(--k-2b1a19); --surface: var(--k-231615); --surface2: var(--k-40251d); --field: var(--k-120c0b); --line: var(--k-6b3323); --line2: var(--k-a8431f);
-  --r-s: 8px; --r-m: 10px; --r-l: 12px; --err: #ff917c; --err-soft: #ff5a3d1f; --dim: var(--k-dcbd9f);
+  --r-s: 8px; --r-m: 10px; --r-l: 12px; --err: #ff9b88; --err-soft: #ff5a3d1f; --dim: var(--k-dcbd9f);
 }
 body.desk details.grp > summary { text-transform: none; letter-spacing: 0; font: 600 15px var(--display); }
 body.desk details.grp { border-color: var(--line); background: var(--k-1d1211f2); }

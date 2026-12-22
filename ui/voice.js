@@ -1,7 +1,11 @@
 // Voice typing (press the microphone, talk, press again: the words land in the message box, nothing is sent by itself) and reading answers aloud.
 // Reading aloud uses the voices of this PC. Voice typing sends the recording to an AI service the person has a key for, and it is not kept.
 (() => {
-  const mic = $('mic'); let rec = null, stopT = null, wait = false;
+  const mic = $('mic'); let rec = null, stopT = null, wait = false, meter = null;
+  // how loud the voice is right now (0 to 1), only while voice typing is on; the scene behind the window moves with it
+  window.voiceLevel = () => { if (!meter) return 0; meter.an.getFloatTimeDomainData(meter.data); let s = 0; for (const v of meter.data) s += v * v; return Math.min(1, Math.sqrt(s / meter.data.length) * 7); };
+  function measure(st) { try { const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(st).connect(an); meter = { ctx, an, data: new Float32Array(an.fftSize) }; } catch { meter = null; } }
+  function unmeasure() { if (meter) meter.ctx.close().catch(() => {}); meter = null; }
   const look = (s) => { mic.dataset.s = s; mic.title = { on: 'Stop and write it down', wait: 'Writing it down…', off: 'Voice typing: press, talk, press again' }[s]; mic.setAttribute('aria-label', mic.title); mic.disabled = s === 'wait'; cmd.placeholder = { on: 'Listening… press the microphone again when you are done', wait: 'Writing it down…', off: 'Ask anything…' }[s]; };
   // the recording as plain 16 kHz sound, a format every service reads
   async function wav(blob) {
@@ -29,8 +33,8 @@
     hush(); wait = true;
     try {
       const st = await navigator.mediaDevices.getUserMedia({ audio: true }), parts = [], r = new MediaRecorder(st);
-      r.ondataavailable = (e) => parts.push(e.data); r.onstop = () => { clearTimeout(stopT); st.getTracks().forEach((t) => t.stop()); rec = null; finish(new Blob(parts, { type: r.mimeType })); };
-      r.start(); rec = r; look('on'); stopT = setTimeout(() => r.state === 'recording' && r.stop(), (+window.utils.setting('voice', 'seconds') || 120) * 1000);
+      r.ondataavailable = (e) => parts.push(e.data); r.onstop = () => { clearTimeout(stopT); unmeasure(); st.getTracks().forEach((t) => t.stop()); rec = null; finish(new Blob(parts, { type: r.mimeType })); };
+      r.start(); rec = r; measure(st); look('on'); stopT = setTimeout(() => r.state === 'recording' && r.stop(), (+window.utils.setting('voice', 'seconds') || 120) * 1000);
     } catch { say('TorinAI could not use a microphone. Plug one in, or allow desktop apps to use it in Windows Settings, Privacy, Microphone.'); look('off'); } finally { wait = false; }
   };
   window.api.on('hidden', () => { if (rec) rec.stop(); hush(); }); // closing or switching the window ends both; being covered by another window does not

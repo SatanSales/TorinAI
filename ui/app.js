@@ -319,8 +319,10 @@ const LOOKS = { desk: 'autumn', gilded: 'gilded', winter: 'winter' };
 function applyLook(t) {
   const art = t in LOOKS; document.documentElement.dataset.theme = LOOKS[t] || t; body.dataset.look = t;
   body.classList.toggle('light', t === 'light'); body.classList.toggle('desk', art); for (const n of ['gilded', 'winter']) body.classList.toggle(n, t === n);
-  window.particles.set(LOOKS[t] || ''); if (work) applySide(); welcome(); fit(); window.dispatchEvent(new Event('looked'));
+  window.particles?.set(LOOKS[t] || ''); if (work) applySide(); welcome(); fit(); window.dispatchEvent(new Event('looked'));
 }
+// the pictures of the other themes are opened as soon as someone reaches for the list, so the first change does not wait for them
+if (work) { let kept = null; const open = () => { if (kept) return; kept = ['winter', 'gilded'].flatMap((n) => ['lake.webp', 'street.webp', 'wordmark.png', 'gate.png'].map((p) => { const i = new Image(); i.src = '../assets/' + n + '-' + p; i.decode().catch(() => {}); return i; })); }; for (const e of ['pointerenter', 'focus']) $('theme').addEventListener(e, open); }
 window.api.on('theme', (t) => {
   const fade = body.dataset.look && body.dataset.look !== t && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!fade) return applyLook(t);

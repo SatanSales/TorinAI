@@ -1,4 +1,5 @@
 // The weather behind the glass: pixel leaves (autumn), snow (winter) or gold flakes (gilded) on one canvas under the panels.
+// The floating bar always uses this flat canvas. The full window uses the deep scene in space/scene.js, and comes back to this one if the graphics card cannot draw it.
 // It moves only while this window is in front, and not at all when Windows is set to show less motion.
 (() => {
   const canvas = document.createElement('canvas'); canvas.id = 'particles'; canvas.setAttribute('aria-hidden', 'true'); card.prepend(canvas);
@@ -69,9 +70,16 @@
   window.addEventListener('focus', sync); window.addEventListener('blur', sync); document.addEventListener('visibilitychange', sync); calm.addEventListener('change', sync);
   new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ['class'] });
 
-  window.particles = {
+  const flat = {
     set(kind) { if (sets.some((s) => s.kind === kind && !s.going)) return; for (const s of sets) s.going = true; if (KINDS[kind]) sets.push(fill(kind)); if (!sets.length) g.clearRect(0, 0, W, H); sync(); },
     gust() { gust = 1; }, // a new conversation starts with a gust of wind
     state: () => ({ kind: (sets.find((s) => !s.going) || {}).kind || '', count: sets.reduce((n, s) => n + s.list.length, 0), running: !!frame, drawn }),
   };
+
+  // ---------- which of the two draws. A bar is see-through and must open at once, so it never loads the deep scene ----------
+  let want = '', live = work ? null : flat;
+  window.particles = { set(kind) { want = kind; if (live) live.set(kind); }, gust() { if (live) live.gust(); }, state: () => (live || flat).state() };
+  const use = (next) => { if (live && live !== next && live === flat) flat.set(''); live = next; live.set(want); };
+  if (body.dataset.look) window.particles.set(LOOKS[body.dataset.look] || ''); // the theme can arrive before this file has loaded
+  if (work) import('./space/scene.js').then((m) => { const deep = m.createSpace({ body, card, status: statusEl, mic: $('mic'), voice: () => (window.voiceLevel ? window.voiceLevel() : 0), music: () => (window.audioLevels ? window.audioLevels() : null), onChat: (fn) => window.api.on('chat', fn), onLost: () => use(flat), onBack: () => use(deep) }); use(deep); }).catch(() => use(flat));
 })();

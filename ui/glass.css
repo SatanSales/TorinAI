@@ -3,12 +3,12 @@
    Order from back to front: picture, #particles (canvas), glass panels, title bar, pop-ups. */
 
 :root {
-  --spring: cubic-bezier(.22, 1, .36, 1); --rim: rgba(255, 255, 255, .09); --blur: blur(40px) saturate(110%);
+  --spring: cubic-bezier(.22, 1, .36, 1); --rim: rgba(255, 255, 255, .15); --blur: blur(22px) saturate(145%);
   --lift: 0 1px 2px rgba(0, 0, 0, .4), 0 18px 44px rgba(0, 0, 0, .42);
 }
 /* volcanic charcoal, vermilion and amber light, copper meters */
 :root[data-theme="autumn"] {
-  --bg-glass: rgba(27, 18, 18, .8); --bg-scrim: linear-gradient(180deg, rgba(36, 23, 22, .84), rgba(15, 10, 11, .9));
+  --bg-glass: rgba(27, 18, 18, .8); --bg-scrim: linear-gradient(180deg, rgba(34, 22, 21, .84), rgba(15, 10, 11, .85));
   --bg-well: rgba(8, 5, 5, .42); --bg-raised: rgba(255, 176, 130, .07); --bg-raised-2: rgba(255, 150, 95, .15); --bg-solid: #1b1314;
   --border-hairline: rgba(255, 134, 82, .3); --border-strong: rgba(255, 134, 82, .58);
   --accent-primary: #ff7440; --accent-deep: #b5441c; --accent-ink: #1d0b03; --accent-glow: rgba(255, 106, 51, .42);
@@ -17,22 +17,22 @@
 }
 /* glacial slate-indigo, ice-cyan and silver light */
 :root[data-theme="winter"] {
-  --bg-glass: rgba(18, 26, 44, .8); --bg-scrim: linear-gradient(180deg, rgba(26, 37, 63, .83), rgba(9, 14, 28, .89));
+  --bg-glass: rgba(18, 26, 44, .8); --bg-scrim: linear-gradient(180deg, rgba(24, 34, 58, .84), rgba(9, 14, 28, .85));
   --bg-well: rgba(3, 7, 18, .4); --bg-raised: rgba(178, 212, 255, .08); --bg-raised-2: rgba(160, 205, 255, .17); --bg-solid: #131b2c;
   --border-hairline: rgba(178, 214, 250, .3); --border-strong: rgba(190, 224, 255, .6);
   --accent-primary: #8ad2ff; --accent-deep: #3f7fb8; --accent-ink: #061524; --accent-glow: rgba(120, 200, 255, .36);
-  --text-primary: #edf5ff; --text-muted: #b0c3dd;
+  --text-primary: #edf5ff; --text-muted: #b8cae2;
   --action: linear-gradient(180deg, #c4e8ff, #74bff0); --action-rim: rgba(255, 255, 255, .8); --meter: linear-gradient(90deg, #35608f, #74b7e8 55%, #dff3ff);
   /* thin frost across whatever is active */
   --sheen: linear-gradient(118deg, transparent 32%, rgba(226, 243, 255, .13) 44%, transparent 52%, rgba(226, 243, 255, .08) 63%, transparent 72%);
 }
 /* obsidian lacquer, brushed champagne gold, warm ivory */
 :root[data-theme="gilded"] {
-  --bg-glass: rgba(18, 16, 16, .82); --bg-scrim: linear-gradient(180deg, rgba(30, 26, 22, .77), rgba(8, 8, 10, .85));
+  --bg-glass: rgba(18, 16, 16, .82); --bg-scrim: linear-gradient(180deg, rgba(28, 24, 21, .84), rgba(8, 8, 10, .85));
   --bg-well: rgba(0, 0, 0, .44); --bg-raised: rgba(240, 214, 160, .06); --bg-raised-2: rgba(232, 196, 124, .15); --bg-solid: #131214;
   --border-hairline: rgba(226, 192, 126, .34); --border-strong: rgba(240, 211, 150, .66);
   --accent-primary: #e6bf78; --accent-deep: #8f6a2f; --accent-ink: #1a1206; --accent-glow: rgba(230, 186, 104, .3);
-  --text-primary: #f9f0dd; --text-muted: #c8b797;
+  --text-primary: #f9f0dd; --text-muted: #cfbfa0;
   --action: linear-gradient(104deg, #b98d45, #f3dba2 38%, #dcb365 58%, #b18338); --action-rim: rgba(255, 246, 220, .75); --meter: linear-gradient(90deg, #6d4f20, #c79a4e 55%, #fbe6b4);
   --sheen: linear-gradient(110deg, transparent 38%, rgba(255, 236, 190, .1) 49%, transparent 60%);
 }
@@ -40,6 +40,8 @@
 /* a change of theme fades over */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .4s; animation-timing-function: ease; }
 
+/* the deep scene of the full window (space/scene.js), in the same place as the flat canvas */
+#space { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 /* the canvas: over the picture, under everything else, never in the way of the mouse */
 #particles { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; image-rendering: pixelated; }
 
@@ -67,7 +69,7 @@
 
   /* ---------- the full window ---------- */
   &.work {
-    #particles { display: block; position: fixed; }
+    #particles, #space { display: block; position: fixed; } #space[hidden] { display: none; }
     #head { height: 47px; background: var(--bg-solid); border-bottom: 1px solid var(--border-hairline); }
     #tbrand .torii { fill: var(--accent-primary) !important; } #tbrand .pix { color: var(--text-primary); filter: drop-shadow(2px 2px 0 var(--accent-deep)); } #tbrand span { color: var(--text-muted); } #tbrand i { background: var(--border-hairline); }
     #head button.ghost { border-color: var(--border-hairline); color: var(--text-primary); }
@@ -83,7 +85,7 @@
     &.welcoming[data-view="chat"]:not(.low) {
       #main::before { background: linear-gradient(180deg, transparent 62%, rgba(0, 0, 0, .42)); backdrop-filter: none; }
       #chead { background: var(--bg-scrim); backdrop-filter: var(--blur); border-radius: 17px 17px 0 0; }
-      #welcome { box-sizing: border-box; width: min(692px, 100% - 32px); max-width: none; padding: 34px 36px 36px; border: 1px solid var(--border-hairline); border-radius: 22px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), var(--lift); }
+      #welcome { box-sizing: border-box; width: min(584px, 100% - 32px); max-width: none; padding: 30px 30px 32px; border: 1px solid var(--border-hairline); border-radius: 22px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), var(--lift); }
       #dock #row { background: var(--bg-scrim); backdrop-filter: var(--blur); }
       @media (max-height: 620px) and (max-width: 640px) { #welcome h2 { display: none; } }
       @media (max-height: 620px) { #welcome { gap: 8px; padding: 8px 14px; border-radius: 16px; } #welcome p { display: none; } #welcome button { height: 36px; border-radius: 10px; } #welcome button:not(.on) { height: 36px; } }
@@ -224,3 +226,6 @@ body.work {
   #telemetry button.gset { width: auto; height: auto; padding: 0; border: 0; background: none; box-shadow: none; font: 600 14px var(--font); color: var(--accent-primary); text-decoration: underline; text-underline-offset: 3px; }
 }
 body.light .gmeter { background-color: rgba(0, 0, 0, .12); box-shadow: none; } body:not(.desk) .gmeter i::after { background: var(--accent); box-shadow: none; }
+/* hints in empty boxes: the grey of the browser is too dark on smoked glass */
+:root:is([data-theme="autumn"], [data-theme="winter"], [data-theme="gilded"]) :is(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
+#audiop .astate b { color: color-mix(in srgb, var(--accent-primary) 78%, #fff); }
