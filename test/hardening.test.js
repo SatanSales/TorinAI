@@ -35,3 +35,7 @@ test('a Windows helper that cannot start answers every question instead of hangi
 test('the music helper gives up after three quick falls, and the panel is told', async () => {
   const E = require('events'), seen = []; let n = 0; const m = createNowPlaying({ onState: (s) => seen.push(s), start: () => { n++; throw new Error('blocked'); } }); m.on(); assert.deepStrictEqual(seen, [{ off: true }]); m.off(); m.on(); assert.strictEqual(n, 2, 'showing the panel again tries again'); m.off(); assert.ok(E);
 });
+test('no code hides behind a comment on the same line', () => {
+  const root = path.join(__dirname, '..'), bad = []; const walk = (d) => { for (const e of fs.readdirSync(path.join(root, d), { withFileTypes: true })) { const p = d + '/' + e.name; if (e.isDirectory()) walk(p); else if (/\.(js|ps1)$/.test(e.name)) fs.readFileSync(path.join(root, p), 'utf8').split('\n').forEach((l, i) => { if (/(^|[^:'"`\/])\/\/ .*\b(if|return|await|for|while)\b ?.*[;{}]\s*$/.test(l)) bad.push(p + ':' + (i + 1)); }); } };
+  for (const d of ['src', 'ui', 'native']) walk(d); assert.deepStrictEqual(bad, []);
+});

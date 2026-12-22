@@ -24,7 +24,8 @@
     } catch { say('That could not be written down. Try again.'); } finally { look('off'); }
   }
   mic.onclick = async () => {
-    if (wait) return; if (rec) return rec.stop(); if (current.voice === false) return say(hasKey ? 'Voice typing needs a key from a service that understands speech. The free Google key in Settings can do it.' : 'Voice typing needs a key first. The free Google key in Settings can do it.', true); // said before the talking, not after if (!(await window.utils.allow('voice', 'microphone'))) return;
+    if (wait) return; if (rec) return rec.stop(); if (current.voice === false) return say(hasKey ? 'Voice typing needs a key from a service that understands speech. The free Google key in Settings can do it.' : 'Voice typing needs a key first. The free Google key in Settings can do it.', true); // said before the talking, not after
+    if (!(await window.utils.allow('voice', 'microphone'))) return;
     hush(); wait = true;
     try {
       const st = await navigator.mediaDevices.getUserMedia({ audio: true }), parts = [], r = new MediaRecorder(st);

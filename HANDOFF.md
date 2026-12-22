@@ -17,7 +17,7 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 ## Run and test
 1. Install Node.js. In the app folder run `npm install`, then `npm start`.
 2. In Settings, press "Get a free key", make your own at https://aistudio.google.com/apikey, paste it, press "Check and save key". Other services' keys work too.
-3. Tests: `npm test` (68 pass). The real-window check is `test/harness/chat-gemini.js <output folder>`, run with Electron (40 checks); `electron.test.js` starts it and needs `npm install` or `ELECTRON_EXE`. `test/harness/human.js <output folder>` uses the app with real clicks and typing: add `chat` (50 checks), `extras` (20) or `utils` (20), one at a time with nothing covering the window. Tests use a fake server, never Google.
+3. Tests: `npm test` (all must pass; one is skipped without Electron). The real-window check is `test/harness/chat-gemini.js <output folder>`, run with Electron (40 checks); `electron.test.js` starts it and needs `npm install` or `ELECTRON_EXE`. `test/harness/human.js <output folder>` uses the app with real clicks and typing: add `chat` (50 checks), `extras` (20) or `utils` (20), one at a time with nothing covering the window. `test/harness/keys.js <output folder> [main|locked|damaged|voice]` tries wrong, revoked, used-up and unreadable keys, lost connections, a damaged settings file, a missing microphone and a crashed screen. Tests use a fake server, never Google.
 
 ## Code map
 - `src/start.js`: entry. Keep it separate from `main.js`, or launching the folder opens no window.
@@ -80,6 +80,7 @@ New tools go here instead of getting their own button. A utility is one file, `u
 Nothing the AI writes can reach a program, a file or the screen. One child process (the music helper), nothing that takes a picture of the screen, files only in `store.js` and `chats.js`, microphone but never camera, only for the app's own screens; the only network code is `gemini.js`, each key goes only to its own service; no web page is loaded; exactly two windows; IPC accepts only the app's own page; only electron as a package; strict CSP; answers built from text only (no HTML, links are not clickable). The test also lists every source file, so add new files to it.
 
 ## Status
+- 2026-12-21 reliability work: clear causes for key and connection problems, a silent or cut answer never hangs, settings survive a power cut (`settings.json.bak`), a crashed screen comes back, big scans no longer freeze the app, frozen programs are skipped in Window layouts. Never put a comment in front of code on the same line: it switched off the microphone question once, and `hardening.test.js` now looks for it.
 - 2026-12-21 bug hunt fixed: a crash after an error in a long conversation, New conversation during an answer, no Stop button, gear not opening Settings, shrink to logo, bar opening at the oldest message, title bar colors.
 - The owner has used a real `AQ.` key: a picture was sent and answered.
 - Not yet confirmed with a real key: whether the retry and light thinking fix the "busy" and slow answers, what Google's daily-limit reply looks like, the lite model (`gemini-flash-lite-latest`).

@@ -46,7 +46,8 @@ public static class Desk {
     return l;
   }
   public static bool Place(long n, int x, int y, int w, int t, string state) {
-    var h = new IntPtr(n); if (!IsWindow(h) || IsHungAppWindow(h)) return false; // a program that does not answer would make everything wait if (state == "min") return ShowWindow(h, 7) || true;
+    var h = new IntPtr(n); if (!IsWindow(h) || IsHungAppWindow(h)) return false; // a program that does not answer would make everything wait
+    if (state == "min") return ShowWindow(h, 7) || true;
     var p = new WP(); p.len = Marshal.SizeOf(typeof(WP)); GetWindowPlacement(h, ref p); if (p.show != 1) ShowWindow(h, 9);
     bool ok = SetWindowPos(h, IntPtr.Zero, x, y, w, t, 0x14); SetWindowPos(h, IntPtr.Zero, x, y, w, t, 0x14); if (state == "max") { ShowWindow(h, 3); return ok; }
     R r; GetWindowRect(h, out r); return ok && Math.Abs(r.L - x) < 40 && Math.Abs(r.T - y) < 40;
