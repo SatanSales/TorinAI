@@ -30,7 +30,7 @@ const KEY_PAGE = byId('gemini').page;
 const BAR_W = 906, BAR_H = 410;
 const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
 const BG = '#0f0b0c';
-const TITLE = { desk: { color: '#2b1a19', symbolColor: '#fff3e0' }, gilded: { color: '#1c1f25', symbolColor: '#fff3e0' }, winter: { color: '#171f2e', symbolColor: '#f0f6ff' }, dark: { color: '#202020', symbolColor: '#f3f3f3' }, light: { color: '#f3f3f3', symbolColor: '#1b1b1b' } }; // the bar behind minimize / close, same as polish.css
+const TITLE = { desk: { color: '#1b1314', symbolColor: '#fff3e0' }, gilded: { color: '#131214', symbolColor: '#fff3e0' }, winter: { color: '#131b2c', symbolColor: '#f0f6ff' }, dark: { color: '#202020', symbolColor: '#f3f3f3' }, light: { color: '#f3f3f3', symbolColor: '#1b1b1b' } }; // the bar behind minimize / close, same as polish.css
 
 function lockDownEverything(getUi, may) {
   app.on('web-contents-created', (_e, wc) => {
@@ -71,7 +71,8 @@ function createApp(options = {}) {
     send('chat', m);
   };
   const savedIds = () => PROVIDERS.filter((p) => keys.has(p.id)).map((p) => p.id);
-  const media = createNowPlaying({ onState: (s) => { if (work && !work.isDestroyed()) work.webContents.send('media', s); }, start: options.mediaStart });
+  let playing = null; // the last thing heard from Windows, for a window that starts to look later
+  const media = createNowPlaying({ onState: (s) => { playing = s; send('media', s); }, start: options.mediaStart });
   const utils = createUtils({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage });
   // what the bigger utilities can do; each needs its own permission, checked on every call
   const parent = () => ui().find((w) => w.isVisible()), of = (id) => utils.all()[id].settings;
@@ -99,7 +100,7 @@ function createApp(options = {}) {
   };
   const oneWindow = (frame) => { if (!sharing || !guide.active() || !bar || frame !== bar.webContents.mainFrame) return null; const s = sharing; sharing = null; return s; };
   const fromUi = (e) => uiContents().includes(e.sender) && e.senderFrame && String(e.senderFrame.url).startsWith(UI_URL);
-  const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromUi(e)) return; try { fn(...a); } catch {} });
+  const on = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromUi(e)) return; try { fn.call(e.sender, ...a); } catch {} });
   const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!fromUi(e)) throw new Error('not allowed'); return fn(...a); });
   const isDark = () => { const t = store.get().theme; return t === 'system' ? nativeTheme.shouldUseDarkColors : t !== 'light'; };
   const pixel = (t) => ['desk', 'gilded', 'winter'].includes(t); // the three picture themes: autumn, gold and winter
@@ -192,7 +193,8 @@ function createApp(options = {}) {
       on('new-chat', () => chat.newChat());
       on('cancel', () => chat.cancel());
       on('use-backup', () => { const b = backupFor(savedIds(), [...tried, active()]); if (!b || chat.isBusy()) return; tried.push(active()); store.set({ service: b.id }); send('key', status()); });
-      on('media', (p) => { if (p && p.do === 'off') media.off(); else if (!utils.can('audio', 'media')) return; else if (p && p.do === 'on') media.on(); else media.send(p); });
+      const watching = new Set(); // which of the two windows shows what is playing; the helper runs while at least one does
+      on('media', function (p) { if (p && p.do === 'off') { watching.delete(this.id); if (!watching.size) media.off(); } else if (!utils.can('audio', 'media')) return; else if (p && p.do === 'on') { if (watching.size && playing) this.send('media', playing); watching.add(this.id); media.on(); } else media.send(p); });
       on('chat-open', (id) => {
         const c = chats.get(id); if (!c || id === current) return;
         chat.load(c.items); said = c.items.slice(); current = c.id; tried = [];

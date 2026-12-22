@@ -1,0 +1,210 @@
+/* The smoked glass look of the three pixel themes, for both windows. Loaded last. theme.css, chat.css and polish.css hold the layout; the material, light, depth and movement are here.
+   html[data-theme] sets the names below and every rule reads them, so a new theme is one more block of names.
+   Order from back to front: picture, #particles (canvas), glass panels, title bar, pop-ups. */
+
+:root {
+  --spring: cubic-bezier(.22, 1, .36, 1); --rim: rgba(255, 255, 255, .09); --blur: blur(22px) saturate(145%);
+  --lift: 0 1px 2px rgba(0, 0, 0, .4), 0 18px 44px rgba(0, 0, 0, .42);
+}
+/* volcanic charcoal, vermilion and amber light, copper meters */
+:root[data-theme="autumn"] {
+  --bg-glass: rgba(27, 18, 18, .8); --bg-scrim: linear-gradient(180deg, rgba(38, 25, 23, .75), rgba(15, 10, 11, .85));
+  --bg-well: rgba(8, 5, 5, .42); --bg-raised: rgba(255, 176, 130, .07); --bg-raised-2: rgba(255, 150, 95, .15); --bg-solid: #1b1314;
+  --border-hairline: rgba(255, 134, 82, .3); --border-strong: rgba(255, 134, 82, .58);
+  --accent-primary: #ff7440; --accent-deep: #b5441c; --accent-ink: #1d0b03; --accent-glow: rgba(255, 106, 51, .42);
+  --text-primary: #ffeedd; --text-muted: #d3b49b;
+  --action: linear-gradient(180deg, #ff9058, #f4602b); --action-rim: rgba(255, 214, 184, .6); --meter: linear-gradient(90deg, #7c3517, #c9682f 55%, #ffab6b); --sheen: none;
+}
+/* glacial slate-indigo, ice-cyan and silver light */
+:root[data-theme="winter"] {
+  --bg-glass: rgba(18, 26, 44, .8); --bg-scrim: linear-gradient(180deg, rgba(28, 39, 66, .76), rgba(9, 14, 28, .85));
+  --bg-well: rgba(3, 7, 18, .4); --bg-raised: rgba(178, 212, 255, .08); --bg-raised-2: rgba(160, 205, 255, .17); --bg-solid: #131b2c;
+  --border-hairline: rgba(178, 214, 250, .3); --border-strong: rgba(190, 224, 255, .6);
+  --accent-primary: #8ad2ff; --accent-deep: #3f7fb8; --accent-ink: #061524; --accent-glow: rgba(120, 200, 255, .36);
+  --text-primary: #edf5ff; --text-muted: #b0c3dd;
+  --action: linear-gradient(180deg, #c4e8ff, #74bff0); --action-rim: rgba(255, 255, 255, .8); --meter: linear-gradient(90deg, #35608f, #74b7e8 55%, #dff3ff);
+  /* thin frost across whatever is active */
+  --sheen: linear-gradient(118deg, transparent 32%, rgba(226, 243, 255, .13) 44%, transparent 52%, rgba(226, 243, 255, .08) 63%, transparent 72%);
+}
+/* obsidian lacquer, brushed champagne gold, warm ivory */
+:root[data-theme="gilded"] {
+  --bg-glass: rgba(18, 16, 16, .82); --bg-scrim: linear-gradient(180deg, rgba(30, 26, 22, .77), rgba(8, 8, 10, .85));
+  --bg-well: rgba(0, 0, 0, .44); --bg-raised: rgba(240, 214, 160, .06); --bg-raised-2: rgba(232, 196, 124, .15); --bg-solid: #131214;
+  --border-hairline: rgba(226, 192, 126, .34); --border-strong: rgba(240, 211, 150, .66);
+  --accent-primary: #e6bf78; --accent-deep: #8f6a2f; --accent-ink: #1a1206; --accent-glow: rgba(230, 186, 104, .3);
+  --text-primary: #f9f0dd; --text-muted: #c8b797;
+  --action: linear-gradient(104deg, #b98d45, #f3dba2 38%, #dcb365 58%, #b18338); --action-rim: rgba(255, 246, 220, .75); --meter: linear-gradient(90deg, #6d4f20, #c79a4e 55%, #fbe6b4);
+  --sheen: linear-gradient(110deg, transparent 38%, rgba(255, 236, 190, .1) 49%, transparent 60%);
+}
+
+/* a change of theme fades over */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .4s; animation-timing-function: ease; }
+
+/* the canvas: over the picture, under everything else, never in the way of the mouse */
+#particles { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; image-rendering: pixelated; }
+
+:root:is([data-theme="autumn"], [data-theme="winter"], [data-theme="gilded"]) body.desk {
+  --accent: var(--accent-primary); --accent-soft: var(--bg-raised-2); --text: var(--text-primary); --dim: var(--text-muted); --faint: var(--text-muted); --focus: var(--accent-primary);
+  --bg: var(--bg-solid); --card: var(--bg-solid); --side: var(--bg-solid); --titlebar: var(--bg-solid); --surface: var(--bg-raised); --surface2: var(--bg-raised-2); --field: var(--bg-well);
+  --line: var(--border-hairline); --line2: var(--border-strong); --r-s: 9px; --r-m: 12px; --r-l: 16px;
+  color: var(--text-primary);
+
+  /* ---------- shared pieces ---------- */
+  button { transition: background-color .18s, border-color .18s, color .18s, box-shadow .18s, transform .32s var(--spring); }
+  button:not(:disabled):active { transform: scale(.98); }
+  select option { background: var(--bg-solid); color: var(--text-primary); }
+  ::-webkit-scrollbar-thumb { background: var(--border-hairline); background-clip: padding-box; } ::-webkit-scrollbar-thumb:hover { background: var(--border-strong); background-clip: padding-box; }
+
+  /* the main actions share one material */
+  :is(#side #newconv, #row #send:not(:disabled), #bfoot .bact #bsend, #welcome button.on, #settings button.on, #audiop button.on, .askbox button.on) { background: var(--action); border: 1px solid transparent; color: var(--accent-ink); box-shadow: inset 0 1px 0 var(--action-rim), 0 4px 16px -4px var(--accent-glow); }
+  :is(#side #newconv, #row #send:not(:disabled), #bfoot .bact #bsend, #welcome button.on, #settings button.on, #audiop button.on, .askbox button.on):hover { filter: brightness(1.07); color: var(--accent-ink); box-shadow: inset 0 1px 0 var(--action-rim), 0 6px 22px -4px var(--accent-glow); }
+
+  /* light along the edge of the card under the mouse (motion.js sets --mouse-x and --mouse-y) */
+  :is(.ucard, .gtile, .lay, #welcome button, #dock #row, details.grp) { position: relative; }
+  :is(.ucard, .gtile, .lay, #welcome button, #dock #row, details.grp)::after { content: ''; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s;
+    background: radial-gradient(190px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), var(--accent-primary), transparent 72%); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  :is(.ucard, .gtile, .lay, #welcome button, #dock #row, details.grp):hover::after { opacity: 1; }
+
+  /* ---------- the full window ---------- */
+  &.work {
+    #particles { display: block; position: fixed; }
+    #head { height: 47px; background: var(--bg-solid); border-bottom: 1px solid var(--border-hairline); }
+    #tbrand .torii { fill: var(--accent-primary) !important; } #tbrand .pix { color: var(--text-primary); filter: drop-shadow(2px 2px 0 var(--accent-deep)); } #tbrand span { color: var(--text-muted); } #tbrand i { background: var(--border-hairline); }
+    #head button.ghost { border-color: var(--border-hairline); color: var(--text-primary); }
+
+    /* three sheets of smoked glass. The conversation wears its glass on ::before, because a blurred parent would take the fixed title bar with it */
+    :is(#side, #main) { border: 1px solid var(--border-hairline); border-radius: 18px; }
+    &:not(.nousage) #card > #rail { border: 1px solid var(--border-hairline); border-radius: 18px; }
+    :is(#side, #main, #card > #rail) { position: relative; z-index: 1; }
+    #side, &:not(.nousage) #card > #rail { background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), var(--lift); will-change: transform; }
+    #main, &.welcoming #main, &.low #main, &.winter.welcoming:not(.low) #main { background: none; box-shadow: var(--lift); }
+    #main::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim); will-change: transform; }
+    /* the grid under the title bar gets even gaps */
+    #card { padding: 66px 18px 18px !important; column-gap: 14px !important; } #side { margin-right: 0 !important; }
+
+    /* sidebar */
+    #side { padding: 12px; gap: 2px; }
+    #newconv { height: 44px; margin-bottom: 14px; border-radius: 13px; font-weight: 650; }
+    #newconv:active { transform: scale(.98); }
+    .navs { gap: 3px; } #convs ~ .navs { border-top: 0; padding-top: 0; } #convs + .navs { border-top: 1px solid var(--border-hairline); padding-top: 10px; margin-top: 8px; }
+    .navs button { height: 40px; padding: 0 12px; gap: 12px; border: 1px solid transparent; border-radius: 11px; background: none; color: var(--text-muted); font-size: 14px; font-weight: 500; }
+    .navs button svg { transition: transform .4s var(--spring), color .18s; }
+    .navs button:hover { background: var(--bg-raised); color: var(--text-primary); } .navs button:hover svg { transform: scale(1.12); }
+    #side button[aria-current="page"] { background: var(--sheen), var(--bg-raised-2); border-color: var(--border-hairline); box-shadow: inset 0 1px 0 var(--rim), 0 3px 10px -4px rgba(0, 0, 0, .6); color: var(--text-primary); }
+    #side button[aria-current="page"]::before { left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent-primary); box-shadow: 0 0 10px var(--accent-glow); }
+    .navs button[aria-pressed="true"] { color: var(--text-primary); } .navs button[aria-pressed="true"]::after { content: ''; margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-primary); box-shadow: 0 0 8px var(--accent-glow); }
+    #side h5 { color: var(--text-muted); font: 600 12px var(--font); margin: 14px 12px 4px; }
+    #findchat { background: var(--bg-well); border: 1px solid var(--border-hairline); border-radius: 10px; }
+    #convs .chatrow { border-radius: 10px; } #convs .chatrow:hover { background: var(--bg-raised); }
+    &.collapsed #side { padding: 8px; border-radius: 16px; }
+    &.collapsed #side #newconv { margin: 0; } &.collapsed #side .navs button { gap: 0; } &.collapsed .navs button[aria-pressed="true"]::after { position: absolute; bottom: 5px; margin: 0; width: 4px; height: 4px; } &.collapsed .navs button { position: relative; }
+    &.collapsed #side button[aria-current="page"]::before { left: 9px; right: 9px; top: auto; bottom: 0; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+
+    /* conversation */
+    #chead { height: 44px; padding: 0 16px 0 8px; background: none; border-bottom: 1px solid var(--border-hairline); color: var(--text-primary); }
+    #chead button { width: 32px; height: 32px; border-radius: 9px; color: var(--text-muted); } #chead button:hover { background: var(--bg-raised-2); color: var(--text-primary); }
+    #ctitle { color: var(--accent-primary); } #cmode { color: var(--text-muted); } #cdot { box-shadow: 0 0 8px currentColor; color: var(--ok); }
+    #log .msg.user { background: var(--bg-raised-2); border: 1px solid var(--border-hairline); border-radius: 16px 16px 5px 16px; color: var(--text-primary); box-shadow: inset 0 1px 0 var(--rim); }
+    #welcome h2 { color: var(--text-primary); filter: drop-shadow(0 2px 14px var(--accent-glow)); } #welcome p { color: var(--text-muted); font-size: 15px; margin-bottom: 18px; text-shadow: none; }
+    #welcome button:not(.on) { height: 52px; border: 1px solid var(--border-hairline); border-radius: 14px; background: var(--bg-raised); box-shadow: inset 0 1px 0 var(--rim); color: var(--text-primary); font-weight: 500; }
+    #welcome button:not(.on):hover { background: var(--bg-raised-2); border-color: var(--border-hairline); transform: translateY(-2px); } #welcome button:active { transform: scale(.98); }
+
+    /* the command dock floats on the stage */
+    #dock { padding: 6px 16px 16px; }
+    #dock #row { max-width: 860px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 11px 11px 9px; border: 1px solid var(--border-hairline); border-radius: 18px; background: linear-gradient(180deg, var(--bg-raised), transparent), var(--bg-glass); box-shadow: inset 0 1px 0 var(--rim), 0 14px 34px -8px rgba(0, 0, 0, .65); transition: border-color .2s, box-shadow .3s; }
+    #dock #row:focus-within { border-color: var(--border-strong); box-shadow: inset 0 1px 0 var(--rim), 0 14px 34px -8px rgba(0, 0, 0, .65), 0 0 0 3px var(--accent-glow); }
+    &.low #dock { padding-top: 14px; }
+    #row .icon.ghost { width: 34px; height: 34px; border-radius: 11px; color: var(--text-muted); } #row .icon.ghost:hover { background: var(--bg-raised-2); color: var(--text-primary); }
+    #row #send { width: 36px; height: 36px; border-radius: 12px; } #row #send:disabled { background: var(--bg-raised); border: 1px solid var(--border-hairline); color: var(--text-muted); box-shadow: none; }
+
+    /* settings and utilities sit straight on the glass */
+    details.grp { border: 1px solid var(--border-hairline); border-radius: 15px; background: var(--bg-raised); box-shadow: inset 0 1px 0 var(--rim); }
+    &[data-view="utils"] #view > #utils#utils { --uline: var(--border-hairline); --ucard: var(--bg-raised); --uink: var(--text-primary); --udim: var(--text-muted); background: none; }
+    .ucard { border-radius: 15px; background: var(--ucard); box-shadow: inset 0 1px 0 var(--rim), 0 10px 24px -12px rgba(0, 0, 0, .7); transition: transform .4s var(--spring), background-color .2s; }
+    .ucard::before { display: none; } .ucard:hover { border-color: var(--border-hairline); background: var(--sheen), var(--bg-raised-2); transform: translateY(-2px); }
+    .upre { border-radius: 10px; background: var(--bg-well); } .uside, .lay { border-radius: 15px; } .uicon { border-radius: 11px; color: var(--accent-primary); background: var(--bg-raised-2); }
+    .utabs { padding: 3px; border-radius: 13px; background: var(--bg-well); } .utabs button { height: 34px; border-radius: 10px; font: 600 13.5px var(--font); }
+    .utabs button[aria-selected="true"] { background: var(--sheen), var(--bg-raised-2); color: var(--text-primary); box-shadow: inset 0 1px 0 var(--rim), 0 2px 8px -2px rgba(0, 0, 0, .6); }
+    .uadd { border-color: var(--border-hairline) !important; border-radius: 11px; font: 600 13px var(--font); } .uadd:hover { border-color: var(--border-strong) !important; background: var(--bg-raised-2); }
+
+    /* right panel: audio, and the gauges under it. Without audio it is only as tall as the gauges */
+    #rail:has(> #audiop[hidden]) { align-self: start; height: auto; min-height: 0; } #audiop[hidden] + #telemetry { border-top: 0; }
+    #audiop { --ink: var(--accent-primary); background: none; } #audiop[hidden] { display: none; }
+    #audiop h4, #audiop h4 { height: 44px; padding: 0 9px 0 16px; background: none; border-bottom: 1px solid var(--border-hairline); }
+    #audiop h4 .aname { color: var(--accent-primary); } #audiop h4 button { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--text-muted); } #audiop h4 button:hover { background: var(--bg-raised-2); color: var(--text-primary); }
+    #audiop .atitle { color: var(--text-primary); } #audiop .aartist { color: var(--text-muted); font-family: var(--font); } #audiop .atimes { color: var(--text-muted); font: 12px var(--font); font-variant-numeric: tabular-nums; }
+    #audiop .acover { border: 1px solid var(--border-hairline); border-radius: 10px; }
+    #audiop input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; } #audiop input[type=range]::-webkit-slider-thumb { margin-top: -4px; border: 0; border-radius: 3px; background: var(--text-primary); box-shadow: 0 0 8px var(--accent-glow); }
+    #audiop .actl #aplay { border: 1px solid var(--border-strong); background: var(--bg-raised-2); box-shadow: inset 0 1px 0 var(--rim), 0 6px 18px -6px var(--accent-glow); }
+    #audiop .agate { opacity: .55; }
+  }
+
+  /* ---------- the floating bar ---------- */
+  &:not(.work):not(.vert):not(.mini) {
+    #particles { display: block; }
+    /* a solid tint under everything: without it Windows drops the blur in a see-through frameless window */
+    #card { background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, .35)), var(--street) 50% 45% / cover no-repeat, var(--bg-solid); border-radius: 16px; isolation: isolate; -webkit-app-region: no-drag; }
+    #card::after { border: 1px solid var(--border-hairline); border-radius: 16px; box-shadow: inset 0 1px 0 var(--rim); }
+    /* one instrument strip on top, one command bar under it */
+    #card::before { z-index: 1; left: 9px; right: 9px; top: 9px; width: auto; height: 48px; border: 1px solid var(--border-hairline); border-radius: 13px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), 0 8px 20px -8px rgba(0, 0, 0, .7); box-sizing: border-box; }
+    :is(#bbrand, #bdash, #row, #panel, #bfoot) { z-index: 2; } #card .pop { z-index: 9; }
+    #bbrand { left: 14px; top: 10px; width: 166px; height: 46px; }
+    #bdash { left: 190px; right: 18px; top: 9px; height: 48px; gap: 8px; }
+    #hmedia { display: flex; align-items: center; gap: 9px; min-width: 0; max-width: 340px; padding-left: 12px; border-left: 1px solid var(--border-hairline); height: 30px; } #hmedia[hidden] { display: none; }
+    .hcover { flex: none; width: 30px; height: 30px; border-radius: 7px; overflow: hidden; border: 1px solid var(--border-hairline); box-sizing: border-box; } .hcover:empty { display: none; } .hcover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .htext { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; } .htext > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .htext b { font-size: 12.5px; font-weight: 600; } .htext span { font-size: 11.5px; color: var(--text-muted); }
+    #hmedia canvas { flex: none; width: 34px; height: 22px; color: var(--accent-primary); } #hmedia.nobars canvas { display: none; }
+    #hmedia #hplay { flex: none; width: 28px; height: 28px; padding: 0; justify-content: center; border: 1px solid var(--border-hairline); border-radius: 50%; background: var(--bg-raised-2); color: var(--text-primary); } #hplay svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+    #bdash #ichip { margin-left: auto; height: 30px; padding: 0 12px; border: 1px solid var(--border-hairline); border-radius: 15px; background: var(--bg-raised); color: var(--text-primary); font-size: 12.5px; } #bdash #ichip:hover { background: var(--bg-raised-2); }
+    #bready { display: inline-flex; align-items: center; gap: 7px; height: 30px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border-hairline); border-radius: 15px; background: var(--bg-raised); font-size: 12.5px; white-space: nowrap; }
+    #bready::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); } #bready[data-s="working"]::before { background: var(--accent-primary); box-shadow: 0 0 8px var(--accent-primary); animation: blink 1s ease-in-out infinite; } #bready[data-s="approval"]::before { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    #card .pop:not([hidden]) { left: auto; right: 18px; top: 62px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--bg-solid); color: var(--text-primary); animation: drop .4s var(--spring); } #card .pop .tile { color: var(--text-primary); } #card .pop .tile span { color: var(--text-muted); }
+
+    #row { left: 9px; right: 9px; top: 64px; height: 42px; box-sizing: border-box; padding: 4px; gap: 3px; border: 1px solid var(--border-hairline); border-radius: 13px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), 0 8px 20px -8px rgba(0, 0, 0, .7); transition: border-color .2s, box-shadow .3s; }
+    #row:focus-within { border-color: var(--border-strong); box-shadow: inset 0 1px 0 var(--rim), 0 0 0 2px var(--accent-glow); }
+    #row :is(input, textarea)#cmd, #row :is(input, textarea)#cmd:focus { height: 32px; font: 14px var(--font); border: 0; background: none; box-shadow: none; }
+    #row textarea#cmd { line-height: 20px; padding: 6px 10px !important; }
+    #row #logo { width: 32px; height: 32px; border-radius: 9px; background: var(--action); box-shadow: inset 0 1px 0 var(--action-rim); } #row #logo::after { background: var(--accent-ink); }
+    #row :is(#attach, #mic, #call, #expand, #gear, .icon.ghost) { width: 32px; height: 32px; border: 0; border-radius: 9px; background: none; color: var(--text-muted); } #row :is(#attach, #mic, #call, #expand, #gear, .icon.ghost):hover { background: var(--bg-raised-2); color: var(--text-primary); }
+    #row #mic[data-s="on"] { background: var(--stop); color: #fff; } #row #stop { width: 32px; height: 32px; border-radius: 9px; }
+
+    #panel { left: 9px; right: 9px; top: 112px; height: 236px; }
+    #panel > #log:not(:empty) { border: 1px solid var(--border-hairline); border-radius: 13px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim); }
+    #log .msg.user { background: var(--bg-raised-2); border-color: var(--border-hairline); color: var(--text-primary); }
+    #panel:has(> #welcome:not([hidden])) > #log { display: none !important; } /* an empty conversation needs one sheet of glass, not two */
+    #panel > #welcome { width: max-content; max-width: 100%; margin: auto; padding: 20px 26px; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim), var(--lift); }
+    #welcome h2 { color: var(--text-primary); } #welcome p { color: var(--text-muted); } #welcome button:not(.on) { border: 1px solid var(--border-hairline); border-radius: 17px; background: var(--bg-raised); } #welcome button:not(.on):hover { background: var(--bg-raised-2); border-color: var(--border-strong); }
+
+    #bfoot { left: 9px; right: 9px; top: 356px; height: 38px; }
+    #bfoot :is(#bquit, .bact button) { top: 2px; height: 32px; padding: 0 14px; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--bg-scrim); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--rim); color: var(--text-primary); font-size: 12.5px; } #bfoot .bact { top: 2px; }
+    #bfoot :is(#bquit, #breview):hover { border-color: var(--border-strong); color: var(--text-primary); }
+    #bfoot .bact #bsend { background: var(--action); border-color: transparent; color: var(--accent-ink); }
+    #bstat { left: 50%; right: auto; top: 9px; transform: translateX(-50%); padding: 3px 10px; border-radius: 10px; background: var(--bg-glass); color: var(--text-muted); }
+  }
+}
+@keyframes drop { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
+
+/* opening and closing: panels and lists use the same spring */
+@media (prefers-reduced-motion: no-preference) {
+  :root body.desk.work :is(#side, #main) { transition: height .5s var(--spring); }
+  :root body.desk .askbox { animation: drop .45s var(--spring); }
+  :root { interpolate-size: allow-keywords; } #telemetry::details-content { transition: height .45s var(--spring), content-visibility .45s allow-discrete; }
+}
+
+
+/* ---------- the usage gauges: the same instrument in every theme, the plain ones too ---------- */
+body:not(.desk) { --text-primary: var(--text); --text-muted: var(--dim); --border-hairline: var(--line); --accent-primary: var(--accent); --bg-raised: var(--surface2); --bg-well: transparent; --rim: transparent; --meter: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent), var(--accent)); }
+body.work {
+  #telemetry { flex: none; margin: 0; border-top: 1px solid var(--border-hairline); background: var(--bg-well); font-variant-numeric: tabular-nums; } #telemetry[hidden] { display: none; }
+  #telemetry summary { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; list-style: none; cursor: pointer; font: 600 13.5px var(--font); color: var(--text-primary); } #telemetry summary:hover { background: var(--bg-raised); }
+  #telemetry summary::after { content: ''; width: 6px; height: 6px; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform .4s var(--spring); } #telemetry[open] summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
+  #telemetry .tnow { margin-left: auto; color: var(--text-muted); font-weight: 500; } #telemetry[open] .tnow { visibility: hidden; }
+  #telemetry::details-content { height: 0; overflow: hidden; } #telemetry[open]::details-content { height: auto; }
+  .tbody { display: grid; gap: 11px; padding: 2px 16px 16px; }
+  .gtop { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; color: var(--text-muted); } .gtop b { font-weight: 600; font-size: 14px; color: var(--text-primary); } .gtop small { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+  .gmeter { height: 8px; margin-top: 7px; padding: 2px; border-radius: 6px; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--border-hairline) calc(10% - 1px) 10%), rgba(0, 0, 0, .5); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .7), 0 1px 0 var(--rim); }
+  .gmeter i { display: block; position: relative; height: 100%; width: max(4px, var(--part)); border-radius: 4px; background: var(--meter); transition: width .7s var(--spring); }
+  .gmeter i::after { content: ''; position: absolute; right: -1px; top: -1px; bottom: -1px; width: 4px; border-radius: 3px; background: #fff; box-shadow: 0 0 10px 2px var(--accent-primary); } .gmeter.hot i::after { box-shadow: 0 0 10px 2px var(--err); }
+  #telemetry button.gset { width: auto; height: auto; padding: 0; border: 0; background: none; box-shadow: none; font: 600 14px var(--font); color: var(--accent-primary); text-decoration: underline; text-underline-offset: 3px; }
+}
+body.light .gmeter { background-color: rgba(0, 0, 0, .12); box-shadow: none; } body:not(.desk) .gmeter i::after { background: var(--accent); box-shadow: none; }

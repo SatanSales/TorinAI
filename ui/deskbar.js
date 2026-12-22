@@ -17,10 +17,12 @@
 
   // ---------- the header strip: date and time (local clock only) ----------
   const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  const dash = el('div', 'bdash', `<button type="button" id="ichip" aria-expanded="false" aria-controls="ipop" title="Date and time: show details"><b id="ctime"></b></button>`);
+  const dash = el('div', 'bdash', `<button type="button" id="ichip" aria-expanded="false" aria-controls="ipop" title="Date and time: show details"><b id="ctime"></b></button><span id="bready" role="status"></span>`);
   const ipop = el('div', 'ipop', `<div class="tile"><b id="tdate"></b><span id="tyear"></span></div><div class="tile"><b id="ttime"></b><span>Local</span></div>`);
   ipop.className = 'pop'; ipop.hidden = true;
   card.append(dash, ipop);
+  const ready = () => { $('bready').dataset.s = statusEl.dataset.s || 'ready'; $('bready').textContent = statusEl.textContent || 'Ready'; };
+  new MutationObserver(ready).observe(statusEl, { childList: true, characterData: true, subtree: true, attributes: true }); ready();
   const show = (open) => { ipop.hidden = !open; $('ichip').setAttribute('aria-expanded', String(open)); };
   $('ichip').onclick = () => show(ipop.hidden);
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pop, #ichip')) show(false); });

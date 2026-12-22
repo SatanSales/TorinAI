@@ -105,7 +105,7 @@
     run();
   }
   window.drawUtilities = (home) => { if (home) one = null; draw(); };
-  let sized = 0; window.addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => { if (!one) draw(); }, 200); }); window.api.on('theme', () => setTimeout(draw, 60));
+  let sized = 0; window.addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => { if (!one) draw(); }, 200); }); window.addEventListener('looked', draw);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && one && !asking && body.dataset.view === 'utils') { e.preventDefault(); e.stopImmediatePropagation(); one = null; draw(); } }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!one) stopAll(); } else if (!one) draw(); });
 })();

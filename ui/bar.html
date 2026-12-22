@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="chat.css">
 <link rel="stylesheet" href="polish.css">
+<link rel="stylesheet" href="glass.css">
 <div id="card">
   <nav id="side" aria-label="Sections">
     <div class="brand"><button type="button" id="sidetoggle" aria-label="Show or hide the sidebar" title="Sidebar (Ctrl+B)" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="t">TorinAI</span></div>
@@ -15,7 +16,7 @@
       <button type="button" data-view="utils" title="Utilities" aria-label="Utilities"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7"/></svg><span class="t">Utilities</span></button>
     </div>
     <div id="convs"></div>
-    <div class="navs" style="flex:none"><button type="button" id="audiobtn" title="Show or hide the audio panel" aria-label="Audio panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span class="t">Audio</span></button></div>
+    <div class="navs" style="flex:none"><button type="button" id="audiobtn" title="Show or hide the audio panel" aria-label="Audio panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span class="t">Audio</span></button><button type="button" id="usagebtn" title="Show or hide what you used today" aria-label="API usage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0M12 17l4-5M4 17h2M18 17h2"/></svg><span class="t">API usage</span></button></div>
     <div class="navs" style="flex:none">
       <button type="button" data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="t">Settings</span></button>
     </div>
@@ -83,6 +84,7 @@
 </div>
 <script src="format.js"></script>
 <script src="app.js"></script>
+<script src="particles.js"></script>
 <script src="background.js"></script>
 <script src="desk.js"></script>
 <script src="deskbar.js"></script>
@@ -96,8 +98,11 @@
 <script src="utils/clip.js"></script>
 <script src="utils/audio.js"></script>
 <script src="utils/voice.js"></script>
+<script src="ear.js"></script>
 <script src="audio.js"></script>
+<script src="hudmedia.js"></script>
 <script src="usage.js"></script>
 <script src="updates.js"></script>
 <script src="voice.js"></script>
 <script src="call.js"></script>
+<script src="motion.js"></script>

@@ -102,11 +102,6 @@ body:is(.gilded, .winter) #audiop h4 :is(.aname, button) { color: var(--k-1d0b03
 body.gilded #audiop h4 { background: var(--k-ff5a2b); }
 body.desk.winter.work.welcoming:not(.low) #main { background: radial-gradient(56% 46% at 50% 46%, var(--k-160c0ddb) 25%, transparent), var(--k-1a101166); } /* the snow picture is brighter, so the words get more shade */
 
-/* a gust of leaves when a new conversation starts or a pixel theme is picked */
-#leaves { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-#leaves svg { position: absolute; left: var(--x); top: -24px; stroke: none; fill: var(--c); width: var(--s); height: var(--s); animation: leaf var(--t) linear var(--d) both; }
-@keyframes leaf { 0% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(calc(var(--go) * .75), 45vh) rotate(150deg); } 85% { opacity: 1; } 100% { transform: translate(var(--go), 95vh) rotate(320deg); opacity: 0; } }
-
 /* ---------- the floating bar ---------- */
 body.desk:not(.work):not(.vert):not(.mini) { --line: var(--k-55291a); --line2: var(--k-96421f); }
 body.desk:not(.work):not(.vert):not(.mini) #card::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--k-c2441f99); border-radius: 9px; pointer-events: none; z-index: 30; }
@@ -137,7 +132,6 @@ body.work #main { box-sizing: border-box; height: 100%; } /* the same in every t
 body.desk.work #main { align-self: end; width: 100%; interpolate-size: allow-keywords; }
 body.desk.work.low #main { height: auto; background: var(--k-1a1011e0); }
 body.desk.work.low #view { contain: size; visibility: hidden; opacity: 0; } body.desk.work.low #dock { padding-top: 12px; }
-body.desk.work.low #card > #leaves { position: fixed; } body.winter #leaves svg { filter: drop-shadow(0 1px 1px #0b1c3dcc); }
 /* without the picture, or in a narrow window, there is nothing to uncover: a strip under the conversation */
 body.work.collapsed:not(.desk) #card { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto auto; }
 body.work.collapsed:not(.desk) #side { grid-area: 2 / 1 / 3 / -1; justify-content: center; border-right: 0; border-top: 1px solid var(--line); }

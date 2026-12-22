@@ -53,29 +53,17 @@
   seek.oninput = () => { holdSeek = Date.now() + 2500; draw(); }; seek.onchange = () => { holdSeek = Date.now() + 2500; window.api.media('seek', +seek.value); };
   let volT = null; vol.oninput = () => { holdVol = Date.now() + 1500; fill(vol); clearTimeout(volT); volT = setTimeout(() => window.api.media('vol', +vol.value), 60); };
 
-  // ---------- the bars: the real sound of this PC, measured in this window and thrown away ----------
-  let ear = null, asking = false, failed = 0, lastFrame = 0; const N = 29, level = new Float32Array(N);
-  async function listen() {
-    if (ear || asking || failed > 2) return; asking = true;
-    try {
-      const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      st.getVideoTracks().forEach((t) => t.stop());
-      if (!st.getAudioTracks().length) throw new Error('no sound');
-      const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 4096; an.smoothingTimeConstant = .72; an.minDecibels = -85; an.maxDecibels = -18; ctx.createMediaStreamSource(st).connect(an);
-      ear = { st, ctx, an, data: new Uint8Array(an.frequencyBinCount) }; st.getAudioTracks()[0].onended = deaf; failed = 0; if (!wanted()) deaf(); else requestAnimationFrame(paint);
-    } catch { failed++; } finally { asking = false; panel.classList.toggle('nobars', !ear); }
-  }
-  function deaf() { if (!ear) return; const e = ear; ear = null; e.st.getTracks().forEach((t) => t.stop()); e.ctx.close().catch(() => {}); level.fill(0); }
-  const wanted = () => !closed && allowed() && now && now.playing && window.utils.setting('audio', 'bars') !== false;
-  const sound = () => { if (wanted()) listen(); else deaf(); };
+  // ---------- the bars: the real sound of this PC ----------
+  const N = 29, level = new Float32Array(N); let lastFrame = 0;
+  const ear = window.makeEar({ wanted: () => !closed && allowed() && now && now.playing && window.utils.setting('audio', 'bars') !== false, onChange: (on) => { panel.classList.toggle('nobars', !on); if (!on) level.fill(0); }, onStart: () => requestAnimationFrame(paint) });
+  const deaf = () => ear.deaf(), sound = () => ear.sync();
   function paint(t) {
-    if (!ear) { bars.getContext('2d').clearRect(0, 0, bars.width, bars.height); return; }
-    requestAnimationFrame(paint); if (t - lastFrame < 33) return; lastFrame = t;
-    const { an, data, ctx } = ear; an.getByteFrequencyData(data); const hz = ctx.sampleRate / an.fftSize;
+    if (!ear.on()) { bars.getContext('2d').clearRect(0, 0, bars.width, bars.height); return; }
+    requestAnimationFrame(paint); if (t - lastFrame < 33) return; lastFrame = t; ear.read(level);
     const w = bars.width = bars.clientWidth, h = bars.height = bars.clientHeight, g2 = bars.getContext('2d'), step = w / N; g2.fillStyle = getComputedStyle(panel).color;
-    for (let i = 0; i < N; i++) { const a = 45 * Math.pow(300, i / N), b = 45 * Math.pow(300, (i + 1) / N); let top = 0; for (let k = Math.floor(a / hz); k <= Math.ceil(b / hz) && k < data.length; k++) top = Math.max(top, data[k]); level[i] = Math.max(top / 255, level[i] - .05); const y = Math.max(2, Math.round(level[i] * h)); g2.fillRect(Math.round(i * step), h - y, Math.max(2, Math.floor(step) - 2), y); }
+    for (let i = 0; i < N; i++) { const y = Math.max(2, Math.round(level[i] * h)); g2.fillRect(Math.round(i * step), h - y, Math.max(2, Math.floor(step) - 2), y); }
   }
-  window.audioLevels = () => (ear ? [...level] : null);
+  window.audioLevels = () => (ear.on() ? [...level] : null);
 
   // ---------- open and closed ----------
   const off = () => closed || (window.utils.ready() && !window.utils.isOn('audio'));
@@ -83,7 +71,7 @@
   let told = null, offT = null;
   function show() {
     const seen = !off() && window.innerWidth >= 860;
-    rail.classList.toggle('empty', !seen); body.classList.toggle('nousage', !seen); $('audiobtn').setAttribute('aria-pressed', String(seen));
+    const any = window.innerWidth >= 860 && (seen || !!window.telemetry?.isOn()); panel.hidden = !seen; rail.classList.toggle('empty', !any); body.classList.toggle('nousage', !any); $('audiobtn').setAttribute('aria-pressed', String(seen));
     // out of sight: stop, but only after a while, because another window often covers this one just for a moment
     clearTimeout(offT); $('audiobtn').style.display = window.utils.ready() && !window.utils.isOn('audio') ? 'none' : ''; if (!allowed()) { now = null; told = false; deaf(); }
     if (open()) { if (!told) { told = true; window.api.media('on'); } } else if (told) offT = setTimeout(() => { told = false; window.api.media('off'); deaf(); }, seen ? 15000 : 0);
@@ -91,7 +79,7 @@
   }
   const set = (v) => { closed = v; try { localStorage.setItem('torin-audio', v ? '0' : '1'); } catch {} show(); };
   x.onclick = () => set(true); $('audiobtn').onclick = () => set(!closed);
-  window.audioPanel = { isOpen: () => !off(), set: (v) => set(!v) }; window.utils.onChange((id) => { if (!id || id === 'audio') show(); });
-  window.addEventListener('resize', show); document.addEventListener('visibilitychange', show); window.api.on('theme', () => setTimeout(() => { drawn = ''; draw(); }, 50));
+  window.audioPanel = { refresh: show, isOpen: () => !off(), set: (v) => set(!v) }; window.utils.onChange((id) => { if (!id || id === 'audio') show(); });
+  window.addEventListener('resize', show); document.addEventListener('visibilitychange', show); window.addEventListener('looked', () => { drawn = ''; draw(); });
   show();
 })();

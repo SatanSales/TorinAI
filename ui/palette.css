@@ -1,9 +1,9 @@
 /* The colours of the three pixel themes. Every rule of the TorinAI look uses these names instead of fixed colours, so one design serves all three.
    Autumn is the original. The others are the same colours turned to another tint: "tint" is the hue of lines, letters and buttons, "shade" that of the dark panels.
    To use a new colour in the look: add it to both lists below, and write var(--k-...) in the rule. */
-body {
+:root {
   --lake: url('../assets/background.png'); --street: url('../assets/bartorii.png'); --wordmark: url('../assets/wordmark.png'); --gate: url('../assets/gate.png'); --header: url('../assets/street.png');
-  --leaf1: #ff5a2b; --leaf2: #c22d08; --leaf3: #ff8a3d; --leaf4: #e8380d;
+  --fall1: #ff5a2b; --fall2: #b01f16; --fall3: #ffa33d; --fall4: #e8480d; /* the leaves, snow or gold flakes behind the panels */
   --k-0f0708a6: #0f0708a6; --k-0d0809d9: #0d0809d9; --k-0e0808: #0e0808; --k-14060a8c: #14060a8c; --k-0d0a0bcc: #0d0a0bcc; --k-0f0a0ba6: #0f0a0ba6; --k-0f0a0b: #0f0a0b; --k-0f0b0c: #0f0b0c;
   --k-0f0b0ce6: #0f0b0ce6; --k-0f0b0c99: #0f0b0c99; --k-0f0b0c26: #0f0b0c26; --k-0f0b0ccc: #0f0b0ccc; --k-0f0b0cc7: #0f0b0cc7; --k-0f0b0cd9: #0f0b0cd9; --k-0f0b0c66: #0f0b0c66;
   --k-120a0bd9: #120a0bd9; --k-120a0bf0: #120a0bf0; --k-120a0b00: #120a0b00; --k-120c0b: #120c0b; --k-120c0cf2: #120c0cf2; --k-130c0ddb: #130c0ddb; --k-140c0ce0: #140c0ce0;
@@ -24,13 +24,13 @@ body {
   --k-efd6bc: #efd6bc; --k-f0d9c4: #f0d9c4; --k-f1d9c6: #f1d9c6; --k-f3d9bf: #f3d9bf; --k-ffd9a0: #ffd9a0; --k-ffd9b8: #ffd9b8; --k-ffe0b0: #ffe0b0; --k-ffe7c4: #ffe7c4; --k-ffe9cf: #ffe9cf;
   --k-ffeedd: #ffeedd; --k-fff0dd: #fff0dd; --k-fff3e0: #fff3e0;
 }
-body.gilded { --tint: 78; --vivid: 0.6; --lift: 0.08; --shade: 264; --deep: 0.45;
+:root[data-theme="gilded"] { --tint: 78; --vivid: 0.6; --lift: 0.08; --shade: 264; --deep: 0.45;
   --lake: url('../assets/gilded-lake.webp'); --street: url('../assets/gilded-street.webp'); --wordmark: url('../assets/gilded-wordmark.png'); --gate: url('../assets/gilded-gate.png'); --header: var(--street);
-  --leaf1: #ffd98a; --leaf2: #b9822a; --leaf3: #f2b950; --leaf4: #8f6420; }
-body.winter { --tint: 246; --vivid: 0.66; --lift: 0.08; --shade: 262; --deep: 1.1;
+  --fall1: #ffe7a8; --fall2: #c8933a; --fall3: #f2c260; --fall4: #94692a; }
+:root[data-theme="winter"] { --tint: 246; --vivid: 0.66; --lift: 0.08; --shade: 262; --deep: 1.1;
   --lake: url('../assets/winter-lake.webp'); --street: url('../assets/winter-street.webp'); --wordmark: url('../assets/winter-wordmark.png'); --gate: url('../assets/winter-gate.png'); --header: var(--street);
-  --leaf1: #f6fbff; --leaf2: #8fbcf5; --leaf3: #cfe6ff; --leaf4: #6b9fe0; }
-body:is(.gilded, .winter) {
+  --fall1: #ffffff; --fall2: #bcd9ff; --fall3: #e6f2ff; --fall4: #94bdf2; }
+:root:is([data-theme="gilded"], [data-theme="winter"]) {
   --k-0f0708a6: oklch(from #0f0708a6 l calc(c * var(--deep)) var(--shade)); --k-0d0809d9: oklch(from #0d0809d9 l calc(c * var(--deep)) var(--shade));
   --k-0e0808: oklch(from #0e0808 l calc(c * var(--deep)) var(--shade)); --k-14060a8c: oklch(from #14060a8c l calc(c * var(--deep)) var(--shade));
   --k-0d0a0bcc: oklch(from #0d0a0bcc l calc(c * var(--deep)) var(--shade)); --k-0f0a0ba6: oklch(from #0f0a0ba6 l calc(c * var(--deep)) var(--shade));

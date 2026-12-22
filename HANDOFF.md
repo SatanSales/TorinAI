@@ -10,7 +10,7 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 ## Owner's rules
 - Never pay for AI. Never create accounts or API keys for anyone, and never get around provider limits or CAPTCHAs.
 - The app calls itself only **TorinAI**. Models and companies may be named only in the "Your AI key" section of Settings (not in chat, header, status, errors or usage panel).
-- Do not redesign the look (`ui/theme.css`, `assets/`).
+- The owner ordered the smoked glass look of 2026-12-22 (`ui/glass.css`). Keep it, the torii and the owner's pictures; do not redesign again without being asked.
 - Ask before large downloads (state the size), system or registry changes and permanent deletes.
 - Never print, log or share a key. Never turn Smart App Control off.
 
@@ -35,6 +35,8 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 - `src/usage.js` + `ui/usage.js`: "Usage today", now in Settings.
 - `src/preload.js`: bridge to the app's own screens; no call returns the key.
 - `ui/`: `bar.html`, `app.js`, `desk.js`, `deskbar.js`, `background.js`, `theme.css` (the original look), `chat.css`, `polish.css` (loaded last: shared colours, corners, text sizes and states; change the finish here, not in theme.css), `palette.css` (loaded first).
+- The glass look (`ui/glass.css`, loaded last): `html[data-theme]` (`autumn`, `winter`, `gilded`; `light` and `dark` for the plain ones) sets the names `--bg-glass`, `--bg-scrim`, `--border-hairline`, `--accent-primary`, `--accent-glow`, `--text-primary`, `--text-muted`, and every rule reads them. Never put `backdrop-filter`, `transform` or `will-change: transform` on `#main` itself: the title bar inside it is fixed and would move with it, so its glass is on `::before`.
+- `ui/particles.js`: one canvas behind the glass (leaves, snow, gold flakes), at most 60 pictures a second, stopped while the window is hidden or not in front, still when Windows asks for less motion. `ui/motion.js`: the light on card edges. `ui/usage.js`: gauges in the right panel (a meter only where the end of the scale is known). `ui/hudmedia.js`: music in the bar, same permission as the Audio panel. `ui/ear.js`: the sound bars of both.
 - The three pixel themes (setting `theme`: `desk` = autumn, `gilded`, `winter`) are one look. All use the class `desk`; `gilded` or `winter` is added to it and turns the colours and swaps the pictures in `ui/palette.css`. Never write a fixed orange in a rule: use `var(--k-...)`, or the other two themes stay orange there. A new pixel theme needs its name in `src/store.js`, `src/main.js` (`pixel`, `TITLE`), `ui/app.js` and `ui/bar.html`, and its pictures in `assets/` (they are the owner's).
 - The three lines fold the menu (class `collapsed`) and, in the pixel themes, the conversation (class `low`). Sending a message or a problem brings both back up; Settings and Utilities always open at full height.
 

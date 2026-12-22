@@ -43,7 +43,7 @@ test('no code hides behind a comment on the same line', () => {
 test('the three pixel themes: every colour name is defined for each, every picture is there, and each can be chosen', () => {
   const rd = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8'), pal = rd('ui/palette.css'), used = new Set(), names = (s) => new Set([...s.matchAll(/--k-([0-9a-f]+):/g)].map((m) => m[1]));
   for (const f of ['ui/theme.css', 'ui/chat.css', 'ui/polish.css', 'ui/desk.js']) for (const m of rd(f).matchAll(/var\(--k-([0-9a-f]+)\)/g)) used.add(m[1]);
-  const [first, second] = pal.split('body:is(.gilded, .winter)'), autumn = names(first), others = names(second);
+  const [first, second] = pal.split(':root:is([data-theme="gilded"]'), autumn = names(first), others = names(second);
   assert.ok(used.size > 100); assert.deepStrictEqual([...used].filter((n) => !autumn.has(n) || !others.has(n)), []);
   for (const m of autumn) assert.ok(pal.includes(`--k-${m}: #${m};`), m);
   for (const m of pal.matchAll(/url\('\.\.\/(assets\/[\w.-]+)'\)/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', m[1])), m[1]);
