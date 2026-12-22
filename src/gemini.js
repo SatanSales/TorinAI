@@ -39,12 +39,15 @@ function cleanImages(list) {
 function describeFailure(status, body, pictures) {
   let msg = ''; try { msg = String(JSON.parse(body).error.message || ''); } catch {}
   if (status === 400 && /api key|API_KEY/i.test(msg + body.slice(0, 400))) return { kind: 'key', text: 'Your API key was not accepted. Open Settings and paste it again.' };
+  if (/location is not supported|unsupported_country|country, region/i.test(body)) return { kind: 'model', text: 'This service does not work in your country. Add a key from another service in Settings.' };
   if (status === 401 || status === 403) return { kind: 'key', text: 'Your API key was refused (it may be wrong or switched off). Check it in Settings.' };
   if (status === 402 || /insufficient_quota|insufficient balance|credit balance|out of credit|requires more credits/i.test(body)) return { kind: 'credit', text: 'The account behind this key has no credit left. Add credit there, or switch to a free key in Settings.' };
   if (pictures && status < 429 && /image|vision|multimodal|modalit/i.test(body)) return { kind: 'bad', text: 'The chosen model cannot read pictures. Pick another model in Settings, or send words only.' };
+  if (status === 413 || (status < 429 && /context.{0,12}length|too many tokens|(prompt|input|request|message)s?.{0,40}too (long|large)|exceeds.{0,60}tokens/i.test(body))) return { kind: 'long', text: 'That is too long for your key to handle at once. Send a shorter message, or a smaller picture.' };
+  if (status === 429 && /limit: ?0\b/.test(msg)) return { kind: 'model', text: 'Your key has no free allowance for the chosen model. Pick another one in Settings.' };
   if (status === 429) return { kind: 'quota', text: 'You have used up the free allowance for now (too many requests or the daily limit). Wait a bit and try again.' };
-  if (status === 404) return { kind: 'model', text: 'The chosen model is not available any more. Pick another one in Settings.' };
-  if (status === 400 || status === 413 || status === 422) return { kind: 'bad', text: 'TorinAI could not handle that message. Try wording it differently, or send a smaller picture.' };
+  if (status === 404 || (status === 400 && /model.{0,80}(decommission|not found|not exist|no longer|not supported)|invalid model/i.test(msg))) return { kind: 'model', text: 'The chosen model is not available any more. Pick another one in Settings.' };
+  if (status === 400 || status === 422) return { kind: 'bad', text: 'TorinAI could not handle that message. Try wording it differently, or send a smaller picture.' };
   if (status >= 500) return { kind: 'busy', text: 'TorinAI is busy right now. Try again in a moment.' };
   return { kind: 'other', text: `Something went wrong (error ${status}). Try again.` };
 }
@@ -56,7 +59,7 @@ const wait = (ms, signal) => new Promise((resolve, reject) => {
   signal.addEventListener('abort', stop, { once: true });
 });
 
-function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, getModel, getService, usage, retryDelays = [2000, 5000] }) {
+function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, getModel, getService, onModel, usage, retryDelays = [2000, 5000], quiet = 0 }) {
   // tests may send everything to a stand-in on this PC; nothing else can change where a service lives
   let test = '';
   if (base) {
@@ -92,7 +95,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     if (!text && !imgs.length) return;
     if (text.length > MAX_TEXT) text = text.slice(0, MAX_TEXT);
     if (busy) return emit({ state: 'error', text: 'Wait for the current answer to finish first.' });
-    const { p, url, model: used } = service(), key = getKey(p.id);
+    let { p, url, model: used } = service(); const key = getKey(p.id);
     if (!key || (p.id === 'custom' && !url)) return emit({ state: 'no-key' });
     busy = true; const id = ++seq, ctl = new AbortController(); abort = ctl; emit({ state: 'busy', id });
     // "New conversation" can end this question while it is still closing: from then on it may not touch the chat any more
@@ -102,9 +105,19 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     parts.push({ text: text || 'What is in this picture?' });
     const mine = { role: 'user', parts }; history.push(mine); trim();
     const forget = () => { const at = history.lastIndexOf(mine); if (at >= 0) history.splice(at); }; // a question without an answer is not kept
+    // a server that says nothing at all for this long is given up on; every piece that arrives starts the wait again. A program on this PC may need long to load
+    const patience = quiet || (/^http:/.test(url) ? 600000 : 180000); let idle = null, silent = false;
+    const beat = () => { clearTimeout(idle); idle = setTimeout(() => { silent = true; ctl.abort(); }, patience); };
     let answer = '', finish = '', blocked = '', tokens = 0, answered = '';
     let inTok = 0, outTok = 0, broke = false;
     try {
+      beat();
+      if (!used) { // the key was saved without a connection, so no model has been chosen yet
+        const res = await lookModels(p, url, key, ctl.signal); if (!live()) return;
+        used = pickModel(p, res.ok ? readModels(await res.json().catch(() => null)) : []);
+        if (!used) { forget(); const f = res.ok ? null : describeFailure(res.status, (await res.text().catch(() => '')).slice(0, 4000)); return emit({ state: 'error', kind: f && f.kind !== 'bad' ? f.kind : 'model', text: f && f.kind !== 'bad' && f.kind !== 'model' ? f.text : 'No model is chosen yet. Pick one in Settings, under More choices.' }); }
+        if (onModel) onModel(p.id, used);
+      }
       let plain = false; // the first try asks for extras (less thinking, a token count); a service that refuses them gets a plain question
       const send = () => { const q = question(p, homeOf(p, url), { model: used, system: SYSTEM, history, plain }); return doFetch(q.url, { method: 'POST', redirect: 'error', signal: ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) }); };
       let res = await send();
@@ -114,18 +127,22 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
       }
       // an overloaded server often answers a moment later; a "too many requests" reply (429) is never retried
       for (const ms of retryDelays) {
-        if (res.status !== 500 && res.status !== 503) break;
+        if (![500, 502, 503, 529].includes(res.status)) break;
         await res.text().catch(() => '');
-        await wait(ms, ctl.signal);
+        await wait(ms, ctl.signal); beat();
         res = await send();
       }
       if (!live()) return;
-      if (!res.ok) {
-        const raw = (await res.text().catch(() => '')).slice(0, 4000); const f = describeFailure(res.status, raw, imgs.length > 0); forget();
+      let raw = '', f = null; const failed = async () => { raw = (await res.text().catch(() => '')).slice(0, 4000); f = describeFailure(res.status, raw, imgs.length > 0); };
+      if (!res.ok) await failed();
+      // a long chat can outgrow what a key may send at once: ask again with only the newest words, so the chat never gets stuck
+      if (f && f.kind === 'long' && history.length > 1) { history.splice(0, history.length - (history.length > 5 ? 3 : 1)); beat(); res = await send(); f = null; if (!live()) return; if (!res.ok) await failed(); }
+      if (f) {
+        forget(); if (p.id === 'custom' && res.status === 404) f.text = 'The address or the model you chose was not found. Check both in Settings.';
         if (res.status === 429 && usage) { const q = dailyLimit(raw); if (q.daily) usage.dayLimitHit({ limit: q.limit, model: used }); }
         return emit({ state: 'error', kind: f.kind, text: f.text }); }
       answered = used;
-      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '', raw = ''; const updates = {};
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ''; raw = ''; const updates = {};
       const take = (block) => {
         const data = block.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('');
         if (!data || data === '[DONE]') return;
@@ -143,7 +160,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         if (answer && live()) emit({ state: 'answer', id, text: answer });
       };
       for (;;) {
-        const { done, value } = await reader.read(); if (done) break;
+        const { done, value } = await reader.read(); if (done) break; beat();
         buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n');
         let i; while ((i = buf.indexOf('\n\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 2); }
       }
@@ -152,16 +169,17 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
       if (!answer) {
         forget();
         const why = blocked || (/SAFETY|RECITATION|BLOCKLIST|PROHIBITED/.test(finish) ? finish : '');
-        return emit({ state: 'error', kind: 'blocked', text: broke ? 'TorinAI is busy right now. Try again in a moment.' : why ? 'TorinAI cannot answer that one (a safety filter stopped it).' : 'No answer came back. Try again.' });
+        return emit({ state: 'error', kind: broke ? 'busy' : 'blocked', text: broke ? 'TorinAI is busy right now. Try again in a moment.' : why ? 'TorinAI cannot answer that one (a safety filter stopped it).' : 'No answer came back. Try again.' });
       }
       history.push({ role: 'model', parts: [{ text: answer }] });
-      emit({ state: 'done', id, text: answer, cut: finish === 'MAX_TOKENS' });
+      emit({ state: 'done', id, text: answer, cut: finish === 'MAX_TOKENS', ...(broke ? { lost: true } : {}) });
     } catch (e) {
       if (!live()) return;
-      if (ctl.signal.aborted) { if (answer) history.push({ role: 'model', parts: [{ text: answer }] }); else forget(); return emit({ state: 'done', id, text: answer, stopped: true }); }
+      if (answer && (silent || !ctl.signal.aborted)) { history.push({ role: 'model', parts: [{ text: answer }] }); return emit({ state: 'done', id, text: answer, lost: true }); } // the words that did come stay
+      if (ctl.signal.aborted && !silent) { if (answer) history.push({ role: 'model', parts: [{ text: answer }] }); else forget(); return emit({ state: 'done', id, text: answer, stopped: true }); }
       forget();
-      emit({ state: 'error', kind: 'network', text: 'TorinAI could not connect. Check your internet connection and try again.' });
-    } finally { if (live()) { busy = false; abort = null; } if (answered && usage) usage.record({ tokens, model: answered }); }
+      emit({ state: 'error', kind: 'network', text: silent ? 'The answer took too long, so TorinAI stopped waiting. Try again.' : noWay(p) });
+    } finally { clearTimeout(idle); if (live()) { busy = false; abort = null; } if (answered && usage) usage.record({ tokens, model: answered }); }
   }
 
   // writes down a short recording (16 kHz WAV) with a service that can; the recording is not kept
@@ -184,7 +202,10 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     } catch { return { ok: false, error: 'TorinAI could not connect. Check your internet connection and try again.' }; }
   }
 
-  const look = (url, p, key) => doFetch(url, { method: 'GET', redirect: 'error', headers: authOf(p, String(key)), signal: AbortSignal.timeout(15000) });
+  const look = (url, p, key, signal) => doFetch(url, { method: 'GET', redirect: 'error', headers: authOf(p, String(key)), signal: signal || AbortSignal.timeout(15000) });
+
+  const noWay = (p) => (p.id === 'custom' ? 'Nothing answered at the address you typed in Settings. Check the address, and that the service is running.' : 'TorinAI could not connect. Check your internet connection and try again.');
+  const lookModels = (p, url, key, signal) => look(p.kind === 'gemini' ? homeOf(p) + '/v1beta/models?pageSize=200' : p.list ? at(p.list) : homeOf(p, url) + '/models', p, key, signal);
 
   // asks the service whether a key works, with the cheapest call there is; never stores anything
   async function checkKey(key, id = 'gemini', url = '') {
@@ -198,15 +219,16 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
       if (res.ok) return { ok: true };
       const f = describeFailure(res.status, (await res.text().catch(() => '')).slice(0, 2000));
       if (f.kind === 'key') return { ok: false, unverified: false, error: 'This key was not accepted. Copy the whole key again, or check that you chose the right service.' };
+      if (p.id === 'custom' && res.status === 404) return { ok: true, unverified: true, error: 'Something answered at that address, but not the way an AI service does. The address usually ends in /v1.' };
       return { ok: true, unverified: true, error: f.kind === 'quota' || f.kind === 'credit' ? f.text : 'It could not be checked just now, so it will be tried with your first message.' };
-    } catch { return { ok: true, unverified: true, error: 'It could not be checked (no connection), so it was saved without checking.' }; }
+    } catch { return { ok: true, unverified: true, error: p.id === 'custom' ? 'It was saved, but nothing answered at that address. Check the address, and that the service is running.' : 'It could not be checked (no connection), so it was saved without checking.' }; }
   }
 
   // the names of the models this key can use, chat models only
   async function listModels(key, id, url = '') {
     const p = byId(id); if (!p || !key) return [];
     try {
-      const res = await look(p.kind === 'gemini' ? homeOf(p) + '/v1beta/models?pageSize=200' : p.list ? at(p.list) : homeOf(p, url) + '/models', p, key);
+      const res = await lookModels(p, url, key);
       return res.ok ? readModels(await res.json()) : [];
     } catch { return []; }
   }

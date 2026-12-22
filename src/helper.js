@@ -15,7 +15,7 @@ function createHelper(name, { idle = 8000 } = {}) {
     me.stdout.on('data', (d) => { if (p !== me) return; buf += d; const i = buf.indexOf('\n'); if (i < 0) return; const l = buf.slice(0, i); buf = buf.slice(i + 1); let j = null; try { j = JSON.parse(l); } catch {} done(j || { error: 'Windows gave no usable answer.' }); });
     me.stdin.on('error', () => {}); const gone = () => { if (p === me) { p = null; buf = ''; if (now) done({ error: 'The Windows helper could not run.' }); } }; me.on('error', gone); me.on('exit', gone);
   }
-  function next() { if (now || !line.length) return; clearTimeout(quiet); now = line.shift(); now.late = setTimeout(() => { end(); done({ error: 'That took too long.' }); }, 60000); if (!p) start(); p.stdin.write(JSON.stringify(now.q).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\n'); }
+  function next() { if (now || !line.length) return; clearTimeout(quiet); now = line.shift(); now.late = setTimeout(() => { end(); done({ error: 'That took too long.' }); }, 60000); if (!p) try { start(); } catch { p = null; return done({ error: 'The Windows helper could not run.' }); } p.stdin.write(JSON.stringify(now.q).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\n'); }
   return { ask: (q) => new Promise((res) => { line.push({ q, res }); next(); }), stop: end };
 }
 module.exports = { createHelper };

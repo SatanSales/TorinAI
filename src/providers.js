@@ -26,6 +26,10 @@ const okModel = (m) => typeof m === 'string' && MODEL_RE.test(m) && !m.includes(
 // which service a key belongs to, from the way it starts; null when several services use keys that look like this
 const detect = (key) => (PROVIDERS.find((p) => p.key && p.key.test(key)) || {}).id || null;
 
+// a pasted key often brings along quotes, "Bearer", NAME= or invisible letters
+const bare = (t) => t.trim().replace(/^(['"`])(.*)\1$/, '$2').trim();
+const tidyKey = (t) => bare(bare(bare(String(t || '').replace(/[\u200b-\u200d\u2060\ufeff]/g, '')).replace(/^(?:export\s+)?[A-Z][A-Z0-9_]{2,60}\s*=\s*(?=\S)/, '')).replace(/^bearer\s+/i, ''));
+
 // an address typed by the person: https only (plain http just for this PC, for local AI programs)
 function cleanUrl(text) {
   let u; try { u = new URL(String(text || '').trim()); } catch { return ''; }
@@ -91,4 +95,4 @@ function piece(p, j) {
 // live voice calls that can also see: only this service offers them free, and they use the same key
 const LIVE = Object.freeze({ id: 'gemini', url: 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent', models: ['gemini-4-live', 'gemini-live-1'] });
 
-module.exports = { LIVE, PROVIDERS, byId, detect, cleanUrl, okModel, readModels, pickModel, voiceService, backupFor, authOf, question, piece };
+module.exports = { LIVE, PROVIDERS, byId, detect, tidyKey, cleanUrl, okModel, readModels, pickModel, voiceService, backupFor, authOf, question, piece };

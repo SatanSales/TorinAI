@@ -29,12 +29,15 @@ const CLEAN = {
 function createStore(dir) {
   const file = path.join(dir, 'settings.json');
   let data = { ...DEFAULTS };
-  try {
-    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
-    for (const k of Object.keys(CLEAN)) { const v = CLEAN[k](raw[k]); if (v !== undefined) data[k] = v; }
-  } catch {}
+  // a file damaged by a crash or a power cut is set aside and the last good copy is used: the keys are in here
+  const read = (f) => { try { const raw = JSON.parse(fs.readFileSync(f, 'utf8')); return raw && typeof raw === 'object' ? raw : null; } catch { return null; } };
+  let raw = read(file); const damaged = !raw && fs.existsSync(file);
+  if (damaged) try { fs.renameSync(file, path.join(dir, 'settings-unreadable-' + Date.now() + '.json')); } catch {}
+  if (!raw) raw = read(file + '.bak');
+  if (raw) for (const k of Object.keys(CLEAN)) { const v = CLEAN[k](raw[k]); if (v !== undefined) data[k] = v; }
   let timer = null;
-  const flush = () => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(data)); } catch {} };
+  // written next to the old file first, so there is always one whole file; false when nothing could be written
+  const flush = () => { clearTimeout(timer); try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file + '.new', JSON.stringify(data)); fs.renameSync(file + '.new', file); } catch { return false; } try { fs.copyFileSync(file, file + '.bak'); } catch {} return true; };
   return {
     get: () => ({ ...data }),
     set(patch) {

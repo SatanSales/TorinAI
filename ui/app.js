@@ -85,7 +85,7 @@ window.api.on('chat', (m) => {
     el.textContent = m.text; follow();
   } else if (m.state === 'answer') { if (!pending) pending = addMsg('', 'bot'); pending.className = 'msg bot'; answerSoon(pending, m.text); }
   else if (m.state === 'done') {
-    if (pending && m.text) { pending.className = 'msg bot'; setAnswer(pending, m.text + (m.cut ? '\n\n[The answer was cut short at the length limit.]' : '')); }
+    if (pending && m.text) { pending.className = 'msg bot'; setAnswer(pending, m.text + (m.cut ? '\n\n[The answer was cut short at the length limit.]' : m.lost ? '\n\n[The connection was lost before the answer was finished. Say "go on" to get the rest.]' : '')); }
     else if (pending) { pending.remove(); addMsg(m.stopped ? 'Stopped.' : 'No answer came back. Try again.', 'err'); }
     if (pending && m.text) answerButtons(pending);
     pending = null; setBusy(false); follow();
@@ -255,7 +255,8 @@ const nameOf = (id) => (current.saved || []).concat(services).find((s) => s.id =
 function showKey(s) {
   current = s; hasKey = !!s.hasKey; ready = true;
   if (hasKey && statusEl.dataset.s === 'approval') setStatus('ready');
-  keyState(hasKey ? 'You are all set. TorinAI is using your ' + nameOf(s.service) + ' key' + (s.encrypted ? '.' : ', for this session only (Windows encryption is not available).') : 'No key yet.', hasKey ? 'good' : '');
+  keyState(hasKey ? 'You are all set. TorinAI is using your ' + nameOf(s.service) + ' key' + (s.encrypted ? '.' : ', for this session only (Windows encryption is not available).') : s.locked && s.locked.length ? '' : 'No key yet.', hasKey ? 'good' : s.locked && s.locked.length ? 'bad' : '');
+  if (s.locked && s.locked.length) $('keystate').textContent += (hasKey ? ' ' : '') + 'Windows can no longer unlock your saved ' + s.locked.join(' and ') + ' key. This happens after a new PC or a new Windows account. Paste it again.';
   const using = $('using'); using.textContent = ''; for (const k of s.saved || []) option(using, k.id, k.name); using.value = s.service; $('usingrow').hidden = (s.saved || []).length < 2;
   $('delkey').hidden = !hasKey; $('startchat').hidden = true;
   fillModels([]); if (work && body.dataset.view === 'settings') loadModels();

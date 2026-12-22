@@ -53,7 +53,7 @@ function createClips({ dir, safe, board, picture, on, setting, changed = () => {
   const OPS = {
     list: () => ({ watching: !!timer, items: load().map(short) }),
     get: ({ id }) => { const c = find(id); return { ...short(c), text: c.text, html: c.html, png: c.png }; },
-    copy: async ({ id, plain }) => { const c = find(id); await board.put(c.kind === 'image' ? { png: Buffer.from(c.png, 'base64') } : { text: c.text, html: plain ? '' : c.html }); if (c.kind !== 'image') last = { key: 't' + c.text }; else await tick(true); return {}; },
+    copy: async ({ id, plain }) => { const c = find(id), used = () => { throw new Error('Another program is using the clipboard. Try again.'); }; await board.put(c.kind === 'image' ? { png: Buffer.from(c.png, 'base64') } : { text: c.text, html: plain ? '' : c.html }).catch(used); if (c.kind !== 'image') last = { key: 't' + c.text }; else await tick(true); return {}; },
     pin: ({ id, on: yes, name }) => { const c = find(id); c.pin = yes === true; c.name = label(name) || c.name; save(); changed(); return {}; },
     group: ({ id, group, on: yes }) => { const c = find(id), g = label(group); if (!g) throw new Error('Give the collection a name.'); c.groups = c.groups.filter((x) => x !== g); if (yes === true) c.groups.push(g); save(); changed(); return {}; },
     'drop-group': ({ group }) => { for (const c of load()) c.groups = c.groups.filter((x) => x !== group); trim(); save(); changed(); return {}; },

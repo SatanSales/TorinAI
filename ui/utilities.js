@@ -77,7 +77,8 @@
     const top = button('', () => openOne(d.id), 'utop'), ic = el('span', 'uicon'), names = el('span', 'unames'), t = el('span', 'utitle'), pre = el('div', 'upre'), foot = el('div', 'ufoot'); ic.appendChild(icon(d.icon)); names.append(t, el('span', 'usub', d.about)); top.append(ic, names); top.setAttribute('aria-label', 'Open ' + d.name);
     pre.onclick = () => openOne(d.id);
     foot.append(el('span', '', !s.on ? 'Switched off' : d.place ? PLACE[d.place] : ago(s.at)));
-    foot.append(tab === 'all' ? button(s.pinned ? 'On dashboard ✓' : 'Add to dashboard', async () => { await set(d.id, { pinned: !get(d.id).pinned, on: true }); draw(); }, 'upin') : button('Settings', () => openOne(d.id, true), 'uset'));
+    const there = () => get(d.id).pinned && get(d.id).on; // a switched-off utility is not on the dashboard, whatever was chosen before
+    foot.append(tab === 'all' ? button(there() ? 'On dashboard ✓' : 'Add to dashboard', async () => { await set(d.id, { pinned: !there(), on: true }); draw(); }, 'upin') : button('Settings', () => openOne(d.id, true), 'uset'));
     c.append(top, pre, foot);
     requestAnimationFrame(() => { if (!c.isConnected) return; letters(t, d.name, { size: 11, scale: 2 }); if (s.on) { const end = d.preview(pre, me(d.id)); if (typeof end === 'function') ends.push(end); } });
     return c;

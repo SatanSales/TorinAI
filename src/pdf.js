@@ -124,11 +124,12 @@ class Writer {
     if (v instanceof Map) return new Map([...v].map(([k, x]) => [k, this.copy(doc, x, whole)]));
     return v;
   }
-  finish() {
-    while (this.todo.length) {
+  finish() { while (this.todo.length) this.step(); }
+  // the same work with short pauses, so the windows of TorinAI keep moving while big pictures are made smaller
+  async finishGently() { let t = Date.now(); while (this.todo.length) { this.step(); if (Date.now() - t > 20) { await new Promise((r) => setImmediate(r)); t = Date.now(); } } }
+  step() {
       const [doc, n, t, whole] = this.todo.pop();
       if (t instanceof Stream) { const s = (this.change && this.change(doc, t)) || t, d = new Map([...s.dict].filter(([k]) => k !== 'Length')); this.out[n] = new Stream(this.copy(doc, d, whole), s.data); } else this.out[n] = this.copy(doc, t, whole);
-    }
   }
   write(root, small) {
     this.finish(); const info = this.add(new Map([['Producer', R('(TorinAI)')]])), parts = [Buffer.from('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n', 'latin1')], at = []; let pos = parts[0].length; const put = (b) => { parts.push(b); pos += b.length; };
@@ -167,7 +168,7 @@ function build(parts) {
 }
 
 // the same document, packed tighter. shrink({ jpeg | rgb | gray, w, h }) -> { jpeg, w, h } or null decides about each picture
-function squeeze(doc, shrink) {
+async function squeeze(doc, shrink) {
   const w = new Writer((d, s) => {
     const x = s.dict, f = d.filters(x).map((y) => y[0]);
     if (isName(x.get('Subtype'), 'Image') && shrink && s.data.length > 20000 && !x.has('Decode') && !x.has('Mask') && num(d.val(x.get('BitsPerComponent'))) === 8) {
@@ -180,7 +181,7 @@ function squeeze(doc, shrink) {
     if (!f.length && s.data.length > 60) { const z = zlib.deflateSync(s.data, { level: 9 }); if (z.length < s.data.length) { const m = new Map(x); m.set('Filter', N('FlateDecode')); m.delete('DecodeParms'); return new Stream(m, z); } }
     return s;
   });
-  return w.write(w.copy(doc, doc.trailer.get('Root'), true), true);
+  const root = w.copy(doc, doc.trailer.get('Root'), true); await w.finishGently(); return w.write(root, true);
 }
 // pictures (JPEG) -> one page each
 function fromPictures(list) {

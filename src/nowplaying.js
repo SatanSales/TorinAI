@@ -27,7 +27,7 @@ function createNowPlaying({ onState, start = () => spawn(SHELL, ['-NoProfile', '
   let p = null, wanted = false, falls = 0;
   function open() {
     if (p) return;
-    let me; try { me = start(); } catch { return onState({ off: true }); }
+    const born = Date.now(); let me; try { me = start(); } catch { return onState({ off: true }); }
     p = me; let buf = '', artOf = '', art = '';
     me.stdout.setEncoding('utf8');
     me.stdout.on('data', (d) => {
@@ -39,7 +39,7 @@ function createNowPlaying({ onState, start = () => spawn(SHELL, ['-NoProfile', '
       }
     });
     me.stdin.on('error', () => {});
-    const gone = () => { if (p !== me) return; p = null; if (!wanted) return; if (++falls < 3) setTimeout(() => { if (wanted) open(); }, 2000); else onState({ off: true }); };
+    const gone = () => { if (p !== me) return; p = null; if (!wanted) return; if (Date.now() - born > 60000) falls = 0; /* it worked for a while, so try again from the start */ if (++falls < 3) setTimeout(() => { if (wanted) open(); }, 2000); else onState({ off: true }); };
     me.on('error', gone); me.on('exit', gone);
   }
   return {

@@ -53,7 +53,8 @@ test('files are touched in two places: the settings file, and the encrypted vaul
   assert.deepStrictEqual(users, ['src/files.js', 'src/store.js', 'src/vault.js']);
   const h = rd('src/vault.js'); assert.ok(!/unlink|rm\(|rmdir|copyFile|readdir/.test(h) && (h.match(/writeFileSync\(/g) || []).length === 1 && /writeFileSync\(file \+ '\.new', safe\.encryptString\(/.test(h), 'chats are only ever written encrypted');
   const s = rd('src/store.js');
-  assert.ok(/readFileSync\(file/.test(s) && /writeFileSync\(file/.test(s) && !/readdir|unlink|rm\(|rmdir|copyFile|rename/.test(s));
+  // every touch of the disk in store.js, exactly: read it, write next to it, swap it in, keep one copy, set a damaged one aside
+  assert.deepStrictEqual([...s.matchAll(/fs\.(\w+)\(([^,)]*(?:, (?:file \+ '\.bak'|file))?)/g)].map((m) => m[1] + ' ' + m[2]).sort(), ["copyFileSync file, file + '.bak'", 'existsSync file', 'mkdirSync dir', 'readFileSync f', 'renameSync file', "renameSync file + '.new', file", "writeFileSync file + '.new'"]);
   assert.deepStrictEqual([...s.matchAll(/^ {2}(\w+): \(v\) =>/gm)].map((m) => m[1]).sort(), ['autoUpdate', 'barAnchor', 'customUrl', 'keyEnc', 'keyring', 'model', 'models', 'myLimit', 'saveChats', 'service', 'theme', 'uiMode', 'usage', 'workBounds']);
 });
 test('the only network code is gemini.js and guide.js; each key goes only to its own service, in a header', () => {

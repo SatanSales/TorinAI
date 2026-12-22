@@ -25,7 +25,7 @@ const { createUpdates } = require('./updates');
 const ROOT = path.join(__dirname, '..');
 const UI_FILE = path.join(ROOT, 'ui', 'bar.html');
 const UI_URL = pathToFileURL(UI_FILE).href;
-const { LIVE, PROVIDERS, byId, detect, cleanUrl, pickModel, okModel, voiceService, backupFor } = require('./providers');
+const { LIVE, PROVIDERS, byId, detect, tidyKey, cleanUrl, pickModel, okModel, voiceService, backupFor } = require('./providers');
 const KEY_PAGE = byId('gemini').page;
 const BAR_W = 906, BAR_H = 410;
 const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
@@ -67,7 +67,7 @@ function createApp(options = {}) {
   const fromChat = (m) => {
     if (m.state === 'done' && m.text) { note('bot', m.text); tried = []; keep(); }
     if (m.state === 'fresh') { said = []; current = chats.newId(); send('chats', chatList()); }
-    if (m.state === 'error' && ['quota', 'busy', 'credit', 'key', 'model'].includes(m.kind)) { const b = backupFor(savedIds(), [...tried, active()]); if (b) m = { ...m, backup: b.cost === 'paid' ? 'paid' : 'free' }; }
+    if (m.state === 'error' && ['quota', 'busy', 'credit', 'key', 'model', 'long'].includes(m.kind)) { const b = backupFor(savedIds(), [...tried, active()]); if (b) m = { ...m, backup: b.cost === 'paid' ? 'paid' : 'free' }; }
     send('chat', m);
   };
   const savedIds = () => PROVIDERS.filter((p) => keys.has(p.id)).map((p) => p.id);
@@ -108,7 +108,7 @@ function createApp(options = {}) {
   const active = () => { const s = store.get().service; return keys.has(s) ? s : (PROVIDERS.find((p) => keys.has(p.id)) || { id: s }).id; };
   const modelOf = (id) => (id === 'gemini' ? store.get().model || DEFAULT_MODEL : (store.get().models || {})[id] || byId(id).model || '');
   const setModel = (id, m) => { if (id === 'gemini') store.set({ model: m }); else if (okModel(m)) store.set({ models: { ...(store.get().models || {}), [id]: m } }); };
-  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(active()), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
+  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(active()), locked: keys.locked().map((id) => byId(id).name), voice: !!voiceService(savedIds(), active()), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
 
   // ---------- the two TorinAI windows (same interface file, two layouts) ----------
   const uiPrefs = { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, webSecurity: true, webviewTag: false, spellcheck: false };
@@ -165,7 +165,7 @@ function createApp(options = {}) {
   const counted = { record: (x) => { usage.record(x); send('usage', usage.snapshot()); }, dayLimitHit: (x) => { usage.dayLimitHit(x); send('usage', usage.snapshot()); } };
   chat = createGemini({
     usage: counted,
-    getKey: (id) => keys.get(id), getModel: () => store.get().model, getService: () => ({ id: active(), url: store.get().customUrl, model: modelOf(active()) }), emit: fromChat,
+    getKey: (id) => keys.get(id), getModel: () => store.get().model, getService: () => ({ id: active(), url: store.get().customUrl, model: modelOf(active()) }), onModel: (id, m) => { setModel(id, m); send('key', status()); }, emit: fromChat,
     fetchImpl: options.fetchImpl, base: options.testBase, testBase: !!options.testBase,
   });
 
@@ -234,7 +234,7 @@ function createApp(options = {}) {
       updates.start();
       handle('usage-get', () => usage.snapshot());
       handle('key-save', async (p) => {
-        const k = String((p && p.key) || '').trim(), chosen = p && byId(p.service) ? p.service : '';
+        const k = tidyKey(p && p.key), chosen = p && byId(p.service) ? p.service : '';
         if (k.length < 8 || k.length > 400 || /\s/.test(k)) return { ok: false, error: 'That does not look like a key. Copy the whole key and paste it again.' };
         const id = chosen || detect(k);
         if (!id) return { ok: false, ask: true, error: 'Several services use keys that look like this one. Choose the service it came from in the list above, then press Check and save again.' };
