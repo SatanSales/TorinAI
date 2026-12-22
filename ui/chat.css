@@ -78,10 +78,10 @@ body.work:not(.desk) #audiop h4 { padding-top: 52px; }
 #audiop.still .astate svg { opacity: .4; }
 #audiop .avol { display: flex; align-items: center; gap: 12px; margin-top: 12px; } #audiop .avol svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 #audiop .agate { display: none; }
-body.desk #audiop { --ink: #f27a3d; background: linear-gradient(#1f100fe6, #2a100eb8 55%, #5a140a66); }
+body.desk #audiop { --ink: #f27a3d; background: linear-gradient(#1c100ff2, #25100ff0 45%, #481210f0 82%); }
 body.desk #audiop h4 { background: #f01a08; border-bottom: 2px solid #ff5a2b; padding: 6px 8px 6px 12px; } body.desk #audiop h4 .aname { color: #ffa066; } body.desk #audiop h4 button { background: #d9542b; border: 1px solid #ff8a55; border-radius: 2px; color: #ffc9a3; }
-body.desk #audiop .agate { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: min(38%, 320px); pointer-events: none; background: radial-gradient(60% 55% at 50% 62%, #ff5a1f88, transparent 75%), radial-gradient(50% 40% at 12% 90%, #ff3a1055, transparent), radial-gradient(50% 40% at 88% 80%, #ff3a1055, transparent); -webkit-mask-image: linear-gradient(transparent, #000 35%); }
-body.desk #audiop .agate svg { position: absolute; left: 14%; width: 72%; bottom: 0; height: 88%; fill: #250806e6; stroke: none; filter: blur(2.5px); }
+/* the glowing gate, from the owner's picture */
+body.desk #audiop .agate { display: block; position: absolute; left: 0; right: 0; bottom: 0; aspect-ratio: 676 / 440; pointer-events: none; background: url('../assets/gate.png') bottom / 100% 100% no-repeat; -webkit-mask-image: linear-gradient(transparent, #000 22%); }
 @media (max-height: 700px) { body.desk #audiop .agate { opacity: .5; } }
 .urow { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
 /* saved chats in the side menu */

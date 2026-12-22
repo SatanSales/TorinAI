@@ -36,7 +36,7 @@
   const ctl = make('div', 'actl'), prev = button('aprev', 'Previous', 'M4 5h2v14H4zM20 5v14L8 12z'), play = button('aplay', 'Play', 'M7 4v16l13-8z'), next = button('anext', 'Next', 'M18 5h2v14h-2zM4 5v14l12-7z'); ctl.append(prev, play, next);
   const state = make('div', 'astate'), word = make('b', null, ''); state.append(icon('M3 14h4v7H3zM10 8h4v13h-4zM17 12h4v9h-4z'), word);
   const volume = make('div', 'avol'), vol = slider('avolume', 'Volume of this PC', 100); volume.title = 'Volume of this PC'; volume.append(icon('M3 9v6h4l6 5V4L7 9zM16 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12'), vol);
-  const gate = make('div', 'agate'); const g = document.createElementNS(NS, 'svg'), gp = document.createElementNS(NS, 'path'); g.setAttribute('viewBox', '0 0 200 160'); g.setAttribute('aria-hidden', 'true'); gp.setAttribute('d', 'M8 8Q100 34 192 8L184 30Q100 44 16 30ZM24 54H176V64H24ZM48 36H62L58 160H42ZM138 36H152L158 160H142ZM92 38H108V56H92Z'); g.appendChild(gp); gate.appendChild(g);
+  const gate = make('div', 'agate');
   inner.append(title, artist, row, seek, times, ctl, state, volume); panel.append(head, inner, gate); rail.append(panel);
 
   // ---------- showing what is playing ----------
