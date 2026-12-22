@@ -87,7 +87,7 @@ Nothing the AI writes can reach a program, a file or the screen. One child proce
 - Not yet confirmed by the owner: animated backgrounds (tested in the window checks only).
 - Installer and releases: raise `version` in `package.json` and push to `main`. `.github/workflows/installer.yml` then tests, builds `TorinAI-Setup.exe`, installs a pretend old version on GitHub's computer and checks that it updates itself, and only then publishes the release. The same version again releases nothing. Everyone with an installed copy gets what is released, so test first.
 - Updates: `src/updates.js` (electron-updater, pinned) looks 20 seconds after the start and every 6 hours, checks the SHA-512 and installs on quit. It reads releases without signing in, so it works only if the releases can be read by anyone; from a private repository it finds nothing. NEVER put a GitHub token in the app. The files are not signed, so whoever can push to `main` can change what is installed.
-- The installer cannot be built on the owner's PC, because Smart App Control blocks an unsigned step.
+- The installer was built on the owner's PC on 2026-12-21 (`npm run dist` after `npm install`). Smart App Control blocked that step earlier, so it may do so again.
 - Unsigned: Windows shows a warning on other PCs, and a PC with Smart App Control on may refuse it.
 - Voice typing has not been used with a real voice and a real key yet.
 - Only the Google key has been used for real. The other services were checked with a stand-in server, and their addresses answered a made-up key as expected.
