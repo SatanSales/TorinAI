@@ -4,7 +4,7 @@
 // do with buttons: dictate, control the music (nowplaying.js), talk to it on a voice call, and start a Live guide call in which the AI sees one window they picked and can put a mark
 // on the screen (guide.js, marks.js). No web pages are loaded. The only network traffic is gemini.js and guide.js, which talk to the AI service the person has a key for,
 // and updates.js, which fetches new versions of TorinAI.
-const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, Notification, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { createStore } = require('./store');
@@ -200,8 +200,15 @@ function createApp(options = {}) {
     along: (text) => (quiet ? null : agent.memory.along(text)), fetchImpl: options.fetchImpl, base: options.testBase, testBase: !!options.testBase,
   });
 
+  // a Windows notification, only when no window of TorinAI is in front; a click on it opens the page it is about. In the app it is shown as a line too
+  function tell({ title, body, view, id }) {
+    const front = ui().some((w) => w.isVisible() && w.isFocused()); send('planner', { alert: { title, body, view, id } }); if (front) return;
+    if (options.notify) return options.notify({ title, body, open: () => setLayout('work', view) }); if (!Notification.isSupported()) return; const n = new Notification({ title, body, icon: iconPath() }); shownNotes.add(n); n.on('click', () => setLayout('work', view)); for (const e of ['click', 'close', 'failed']) n.on(e, () => shownNotes.delete(n)); n.show();
+  }
+  const shownNotes = new Set(); // kept until they close, or the click would get lost
+
   // tasks: the AI may ask for a few fixed tools the person switched on. The rules are in permissions.js and broker.js, not in the AI
-  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn, room: () => Math.min(120000, chat.room()), ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), net: options.net || createNet(), searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s), remembered: () => memoryNow() });
+  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn, room: () => Math.min(120000, chat.room()), ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), net: options.net || createNet(), searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s), remembered: () => memoryNow(), planned: (s) => send('planner', { now: s }), notify: tell, tick: options.tick, homes: ['home', 'exe'].map((x) => { try { return x === 'exe' ? path.dirname(app.getPath('exe')) : ''; } catch { return ''; } }).concat([process.env.SystemRoot, process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramData, app.getPath('appData')]) });
 
   const updates = createUpdates({ installed: options.installed !== undefined ? options.installed : app.isPackaged, load: options.updater, auto: () => store.get().autoUpdate, tell: (u) => send('update', u), first: options.updateFirst });
 
@@ -217,7 +224,9 @@ function createApp(options = {}) {
         if (chat.isBusy()) return send('chat', { state: 'busy' });
         const text = String(p.text || '').slice(0, 8000), images = Array.isArray(p.images) ? p.images.slice(0, 4) : [];
         if (p.again && said.length && said[said.length - 1].kind === 'user') said.pop(); // the same question once more
+        const wish = !p.again && !images.length ? agent.plan.heard(text) : null;
         note('user', text || '(picture)'); send('chat', { state: 'user', text: text || '(picture)', images });
+        if (wish) { last = { text, images }; send('chat', { state: 'aside' }); send('planner', { ask: wish }); return; } // "remind me to ..." is answered here, without the AI
         typed = text; if (!p.again) { const r = agent.memory.asked(text, current); if (r) send('memory', { ask: r }); }
         last = { text, images }; chat.ask(text, images);
       });
@@ -244,14 +253,19 @@ function createApp(options = {}) {
         if (op === 'chat') { quiet = a.on !== true; if (said.some((x) => x.kind === 'bot')) keep(); memoryNow(); return { ok: true }; }
         const r = await agent.memory.run(op, a); if (op === 'answer' && !r.offer) send('memory', { closed: String(a.id), saved: r.saved === true, error: r.error || '' }); return r;
       });
-      tools.clip.sync();
+      // the Planner: what the person presses there. The AI has no way in here
+      handle('planner', async (p) => {
+        const op = p && String(p.op), a = p && p.args; if (op && op.startsWith('sort-')) return agent.sorter.run(op.slice(5), a);
+        const r = await agent.plan.run(op, a, op === 'job-save' && a && Array.isArray(a.docs) ? agent.docsOf(a.docs) : undefined); if (op === 'reminder-save' && r.ok && a.chat === true) { note('bot', 'Reminder saved: ' + String(a.text).slice(0, 300) + ' (' + r.words + ')'); keep(); } return r;
+      });
+      agent.plan.start(); tools.clip.sync();
       handle('transcribe', async (wav) => {
         if (!utils.can('voice', 'microphone')) return { ok: false, error: 'Voice typing is not allowed yet. Press the microphone button to allow it.' };
         const p = voiceService(savedIds(), active());
         if (!p) return { ok: false, setup: true, error: 'Voice typing needs a key from a service that understands speech. The free Google key in Settings can do it.' };
         return chat.transcribe(wav, p, keys.get(p.id));
       });
-      on('layout', (n, v) => setLayout(n === 'work' ? 'work' : 'compact', n === 'work' && ['settings', 'guide', 'tasks', 'security', 'memory'].includes(v) ? v : undefined));
+      on('layout', (n, v) => setLayout(n === 'work' ? 'work' : 'compact', n === 'work' && ['settings', 'guide', 'tasks', 'security', 'memory', 'planner', 'skills'].includes(v) ? v : undefined));
       on('hide', () => { if (bar && bar.isVisible() && !guide.active()) bar.hide(); }); // the strip of a running call always stays in sight
       handle('call-start', () => call());
       on('guide-in', (p) => {

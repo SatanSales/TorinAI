@@ -34,7 +34,7 @@ test('taking back is one step, is kept, and a lower level takes the tools above 
 });
 test('every capability says what it reaches, does, risks and where it runs; the warnings make no promises and no numbers', () => {
   for (const t of C.TOOLS) for (const k of ['name', 'access', 'act', 'data', 'runs', 'harm', 'sandbox']) assert.ok(t[k], t.id + ' ' + k);
-  assert.deepStrictEqual(C.TOOLS.filter((t) => t.effect === 'changes').map((t) => [t.level, !!t.danger, !!t.tick]), [['advanced', true, true]]);
+  assert.deepStrictEqual(C.TOOLS.filter((t) => t.effect === 'changes').map((t) => [t.id, t.level, !!t.danger, !!t.tick]), [['entry', 'restricted', false, false], ['save', 'advanced', true, true]], 'an entry goes only into the list of TorinAI itself; a file on the PC needs the highest level');
   const all = JSON.stringify([C.WARNING, C.INJECTION, C.LEVELS]); assert.ok(!/\d+ ?%|percent|100 ?%|completely safe|cannot be hacked/i.test(all)); for (const w of ['document, website, email', 'cannot reliably tell', 'saved keys', 'change or delete data', 'do not guarantee safety', 'does not make flaws impossible']) assert.ok(all.includes(w), w);
 });
 test('the gatekeeper refuses unknown tools, tools not allowed, wrong arguments and repeats, and writes it down', async () => {

@@ -17,14 +17,14 @@ function fits(shape, v) {
   return '';
 }
 
-function createBroker({ perms, audit, tools, changed = () => {}, now = Date.now, wait = ANSWER, arm = ARM }) {
+function createBroker({ perms, audit, tools, changed = () => {}, opened = () => {}, now = Date.now, wait = ANSWER, arm = ARM }) {
   const open = new Map(), spent = new Map(); // questions waiting for the person; how long each task has waited for answers
   const show = (q) => ({ id: q.id, task: q.task, tool: q.tool, title: q.title, what: q.what, place: q.place, read: q.read, at: q.at, until: q.until });
   function ask(task, tool, title, more, signal) {
     return new Promise((done) => {
       const id = crypto.randomUUID(), q = { id, task: task.id, tool, title, what: more.what || '', place: more.place || '', read: [...task.read], at: now(), until: now() + wait };
       const end = (v) => { if (!open.delete(id)) return; spent.set(task.id, (spent.get(task.id) || 0) + now() - q.at); clearTimeout(t); signal.removeEventListener('abort', gone); done(v); changed(); }, gone = () => end('stopped'), t = setTimeout(() => end('late'), wait);
-      q.end = end; open.set(id, q); if (signal.aborted) return gone(); signal.addEventListener('abort', gone, { once: true }); changed();
+      q.end = end; open.set(id, q); if (signal.aborted) return gone(); signal.addEventListener('abort', gone, { once: true }); changed(); opened(q);
     });
   }
   const refuse = (task, name, why) => { audit.add('refused', name + ': ' + why, task.id); return { state: 'refused', text: 'Refused: ' + why }; };

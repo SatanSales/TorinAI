@@ -14,7 +14,7 @@
     const close = () => { document.removeEventListener('keydown', keys, true); back.remove(); if (was && was.focus && was.isConnected) was.focus(); };
     const d = { box, close, no: close }; const keys = (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); d.no(); }
-      if (e.key === 'Tab') { const f = [...box.querySelectorAll('button:not(:disabled), input, pre')], i = f.indexOf(document.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i + 1) % f.length; e.preventDefault(); if (f[n]) f[n].focus(); }
+      if (e.key === 'Tab') { const f = [...box.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea, select, pre')], i = f.indexOf(document.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i + 1) % f.length; e.preventDefault(); if (f[n]) f[n].focus(); }
     };
     document.addEventListener('keydown', keys, true); back.appendChild(box); card.appendChild(back); fill(box, d); return d;
   }
@@ -38,12 +38,12 @@
   // ---------- the page ----------
   const page = el('div', 'apage'); page.id = 'tasks'; $('view').appendChild(page);
   const STATES = { running: 'Working', paused: 'Paused', stopped: 'Stopped', done: 'Finished' }, STEP = { done: 'Done', running: 'Working', waiting: 'Waiting', refused: 'Refused', declined: 'You said no', failed: 'Did not work', unknown: 'Unknown', undone: 'Undone' };
-  const head = el('h2'), can = el('div', 'acan'), form = el('div', 'aform'), goal = el('textarea'), files = el('div', 'afiles'), tick = el('label', 'tick'), first = el('input'), note = el('p', 'dim'), list = el('div', 'alist'); let docs = [], open = new Set(), sure = '';
-  goal.id = 'goal'; goal.rows = 3; goal.maxLength = 4000; goal.placeholder = 'For example: Read the document I added and list every date in it, with how many days are left.'; const lab = el('label', 'alabel', 'What should TorinAI do?'); lab.htmlFor = 'goal'; first.type = 'checkbox'; first.checked = true; tick.append(first, document.createTextNode(' Show me the plan first')); note.setAttribute('role', 'status');
-  const start = button('Start', async () => { note.textContent = ''; const r = await run('start', { goal: goal.value, docs: docs.map((d) => d.id), planFirst: first.checked }); if (r.error) { note.textContent = r.error; return; } goal.value = ''; docs = []; drawDocs(); open = new Set([r.id]); draw(); }, 'on'); start.id = 'taskstart';
+  const head = el('h2'), can = el('div', 'acan'), form = el('div', 'aform'), goal = el('textarea'), files = el('div', 'afiles'), tick = el('label', 'tick'), first = el('input'), goes = el('select'), note = el('p', 'dim'), list = el('div', 'alist'); let docs = [], open = new Set(), sure = '';
+  goal.id = 'goal'; goal.rows = 3; goal.maxLength = 4000; goal.placeholder = 'For example: Read the document I added and list every date in it, with how many days are left.'; const lab = el('label', 'alabel', 'What should TorinAI do?'); lab.htmlFor = 'goal'; first.type = 'checkbox'; first.checked = true; tick.append(first, document.createTextNode(' Show me the plan first')); note.setAttribute('role', 'status'); goes.id = 'taskgoes'; goes.setAttribute('aria-label', 'When it reaches a limit'); goes.title = 'A task works for at most 10 minutes, 12 steps and 20 requests at a time'; for (const [k, t] of [[0, 'Pause at a limit'], [1, 'Go on once'], [3, 'Go on up to 3 times'], [10, 'Go on up to 10 times']]) { const o = el('option', '', t); o.value = k; goes.appendChild(o); }
+  const start = button('Start', async () => { note.textContent = ''; const r = await run('start', { goal: goal.value, docs: docs.map((d) => d.id), planFirst: first.checked, goes: +goes.value }); if (r.error) { note.textContent = r.error; return; } goal.value = ''; docs = []; drawDocs(); open = new Set([r.id]); draw(); }, 'on'); start.id = 'taskstart';
   const add = button('Add documents', async () => { const r = await run('pick'); if (r.docs) { docs = [...docs, ...r.docs].slice(0, 50); drawDocs(); } }); add.id = 'taskdocs';
   function drawDocs() { files.textContent = ''; for (const d of docs) { const b = button(d.name + ' ×', () => { docs = docs.filter((x) => x !== d); drawDocs(); }, 'achip'); b.title = 'Take it out of the task'; files.appendChild(b); } if (docs.length && !state.tools.find((t) => t.id === 'documents').on) files.appendChild(el('p', 'awarn', 'Reading documents is switched off, so the task will only see the names. You can allow it under Security & Permissions.')); }
-  const row = el('div', 'rowb'); row.append(add, tick, start); form.append(lab, goal, files, row, note); page.append(head, can, form, list);
+  const row = el('div', 'rowb'); row.append(add, tick, goes, start); form.append(lab, goal, files, row, note); page.append(head, can, form, list);
   goal.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) start.click(); });
   function drawSteps(t) {
     const ol = el('ol', 'asteps');
@@ -69,7 +69,7 @@
     const ol = el('ol', 'apages'); for (const p of r.pages) { const li = el('li'), w = el('div'); w.append(el('span', '', (p.doc ? p.n + ': ' : '') + p.title), el('small', '', p.site + (p.date ? ', dated ' + p.date : '') + ', read ' + new Date(p.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) + (p.used ? '' : ', not quoted'))); if (p.doc) { li.className = 'doc'; li.append(w); } else { li.value = p.n; li.append(w, button('Copy address', (x) => copyPlain(p.url, x))); } ol.appendChild(li); } return [...out, el('h4', '', r.pages.every((p) => p.doc) ? 'Documents it quoted' : 'What it read'), ol];
   }
   function drawTask(t) {
-    const d = el('details', 'atask'), sum = el('summary'), box = el('div', 'abody'); d.dataset.id = t.id; d.dataset.s = t.state; d.open = open.has(t.id) || t.id === state.active; sum.append(el('span', 'agoal', t.goal), el('span', 'astate', STATES[t.state] || t.state)); d.append(sum, box); d.ontoggle = () => { if (d.open) open.add(t.id); else open.delete(t.id); };
+    const d = el('details', 'atask'), sum = el('summary'), box = el('div', 'abody'); d.dataset.id = t.id; d.dataset.s = t.state; d.open = open.has(t.id) || t.id === state.active; sum.append(el('span', 'agoal', (t.job ? 'Planned: ' : '') + t.goal), el('span', 'astate', STATES[t.state] || t.state)); d.append(sum, box); d.ontoggle = () => { if (d.open) open.add(t.id); else open.delete(t.id); };
     if (t.plan.length) { const p = el('ol', 'aplan'); for (const s of t.plan) p.appendChild(el('li', '', s)); box.append(el('h4', '', 'Plan'), p); }
     if (t.steps.length) box.append(el('h4', '', 'Steps'), drawSteps(t));
     if (t.state === 'running' && !state.asks.length) box.appendChild(el('p', 'dim', 'Working on the next step…')); if (t.note) box.appendChild(el('p', 'awarn', t.note));
@@ -90,5 +90,5 @@
   window.drawAgent = () => { if (body.dataset.view === 'tasks') { last = ''; drawDocsSafe(); draw(); } if (window.drawSecurity) window.drawSecurity(); };
   const drawDocsSafe = () => { if (state) drawDocs(); };
   window.addEventListener('looked', () => { head.textContent = ''; last = ''; draw(); });
-  window.api.on('view', (v) => { if (['tasks', 'security', 'memory'].includes(v)) setView(v); });
+  window.api.on('view', (v) => { if (['tasks', 'security', 'memory', 'planner', 'skills'].includes(v)) setView(v); });
 })();

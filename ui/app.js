@@ -50,7 +50,7 @@ function copyPlain(text, b) {
 const answerButtons = (el) => actions(el, [['Copy', (b) => copyPlain(el.raw, b), 'Copy this answer'], ['Read aloud', (b) => window.readAloud(el.md.innerText.replace(/^Copy$/gm, ''), b), 'Read this answer aloud']]);
 const goSettings = () => { if (work) setView('settings'); else window.api.layout('work', 'settings'); };
 let lastSent = null; // so "Try again" can send the same thing
-function retry(b) { if (busy || !lastSent) return; b.closest('.act').remove(); setBusy(true); window.api.ask(lastSent.text, lastSent.pics, true); }
+function retry(b) { if (busy || !lastSent) return; b?.closest('.act').remove(); setBusy(true); window.api.ask(lastSent.text, lastSent.pics, true); }
 function otherKey(b) { if (busy || !lastSent) return; window.api.useBackup(); retry(b); }
 
 // ---------- the first thing you see: how to start ----------
@@ -105,6 +105,7 @@ window.api.on('chat', (m) => {
     if (list.length) actions(el, list);
     if (m.kind === 'key') setStatus('approval');
   } else if (m.state === 'moved') { const el = addMsg('Your key could not answer, so another saved key is answering.', 'update'); if (pending) log.insertBefore(el, pending); }
+  else if (m.state === 'aside') { pending?.remove(); pending = null; setBusy(false); } // answered by TorinAI itself
   else if (m.state === 'no-key') { needKey(); }
   else if (m.state === 'fresh') { clearLog(); addMsg('New conversation.', 'fresh'); setBusy(false); }
 });
@@ -212,14 +213,14 @@ if (work) {
   main.append($('head'), view, dockBox);
   rail.classList.add('empty');
   card.append($('side'), main, rail);
-  const TITLES = { chat: 'Conversation', settings: 'Settings', utils: 'Utilities', tasks: 'Tasks', security: 'Security and Permissions', memory: 'Memory' };
+  const TITLES = { chat: 'Conversation', settings: 'Settings', utils: 'Utilities', tasks: 'Tasks', security: 'Security and Permissions', memory: 'Memory', planner: 'Planner', skills: 'Skills' };
   setView = (name) => {
     body.dataset.view = name; applySide();
     $('head').querySelector('h1').textContent = TITLES[name] || 'Conversation';
     document.querySelectorAll('#side [data-view]').forEach((b) => (b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     settings.style.display = name === 'settings' ? 'flex' : 'none';
     welcome(); if (name === 'chat') log.scrollTop = log.scrollHeight; else if (name === 'settings') loadModels();
-    if (window.drawUtilities) window.drawUtilities(); if (window.drawAgent) window.drawAgent(); if (window.drawMemory) window.drawMemory();
+    if (window.drawUtilities) window.drawUtilities(); if (window.drawAgent) window.drawAgent(); if (window.drawMemory) window.drawMemory(); if (window.drawPlanner) window.drawPlanner(); if (window.drawSkills) window.drawSkills();
   };
   document.querySelectorAll('#side [data-view]').forEach((b) => (b.onclick = () => { if (b.dataset.view === 'utils') window.drawUtilities(true); setView(b.dataset.view); }));
   let collapsed = false; try { collapsed = localStorage.getItem('torin-side') === '1'; } catch {}

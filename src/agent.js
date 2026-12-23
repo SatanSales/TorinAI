@@ -10,9 +10,11 @@ const { createKeep } = require('./keep');
 const { createFiles } = require('./files');
 const { createWeb } = require('./web');
 const { createMemory } = require('./memory');
+const { createPlanner } = require('./planner');
+const { createSorter } = require('./sorter');
 const R = require('./report');
 
-function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolder, helper, trash, box, net, searchKey, changed, remembered = () => {} }) {
+function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolder, helper, trash, box, net, searchKey, changed, remembered = () => {}, planned = () => {}, notify = () => {}, tick, homes = [] }) {
   let soon = null; const told = () => { if (!soon) soon = setTimeout(() => { soon = null; changed(state()); }, 60); };
   const audit = createAudit({ dir, safe }), keep = createKeep({ trash });
   const perms = createPermissions({ dir, safe, log: (k, t) => audit.add(k, t), changed: () => { broker.recheck(); told(); } });
@@ -28,9 +30,12 @@ function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolde
   const papers = readerOf(), shelf = readerOf(); // the documents of tasks, and those the person added to the search on the Memory page
   const web = createWeb({ net, box, getKey: searchKey });
   const memory = createMemory({ dir, safe, chats, pickFiles, pickFolder, keep, nameOf: (p) => path.basename(p), may: () => perms.can('memory'), log: (t, kind = 'permission') => audit.add(kind, t), changed: remembered, words: async (d) => { shelf.forget(); return shelf.words(d, new AbortController().signal, 200); } });
-  const tools = createTools({ chats, memory, words: papers.words, box, keep, web, folder: () => perms.folder() });
-  const broker = createBroker({ perms, audit, tools, changed: told });
-  const engine = createEngine({ dir, safe, turn, paper: (d, signal) => papers.words(d, signal, 60), room, broker, perms, audit, tools, changed: told });
+  // the parts below know each other only through these few words
+  const plan = { heard: () => null }; const tools = createTools({ chats, memory, planner: plan, words: papers.words, box, keep, web, folder: () => perms.folder() });
+  const broker = createBroker({ perms, audit, tools, changed: told, opened: (q) => plan.asked(q) });
+  const engine = createEngine({ dir, safe, turn, paper: (d, signal) => papers.words(d, signal, 60), room, broker, perms, audit, tools, budget: { left: () => plan.budget.left(), spend: (n) => plan.budget.spend(n), limit: () => plan.budget.limit() }, ended: (t) => plan.ended(t), changed: told });
+  Object.assign(plan, createPlanner({ dir, safe, now: () => Date.now(), engine: { ...engine, start: (x) => { papers.forget(); return engine.start(x); } }, perms, audit, net, turn, ready, notify, changed: planned, tick }));
+  const tidy = readerOf(), sorter = createSorter({ pickFolder, turn, ready, audit, words: (d, signal, n) => { tidy.forget(); return tidy.words(d, signal, n); }, forbidden: () => [dir, ...homes] });
   const state = () => ({ ...perms.state(), box: box.state(), ready: ready(), tasks: engine.list(), active: engine.active(), asks: broker.pending(), limits: engine.limits });
   const picked = new Map(); let count = 0;
   const OPS = {
@@ -46,7 +51,7 @@ function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolde
     'all-off': () => { engine.stop(); return perms.allOff(); },
     'test-box': async () => { const r = await box.test(); told(); return { ok: r.ok }; },
     async pick() { const l = (await pickFiles({ name: 'Documents', extensions: ['txt', 'md', 'csv', 'json', 'xml', 'html', 'log', 'docx', 'pdf'], many: true })) || []; return { docs: l.slice(0, 50).map((p) => { const id = 'd' + ++count; picked.set(id, p); return { id, name: path.basename(p) }; }) }; },
-    start(a) { if (!ready()) return { error: 'TorinAI needs a key first. Add one in Settings.' }; const docs = (Array.isArray(a.docs) ? a.docs : []).slice(0, 50).map((id) => picked.get(id)).filter(Boolean).map((p) => ({ name: path.basename(p).slice(0, 200), path: p })); papers.forget(); return engine.start({ goal: a.goal, docs, planFirst: a.planFirst !== false }); },
+    start(a) { if (!ready()) return { error: 'TorinAI needs a key first. Add one in Settings.' }; const docs = (Array.isArray(a.docs) ? a.docs : []).slice(0, 50).map((id) => picked.get(id)).filter(Boolean).map((p) => ({ name: path.basename(p).slice(0, 200), path: p })); papers.forget(); return engine.start({ goal: a.goal, docs, planFirst: a.planFirst !== false, goes: a.goes }); },
     stop: (a) => engine.stop(a.id), resume: (a) => { papers.forget(); return engine.resume(a.id); }, remove: (a) => engine.remove(String(a.id)), step: (a) => engine.step(a.id, a.n), undo: (a) => engine.undo(a.id, a.n, keep.undo),
     // a finished research report: its quotes to look at, and saving it where the person says. The person presses these, never the AI
     report(a) { const t = engine.whole(a.id); return t && t.report ? { quotes: t.report.quotes } : { error: 'gone' }; },
@@ -60,7 +65,7 @@ function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolde
   };
   return {
     async run(op, a) { if (!Object.prototype.hasOwnProperty.call(OPS, op)) return { error: 'unknown' }; try { return await OPS[op](a && typeof a === 'object' ? a : {}); } catch { return { error: 'That did not work.' }; } },
-    note: (text) => audit.add('permission', text), stop() { clearTimeout(soon); engine.close(); papers.stop(); shelf.stop(); memory.stop(); changed = () => {}; }, perms, engine, broker, audit, box, web, memory, may: perms.can,
+    note: (text) => audit.add('permission', text), stop() { clearTimeout(soon); engine.close(); papers.stop(); shelf.stop(); tidy.stop(); memory.stop(); plan.stop(); changed = () => {}; }, plan, sorter, docsOf: (l) => (Array.isArray(l) ? l : []).slice(0, 50).map((id) => picked.get(id)).filter(Boolean).map((p) => ({ name: path.basename(p).slice(0, 200), path: p })), perms, engine, broker, audit, box, web, memory, may: perms.can,
   };
 }
 module.exports = { createAgent };

@@ -4,6 +4,7 @@ const path = require('path');
 const { createApp } = require('./main');
 
 app.setName('TorinAI');
+app.setAppUserModelId(app.isPackaged ? require('../package.json').build?.appId || 'local.torinai.chat' : process.execPath); // so that Windows shows TorinAI's notifications
 app.setPath('userData', path.join(app.getPath('appData'), 'TorinAI'));
 if (!app.requestSingleInstanceLock()) {
   app.quit();
