@@ -9,11 +9,11 @@ function cert(names) {
   const tbs = T(0x30, T(0xa0, T(2, Buffer.from([2]))), T(2, Buffer.from([1])), alg, name, T(0x30, time(new Date(Date.now() - 864e5)), time(new Date(Date.now() + 864e5))), name, publicKey.export({ type: 'spki', format: 'der' }), T(0xa3, T(0x30, san, ca)));
   const der = T(0x30, tbs, alg, T(3, Buffer.from([0]), crypto.sign('sha256', tbs, privateKey))); return { key: privateKey.export({ type: 'pkcs8', format: 'pem' }), cert: '-----BEGIN CERTIFICATE-----\n' + der.toString('base64').replace(/.{64}/g, '$&\n') + '\n-----END CERTIFICATE-----\n' };
 }
-const C = cert(['good.example', 'other.example', 'inner.example', 'mixed.example', 'swap.example']);
+const C = cert(['good.example', 'other.example', 'inner.example', 'mixed.example', 'swap.example', 'en.wikipedia.org', 'notwikipedia.org']);
 async function site(answer) {
   const seen = []; const s = https.createServer(C, (q, r) => { seen.push({ host: q.headers.host, url: q.url, headers: q.headers }); answer(q, r); }); await new Promise((r) => s.listen(0, '127.0.0.1', r)); s.unref(); const port = s.address().port; let asked = 0;
   // names lead to "public" 8.8.x.x addresses in the check, and the connection is then made to this PC
-  const book = { 'good.example': ['8.8.8.8'], 'other.example': ['8.8.4.4'], 'inner.example': ['192.168.1.1'], 'mixed.example': ['8.8.8.8', '10.0.0.5'], 'wrong.example': ['8.8.8.8'] };
+  const book = { 'good.example': ['8.8.8.8'], 'other.example': ['8.8.4.4'], 'inner.example': ['192.168.1.1'], 'mixed.example': ['8.8.8.8', '10.0.0.5'], 'wrong.example': ['8.8.8.8'], 'en.wikipedia.org': ['8.8.8.8'], 'notwikipedia.org': ['8.8.8.8'] };
   const looks = []; const lookup = (h, o, cb) => { looks.push(h); if (h === 'swap.example') return cb(null, [{ address: asked++ ? '10.0.0.9' : '8.8.8.8', family: 4 }]); const l = book[h]; if (!l) return cb(new Error('ENOTFOUND')); cb(null, l.map((address) => ({ address, family: 4 }))); };
   // stands in for the internet: an address that passed the check is reached on this PC. The rule itself is the real one
   const net = createNet({ port, ca: C.cert, seconds: 2, lookup: (h, o, cb) => lookup(h, o, (e, l) => cb(e, l && l.map((a) => (isPublic(a.address) ? { address: '127.0.0.1', family: 4, was: a.address } : a)))), allow: (ip) => isPublic(ip) || (ip === '127.0.0.1' && !net.strict) });
@@ -31,6 +31,10 @@ test('a page is fetched without cookies or anything about the person; gzip and b
   const s = await site((q, r) => { const how = q.url === '/br' ? 'br' : 'gzip'; r.writeHead(200, { 'content-type': 'text/html', 'content-encoding': how, 'set-cookie': 'id=1' }); r.end(how === 'br' ? zlib.brotliCompressSync('hello br') : zlib.gzipSync('hello gz')); });
   assert.strictEqual((await s.net.page('https://good.example/')).body.toString(), 'hello gz'); assert.strictEqual((await s.net.page('https://good.example/br')).body.toString(), 'hello br');
   assert.deepStrictEqual(Object.keys(s.seen[1].headers).sort(), ['accept', 'accept-encoding', 'accept-language', 'connection', 'host', 'user-agent']); assert.ok(!/torin|windows|electron|chris/i.test(JSON.stringify(s.seen[1].headers))); s.close();
+});
+test('only Wikipedia, whose rules require it, is told the name of the program; a redirect does not carry it further', async () => {
+  const s = await site((q, r) => { if (q.url === '/away') { r.writeHead(302, { location: 'https://good.example/' }); return r.end(); } r.end('{}'); }); await s.net.ask('https://en.wikipedia.org/w/api.php'); await s.net.page('https://en.wikipedia.org/away'); await s.net.page('https://notwikipedia.org/');
+  const said = s.seen.map((x) => [x.host, x.headers['user-agent']]), W = 'TorinAI/' + require('../package.json').version + ' (https://github.com/SatanSales/TorinAI)'; assert.deepStrictEqual(said.slice(0, 2), [['en.wikipedia.org', W], ['en.wikipedia.org', W]]); assert.deepStrictEqual(said.slice(2).map((x) => x[0]), ['good.example', 'notwikipedia.org']); assert.ok(said.slice(2).every((x) => !/torin|github/i.test(x[1]))); s.close();
 });
 test('names that lead home are refused before anything is sent, also when only one of the addresses does, or when a name changes its mind', async () => {
   const s = await site((q, r) => r.end('secret router page')); for (const h of ['inner.example', 'mixed.example']) await assert.rejects(s.net.page('https://' + h + '/'), /home network/); assert.strictEqual(s.seen.length, 0);

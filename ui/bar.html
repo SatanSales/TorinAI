@@ -68,8 +68,9 @@
     <details class="grp" open id="keygrp"><summary>Your AI key</summary>
       <div class="note">TorinAI needs a key from an AI service, like a password that lets it answer. Keys from almost any service work.</div>
       <ol class="steps">
-        <li><span>No key yet? The easiest free one is from Google.</span> <button id="getkey" type="button">Get a free key (opens Google)</button></li>
-        <li><label>Paste your key <input id="keybox" type="password" autocomplete="off" spellcheck="false" maxlength="400" placeholder="Paste it here"></label></li>
+        <li><span>No key yet? The easiest free one is from Google.</span> <button id="getkey" type="button">Get a free key (opens Google)</button>
+          <span class="also">Want tasks to search the whole web, not only Wikipedia? That key is free too.</span> <button id="getsearch" type="button">Get a free Tavily key (opens Tavily)</button></li>
+        <li><label>Paste your key (either kind) <input id="keybox" type="password" autocomplete="off" spellcheck="false" maxlength="400" placeholder="Paste it here"></label></li>
         <li><button id="savekey" type="button" class="on">Check and save key</button></li>
       </ol>
       <div class="note" id="keystate" role="status"></div>
@@ -85,9 +86,9 @@
         <div class="rowb"><button id="delkey" type="button" class="danger">Remove saved key</button></div>
       </details>
       <details class="more" id="searchmore"><summary>Web search key (optional)</summary>
-        <div class="note">Web research in Tasks works with Wikipedia alone. With a free key from Tavily it can search the whole web. No card is needed. Paste that key in the same box as above.</div>
+        <div class="note">Web research in Tasks works with Wikipedia alone. With a free key from Tavily it can search the whole web. No card is needed. Use the button in step 1, then paste the key in the same box as your AI key.</div>
         <div class="note" id="searchstate" role="status"></div>
-        <div class="rowb"><button id="getsearch" type="button">Get a free search key (opens Tavily)</button><button id="delsearch" type="button" class="danger" hidden>Remove search key</button></div>
+        <div class="rowb"><button id="delsearch" type="button" class="danger" hidden>Remove search key</button></div>
       </details>
       <div class="note">Your messages and pictures go to the service your key is from, and nowhere else. Web research in Tasks, if you allow it, also sends search words and opens web pages. Free services may use them to improve their products, so keep private things out. Services marked "paid" charge the key's owner. Keys are saved encrypted by Windows and never shown again.</div>
     </details>

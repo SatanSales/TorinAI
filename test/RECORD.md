@@ -70,3 +70,7 @@ Found and fixed on the way: the web search key was accepted and then forgotten a
 Not repeated, because their code did not change: `human.js` utils and lab, `harness/call.js`, the voice typing part of `harness/keys.js`. They are due before the next release.
 
 Not tested: everything under "Still owed".
+
+### After Stage 2: Tavily box, name for Wikipedia (2026-12-23)
+
+Small change (`net.js`, one sentence in `capabilities.js`, the key section), so only what belongs to it was run: `net`, `research`, `agent`, `no-capabilities` tests 53 passed, 0 failed; `human.js` research 19 passed, 0 failed; `human.js` chat 86 passed, 0 failed.

@@ -5,6 +5,8 @@ const https = require('https'), dns = require('dns'), tls = require('tls'), net 
 const { promisify } = require('util');
 const SIZE = 3e6, OPENED = 8e6, SECONDS = 20, HOPS = 4;
 const WHO = 'Mozilla/5.0 (compatible; personal research reader)'; // says only that it is a reader; nothing about the person or this PC
+// Wikipedia's rules require a program to give its name and a contact address (the owner agreed, 2026-12-23). Nobody else is told; decided for each connection, so a redirect does not carry it away
+const NAMED = 'TorinAI/' + require('../package.json').version + ' (https://github.com/SatanSales/TorinAI)', who = (host) => (/(^|\.)wikipedia\.org$/.test(host) ? NAMED : WHO);
 const inner = new net.BlockList();
 for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]]) inner.addSubnet(a, n, 'ipv4');
 const outer6 = new net.BlockList(), inner6 = new net.BlockList(); outer6.addSubnet('2000::', 3, 'ipv6'); for (const [a, n] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]]) inner6.addSubnet(a, n, 'ipv6');
@@ -30,7 +32,7 @@ function createNet({ lookup = dns.lookup, port = 443, ca, allow = isPublic, seco
   function once(u, { method = 'GET', headers = {}, body, signal }) {
     return new Promise((done, fail) => {
       const req = https.request({ host: u.hostname, port, path: u.pathname + u.search, method, agent: false, lookup: checked, servername: u.hostname, ca: trust(), minVersion: 'TLSv1.2', signal, maxHeaderSize: 32768,
-        headers: { host: u.hostname, 'user-agent': WHO, accept: 'text/html,application/xhtml+xml,application/json,text/plain;q=0.8', 'accept-language': 'en;q=0.8,*;q=0.5', 'accept-encoding': 'gzip, br', ...headers, ...(body ? { 'content-length': Buffer.byteLength(body) } : {}) } }, (res) => {
+        headers: { host: u.hostname, 'user-agent': who(u.hostname), accept: 'text/html,application/xhtml+xml,application/json,text/plain;q=0.8', 'accept-language': 'en;q=0.8,*;q=0.5', 'accept-encoding': 'gzip, br', ...headers, ...(body ? { 'content-length': Buffer.byteLength(body) } : {}) } }, (res) => {
         const parts = []; let size = 0; if (!allow(String(res.socket.remoteAddress || '').replace(/^::ffff:(?=\d+\.)/, ''))) { req.destroy(new Error('This address leads to this PC or a home network, so it was not opened.')); return; }
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) { res.destroy(); return done({ status: res.statusCode, to: String(res.headers.location).slice(0, 3000) }); }
         res.on('data', (c) => { size += c.length; if (size > SIZE) req.destroy(new Error('This page is too big to read.')); else parts.push(c); }); res.on('error', fail); res.on('aborted', () => fail(new Error('The connection broke off.')));

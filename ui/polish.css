@@ -17,7 +17,7 @@ body.work #settings { gap: 12px; }
 body.work #view > #settings { padding-top: 24px; padding-bottom: 24px; }
 #settings > .rowb:last-child { position: static; background: none; border: 0; padding: 4px 0 0; }
 body.work[data-view="settings"] #dock { display: none; } /* like Utilities: the message box belongs to the chat */
-#keygrp .steps { gap: 14px; } #keygrp .steps li > button { margin-top: 6px; } #keygrp .steps li > span { display: block; font-size: 13.5px; }
+#keygrp .steps { gap: 14px; } #keygrp .steps li > button { margin-top: 6px; } #keygrp .steps li > span { display: block; font-size: 13.5px; } #keygrp .steps li > .also { margin-top: 14px; }
 #keygrp .more > summary { font-size: 13.5px; color: var(--dim); } #keygrp .more > summary:hover { color: var(--text); }
 
 /* answers */
