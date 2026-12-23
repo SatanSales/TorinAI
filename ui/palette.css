@@ -28,10 +28,10 @@
   --lake: url('../assets/scene/gilded-lake.webp'); --street: url('../assets/scene/gilded-bar.webp'); --wordmark: url('../assets/gilded-wordmark.png'); --gate: url('../assets/scene/gilded-audio.webp'); --header: var(--street);
   --fall1: #ffe7a8; --fall2: #c8933a; --fall3: #f2c260; --fall4: #94692a; }
 :root[data-theme="winter"] { --tint: 246; --vivid: 0.66; --lift: 0.08; --shade: 262; --deep: 1.1;
-  --lake: url('../assets/winter-lake.webp'); --street: url('../assets/winter-street.webp'); --wordmark: url('../assets/winter-wordmark.png'); --gate: url('../assets/winter-gate.png'); --header: var(--street);
+  --lake: url('../assets/scene/winter-lake.webp'); --street: url('../assets/scene/winter-bar.webp'); --wordmark: url('../assets/winter-wordmark.png'); --gate: url('../assets/scene/winter-audio.webp'); --header: var(--street);
   --fall1: #ffffff; --fall2: #bcd9ff; --fall3: #e6f2ff; --fall4: #94bdf2; }
 :root[data-theme="emerald"] { --tint: 160; --vivid: 0.72; --lift: 0.06; --shade: 178; --deep: 1.0;
-  --lake: url('../assets/emerald-lake.webp'); --street: url('../assets/emerald-street.webp'); --wordmark: url('../assets/emerald-wordmark.png'); --gate: url('../assets/emerald-gate.png'); --header: var(--street);
+  --lake: url('../assets/scene/emerald-lake.webp'); --street: url('../assets/scene/emerald-bar.webp'); --wordmark: url('../assets/emerald-wordmark.png'); --gate: url('../assets/scene/emerald-audio.webp'); --header: var(--street);
   --fall1: #7dffc0; --fall2: #1fa870; --fall3: #c4ffd9; --fall4: #35d68c; }
 :root:is([data-theme="gilded"], [data-theme="winter"], [data-theme="emerald"]) {
   --k-0f0708a6: oklch(from #0f0708a6 l calc(c * var(--deep)) var(--shade)); --k-0d0809d9: oklch(from #0d0809d9 l calc(c * var(--deep)) var(--shade));

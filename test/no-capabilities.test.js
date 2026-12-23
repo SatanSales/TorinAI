@@ -23,7 +23,7 @@ test('the drawing library is the published three 0.188.0, unchanged, and only th
   assert.ok(/getContext\('2d'\)/.test(a) && /#sam \{[^}]*-webkit-app-region: no-drag/.test(rd('ui/samurai.css')));
   for (const n of ['gate', 'scene', 'sky', 'weather']) assert.ok(!/window\.api|localStorage|innerHTML|https?:|TextureLoader|FileLoader|ImageLoader/.test(rd('ui/space/' + n + '.js')), n + ' only draws');
   assert.ok(/^(\/\/.*\n)+export const GATES = \{\n(  [a-z]+: 'data:image\/png;base64,[A-Za-z0-9+\/=]+',\n)+\};\n$/.test(rd('ui/space/gates.js')), 'the painted gates are pictures and nothing else');
-  for (const t of ['autumn', 'gilded']) for (const p of ['lake', 'audio', 'bar', 'guide', 'files', 'windows', 'clip']) assert.ok(fs.existsSync(path.join(root, 'assets/scene', t + '-' + p + '.webp')), t + '-' + p);
+  for (const t of ['autumn', 'gilded', 'winter', 'emerald']) for (const p of ['lake', 'audio', 'bar', 'guide', 'files', 'windows', 'clip']) assert.ok(fs.existsSync(path.join(root, 'assets/scene', t + '-' + p + '.webp')), t + '-' + p);
 });
 test('no way to run commands, start programs, open files, capture the screen or press keys', () => {
   const banned = /child_process|\bspawn\b|\bexecFile?\b|\bfork\(|require\(['"]os['"]\)|require\(['"]net['"]\)|require\(['"]https?['"]\)|\beval\(|new Function|powershell|cmd\.exe|SendKeys|keybd_event|SendInput|SetCursorPos|mouse_event|\.ps1|bridge\.ps1|clipboard(?!Data)|desktopCapturer|globalShortcut|autoUpdater|\.openPath|showItemInFolder|\bwebUtils\b|getPathForFile|setLoginItemSettings|powerSaveBlocker|protocol\.(handle|register)|\.debugger|WebContentsView|BrowserView|loadURL|webRequest|executeJavaScript|insertCSS|session\.fromPartition/i;
