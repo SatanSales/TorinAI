@@ -51,7 +51,7 @@ function createEngine({ dir, safe, turn, paper, room = () => limits.read, broker
     t.plan = []; return { halt: a === 'no' ? 'You did not want this plan. Write the task again with what should be different.' : a === 'late' ? 'Nobody answered the question about the plan. Press Continue when you are back.' : '' , end: a === 'no' };
   }
   // a task that started by itself asks the daily limit before every request; everything else goes straight to the AI service
-  const think = async (t, x) => { if (t.auto && budget && budget.left() <= 0) return { ok: false, kind: 'daily', text: 'Tasks that start by themselves have used today\'s ' + budget.limit() + ' requests. Press Continue to let it go on now.' }; const a = await turn(x); if (t.auto && budget) budget.spend(a.requests || 0); return a; };
+  const think = async (t, x) => { if (t.auto && budget && budget.left() <= 0) return { ok: false, kind: 'daily', text: 'Tasks that start by themselves have used today\'s ' + budget.limit() + ' requests. Press Continue to let it go on now.' }; const from = now(), a = await turn(x); t.used.ms = (t.used.ms || 0) + now() - from; if (t.auto && budget) budget.spend(a.requests || 0); return a; };
   const weigh = (turns) => turns.reduce((n, x) => n + (x.text || '').length + (x.results || []).reduce((m, y) => m + y.text.length, 0) + (x.calls && x.calls.length ? JSON.stringify(x.calls).length : 0), 0);
   // -> true when the turns are now short enough to go on. The person's own words stay as they are; only the work after them is shortened
   async function shorten(t, signal) {

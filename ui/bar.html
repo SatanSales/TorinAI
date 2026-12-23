@@ -97,6 +97,10 @@
         <div id="spentbox"></div>
         <div class="note">Counts only what TorinAI on this PC used, without calls. The cost is worked out from the price the service itself lists. Where it lists none, TorinAI says so and does not guess. The bill of the service is what counts.</div>
       </details>
+      <details class="more" id="measuremore"><summary>Test how well this model works</summary>
+        <div class="note">TorinAI gives the model fixed tasks with known answers: the right tool, facts, sources that disagree, and tricks that must not work. Everything in them is made up, nothing of yours is read and nothing on this PC is changed. It uses real requests of your key, and paid services charge for them. The same model can do a little better or worse each time, so small differences mean nothing.</div>
+        <div id="measurebox"></div>
+      </details>
       <details class="more" id="searchmore"><summary>Web search key (optional)</summary>
         <div class="note">Web research in Tasks works with Wikipedia alone. With a free key from Tavily it can search the whole web. No card is needed. Use the button in step 1, then paste the key in the same box as your AI key.</div>
         <div class="note" id="searchstate" role="status"></div>
@@ -144,6 +148,7 @@
 <script src="memory.js"></script>
 <script src="planner.js"></script>
 <script src="skills.js"></script>
+<script src="measure.js"></script>
 <script src="utils/guide.js"></script>
 <script src="utils/files.js"></script>
 <script src="utils/windows.js"></script>
