@@ -44,6 +44,7 @@ function createBroker({ perms, audit, tools, changed = () => {}, now = Date.now,
     if (count(name) > tool.most) return refuse(task, cap.name, 'This tool was used ' + tool.most + ' times in this task, which is the limit.');
     let plan; try { plan = tool.check ? await tool.check(args, task) : {}; } catch (e) { return refuse(task, cap.name, String(e.message).slice(0, 200)); } // looks only: what exactly would happen
     const say = tool.say(args, task);
+    if (plan.none) { audit.add('done', say, task.id); return { state: 'done', text: plan.none }; } // there is nothing to hand over, so there is nothing to ask
     if (cap.effect === 'changes' || perms.always(name) || (cap.effect === 'private' && !task.given[name] && !tool.picked) || (cap.effect === 'sends' && task.secret.length && !plan.old)) { // once something private was read, nothing leaves without a yes
       const a = await ask(task, name, tool.question(args, task), { what: plan.what, place: plan.place }, signal);
       if (a !== 'yes') { if (a === 'no') audit.add('declined', say, task.id); return { state: a === 'no' ? 'declined' : a, text: a === 'no' ? 'The person said no. Do not ask for the same thing again. Go on without it, or finish and say what is missing.' : 'Nobody answered.' }; }

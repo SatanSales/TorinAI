@@ -7,7 +7,7 @@ const cleanItem = (i) => (i && (i.kind === 'user' || i.kind === 'bot') && typeof
 function cleanChat(c) {
   if (!c || typeof c.id !== 'string' || !/^[a-z0-9]{6,30}$/.test(c.id) || !Array.isArray(c.items)) return null;
   const items = c.items.map(cleanItem).filter(Boolean).slice(-MAX_ITEMS); if (!items.length) return null;
-  return { id: c.id, at: Number.isFinite(c.at) ? c.at : 0, title: titleOf(c.title || items[0].text), items };
+  return { id: c.id, at: Number.isFinite(c.at) ? c.at : 0, title: titleOf(c.title || items[0].text), items, ...(c.quiet === true ? { quiet: true } : {}) };
 }
 const titleOf = (t) => String(t || 'Chat').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Chat';
 
@@ -19,8 +19,8 @@ function createChats({ dir, safe, now = Date.now }) {
     newId: () => now().toString(36) + Math.random().toString(36).slice(2, 8).padEnd(6, '0'),
     list: () => load().map(({ id, at, title, items }) => ({ id, at, title, find: items.map((i) => i.text).join(' ').slice(0, 20000).toLowerCase() })).sort((a, b) => b.at - a.at),
     get: (id) => load().find((c) => c.id === id) || null,
-    put(id, items) {
-      const old = load().find((c) => c.id === id), c = cleanChat({ id, at: now(), title: old && old.title, items }); if (!c) return;
+    put(id, items, quiet) { // quiet: the person switched memories off for this chat
+      const old = load().find((c) => c.id === id), c = cleanChat({ id, at: now(), title: old && old.title, items, quiet: quiet === true }); if (!c) return;
       chats = [c, ...chats.filter((x) => x.id !== id)].slice(0, MAX_CHATS); vault.later(all);
     },
     remove(id) { load(); chats = chats.filter((c) => c.id !== id); vault.flush(all); },

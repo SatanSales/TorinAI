@@ -95,7 +95,7 @@ window.api.on('chat', (m) => {
   else if (m.state === 'done') {
     if (pending && m.text) { pending.className = 'msg bot'; setAnswer(pending, m.text + (m.cut ? '\n\n[The answer was cut short at the length limit.]' : m.lost ? '\n\n[The connection was lost before the answer was finished. Say "go on" to get the rest.]' : '')); }
     else if (pending) { pending.remove(); addMsg(m.stopped ? 'Stopped.' : 'No answer came back. Try again.', 'err'); }
-    if (pending && m.text) answerButtons(pending);
+    if (pending && m.text) { answerButtons(pending); if (Array.isArray(m.used) && m.used.length) window.usedLine(pending, m.used); }
     pending = null; setBusy(false); follow();
   } else if (m.state === 'error') {
     pending?.remove(); pending = null; const el = addMsg(m.text || 'Something went wrong.', 'err'); setBusy(false);
@@ -211,14 +211,14 @@ if (work) {
   main.append($('head'), view, dockBox);
   rail.classList.add('empty');
   card.append($('side'), main, rail);
-  const TITLES = { chat: 'Conversation', settings: 'Settings', utils: 'Utilities', tasks: 'Tasks', security: 'Security and Permissions' };
+  const TITLES = { chat: 'Conversation', settings: 'Settings', utils: 'Utilities', tasks: 'Tasks', security: 'Security and Permissions', memory: 'Memory' };
   setView = (name) => {
     body.dataset.view = name; applySide();
     $('head').querySelector('h1').textContent = TITLES[name] || 'Conversation';
     document.querySelectorAll('#side [data-view]').forEach((b) => (b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     settings.style.display = name === 'settings' ? 'flex' : 'none';
     welcome(); if (name === 'chat') log.scrollTop = log.scrollHeight; else if (name === 'settings') loadModels();
-    if (window.drawUtilities) window.drawUtilities(); if (window.drawAgent) window.drawAgent();
+    if (window.drawUtilities) window.drawUtilities(); if (window.drawAgent) window.drawAgent(); if (window.drawMemory) window.drawMemory();
   };
   document.querySelectorAll('#side [data-view]').forEach((b) => (b.onclick = () => { if (b.dataset.view === 'utils') window.drawUtilities(true); setView(b.dataset.view); }));
   let collapsed = false; try { collapsed = localStorage.getItem('torin-side') === '1'; } catch {}

@@ -90,5 +90,5 @@
   window.drawAgent = () => { if (body.dataset.view === 'tasks') { last = ''; drawDocsSafe(); draw(); } if (window.drawSecurity) window.drawSecurity(); };
   const drawDocsSafe = () => { if (state) drawDocs(); };
   window.addEventListener('looked', () => { head.textContent = ''; last = ''; draw(); });
-  window.api.on('view', (v) => { if (v === 'tasks' || v === 'security') setView(v); });
+  window.api.on('view', (v) => { if (['tasks', 'security', 'memory'].includes(v)) setView(v); });
 })();

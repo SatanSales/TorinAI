@@ -2,13 +2,14 @@
 // nothing that runs commands, reads files or sees the screen. Tasks (engine.js) use step(), which only carries requests for tools; broker.js decides. The key is sent in a header (never in the web address) and
 // only to that service. What comes back is untrusted text: length-limited and shown with textContent only.
 const { dailyLimit } = require('./usage');
+const { wish } = require('./recall');
 const { byId, readModels, pickModel, authOf, question, piece, toolQuestion, toolAnswer } = require('./providers');
 const HOST = 'generativelanguage.googleapis.com';
 const MODEL_RE = /^[a-z0-9][a-z0-9._-]{2,59}$/;
 const DEFAULT_MODEL = 'gemini-flash-latest';
 const MAX_TEXT = 8000, MAX_IMAGES = 4, MAX_IMAGE_BYTES = 6 * 1024 * 1024, MAX_TOTAL_IMAGE_BYTES = 12 * 1024 * 1024;
 const MAX_HISTORY_MESSAGES = 40, MAX_HISTORY_CHARS = 60000, MAX_ANSWER = 60000;
-const SYSTEM = 'You are TorinAI, a friendly assistant inside a Windows desktop chat window. Your name is TorinAI and you introduce yourself only as TorinAI. Do not name the company, product or model that powers you; if asked, say you are TorinAI and that setup details are on the settings page. You can only chat: you cannot open files, run programs or browse the web, and you must never claim to. You see only the pictures and screenshots the user chose to send. Use short paragraphs. Simple Markdown is shown neatly, so use it where it helps: lists, tables, a few headings in long answers, and fenced code blocks for code. No HTML and no LaTeX. Be clear and concise.';
+const SYSTEM = 'You are TorinAI, a friendly assistant inside a Windows desktop chat window. Your name is TorinAI and you introduce yourself only as TorinAI. Do not name the company, product or model that powers you; if asked, say you are TorinAI and that setup details are on the settings page. You can only chat: you cannot open files, run programs or browse the web, and you must never claim to. You cannot save anything to remember either: when the user asks you to remember something, the window shows them a card with the words and a Save button, so say that they can press Save and never say that it is saved. You see only the pictures and screenshots the user chose to send. Use short paragraphs. Simple Markdown is shown neatly, so use it where it helps: lists, tables, a few headings in long answers, and fenced code blocks for code. No HTML and no LaTeX. Be clear and concise.';
 
 // ---- pictures: only the four common web formats, checked by their first bytes, never trusted by the name the page gives ----
 function sniff(buf) {
@@ -59,7 +60,7 @@ const wait = (ms, signal) => new Promise((resolve, reject) => {
   signal.addEventListener('abort', stop, { once: true });
 });
 
-function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, getModel, getService, onModel, usage, retryDelays = [2000, 5000], quiet = 0 }) {
+function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, getModel, getService, onModel, usage, along, retryDelays = [2000, 5000], quiet = 0 }) {
   // tests may send everything to a stand-in on this PC; nothing else can change where a service lives
   let test = '';
   if (base) {
@@ -108,6 +109,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     // a server that says nothing at all for this long is given up on; every piece that arrives starts the wait again. A program on this PC may need long to load
     const patience = quiet || (/^http:/.test(url) ? 600000 : 180000); let idle = null, silent = false;
     const beat = () => { clearTimeout(idle); idle = setTimeout(() => { silent = true; ctl.abort(); }, patience); };
+    const memo = (along && text && along(text)) || null; let hope = ''; // the memories that fit; they go with this one question and are not kept in the chat
     let answer = '', finish = '', blocked = '', tokens = 0, answered = '';
     let inTok = 0, outTok = 0, broke = false;
     try {
@@ -119,7 +121,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         if (onModel) onModel(p.id, used);
       }
       let plain = false; // the first try asks for extras (less thinking, a token count); a service that refuses them gets a plain question
-      const send = () => { const q = question(p, homeOf(p, url), { model: used, system: SYSTEM, history, plain }); return doFetch(q.url, { method: 'POST', redirect: 'error', signal: ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) }); };
+      const send = () => { const q = question(p, homeOf(p, url), { model: used, system: SYSTEM + (memo ? memo.note : ''), history, plain }); return doFetch(q.url, { method: 'POST', redirect: 'error', signal: ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) }); };
       let res = await send();
       if (res.status === 400 || res.status === 422) {
         const why = await res.clone().text().catch(() => '');
@@ -157,6 +159,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         if (!got.text) return;
         raw += got.text; answer = raw.replace(/^\s*<think>[\s\S]*?(<\/think>\s*|$)/, ''); // some models write their thinking into the answer
         if (answer.length > MAX_ANSWER) answer = answer.slice(0, MAX_ANSWER);
+        if (memo) { const w = wish(answer); answer = w.text; hope = w.wish; }
         if (answer && live()) emit({ state: 'answer', id, text: answer });
       };
       for (;;) {
@@ -165,18 +168,18 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         let i; while ((i = buf.indexOf('\n\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 2); }
       }
       if (buf.trim()) take(buf);
-      if (!live()) return;
+      if (!live()) return; if (!answer && hope) answer = 'I can remember that if you press Save.';
       if (!answer) {
         forget();
         const why = blocked || (/SAFETY|RECITATION|BLOCKLIST|PROHIBITED/.test(finish) ? finish : '');
         return emit({ state: 'error', kind: broke ? 'busy' : 'blocked', text: broke ? 'TorinAI is busy right now. Try again in a moment.' : why ? 'TorinAI cannot answer that one (a safety filter stopped it).' : 'No answer came back. Try again.' });
       }
       history.push({ role: 'model', parts: [{ text: answer }] });
-      emit({ state: 'done', id, text: answer, cut: finish === 'MAX_TOKENS', ...(broke ? { lost: true } : {}) });
+      emit({ state: 'done', id, text: answer, cut: finish === 'MAX_TOKENS', ...(memo ? { used: memo.used, hope } : {}), ...(broke ? { lost: true } : {}) });
     } catch (e) {
       if (!live()) return;
-      if (answer && (silent || !ctl.signal.aborted)) { history.push({ role: 'model', parts: [{ text: answer }] }); return emit({ state: 'done', id, text: answer, lost: true }); } // the words that did come stay
-      if (ctl.signal.aborted && !silent) { if (answer) history.push({ role: 'model', parts: [{ text: answer }] }); else forget(); return emit({ state: 'done', id, text: answer, stopped: true }); }
+      if (answer && (silent || !ctl.signal.aborted)) { history.push({ role: 'model', parts: [{ text: answer }] }); return emit({ state: 'done', id, text: answer, lost: true, ...(memo ? { used: memo.used } : {}) }); } // the words that did come stay
+      if (ctl.signal.aborted && !silent) { if (answer) history.push({ role: 'model', parts: [{ text: answer }] }); else forget(); return emit({ state: 'done', id, text: answer, stopped: true, ...(memo ? { used: memo.used } : {}) }); }
       forget();
       emit({ state: 'error', kind: 'network', text: silent ? 'The answer took too long, so TorinAI stopped waiting. Try again.' : noWay(p) });
     } finally { clearTimeout(idle); if (live()) { busy = false; abort = null; } if (answered && usage) usage.record({ tokens, model: answered }); }

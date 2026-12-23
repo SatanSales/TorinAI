@@ -64,15 +64,18 @@ function createApp(options = {}) {
   const uiContents = () => ui().map((w) => w.webContents);
   const send = (ch, data) => { for (const w of ui()) w.webContents.send(ch, data); };
   const chats = createChats({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage });
-  let said = [], current = chats.newId(), tried = []; // this conversation's words, shown in both windows; tried = services that just could not answer
+  let said = [], current = chats.newId(), tried = [], quiet = false, typed = ''; // this conversation's words, shown in both windows; tried = services that just could not answer; quiet = no memories in this chat
   const chatList = () => ({ list: chats.list(), current, on: store.get().saveChats && chats.available() });
-  const keep = () => { if (store.get().saveChats) { chats.put(current, said); send('chats', chatList()); } };
+  const keep = () => { if (store.get().saveChats) { chats.put(current, said, quiet); send('chats', chatList()); } };
   const note = (kind, text) => { said.push({ kind, text }); if (said.length > 200) said.shift(); };
+  const memoryNow = () => send('memory', { chat: !quiet, count: agent.memory.count() }), afresh = (q) => { quiet = q === true; agent.memory.drop(); memoryNow(); };
   const fromChat = (m) => {
+    const { hope, ...rest } = m; m = rest; // a wish of the AI to remember something: only a question for the person comes of it
     if (m.state === 'done' && m.text) { note('bot', m.text); tried = []; keep(); }
-    if (m.state === 'fresh') { said = []; current = chats.newId(); send('chats', chatList()); }
+    if (m.state === 'fresh') { said = []; current = chats.newId(); send('chats', chatList()); afresh(); }
     if (m.state === 'error' && ['quota', 'busy', 'credit', 'key', 'model', 'long'].includes(m.kind)) { const b = backupFor(savedIds(), [...tried, active()]); if (b) m = { ...m, backup: b.cost === 'paid' ? 'paid' : 'free' }; }
     send('chat', m);
+    if (hope && m.state === 'done') { const r = agent.memory.offer(hope, { via: 'suggested', chat: current, typed }); if (r) send('memory', { ask: r }); }
   };
   const savedIds = () => PROVIDERS.filter((p) => keys.has(p.id)).map((p) => p.id);
   let playing = null; // the last thing heard from Windows, for a window that starts to look later
@@ -183,11 +186,11 @@ function createApp(options = {}) {
   chat = createGemini({
     usage: counted,
     getKey: (id) => keys.get(id), getModel: () => store.get().model, getService: () => ({ id: active(), url: store.get().customUrl, model: modelOf(active()) }), onModel: (id, m) => { setModel(id, m); send('key', status()); }, emit: fromChat,
-    fetchImpl: options.fetchImpl, base: options.testBase, testBase: !!options.testBase,
+    along: (text) => (quiet ? null : agent.memory.along(text)), fetchImpl: options.fetchImpl, base: options.testBase, testBase: !!options.testBase,
   });
 
   // tasks: the AI may ask for a few fixed tools the person switched on. The rules are in permissions.js and broker.js, not in the AI
-  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn: chat.step, ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), net: options.net || createNet(), searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s) });
+  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn: chat.step, ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), net: options.net || createNet(), searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s), remembered: () => memoryNow() });
 
   const updates = createUpdates({ installed: options.installed !== undefined ? options.installed : app.isPackaged, load: options.updater, auto: () => store.get().autoUpdate, tell: (u) => send('update', u), first: options.updateFirst });
 
@@ -204,6 +207,7 @@ function createApp(options = {}) {
         const text = String(p.text || '').slice(0, 8000), images = Array.isArray(p.images) ? p.images.slice(0, 4) : [];
         if (p.again && said.length && said[said.length - 1].kind === 'user') said.pop(); // the same question once more
         note('user', text || '(picture)'); send('chat', { state: 'user', text: text || '(picture)', images });
+        typed = text; if (!p.again) { const r = agent.memory.asked(text, current); if (r) send('memory', { ask: r }); }
         chat.ask(text, images);
       });
       on('new-chat', () => chat.newChat());
@@ -213,7 +217,7 @@ function createApp(options = {}) {
       on('media', function (p) { if (p && p.do === 'off') { watching.delete(this.id); if (!watching.size) media.off(); } else if (!utils.can('audio', 'media')) return; else if (p && p.do === 'on') { if (watching.size && playing) this.send('media', playing); watching.add(this.id); media.on(); } else media.send(p); });
       on('chat-open', (id) => {
         const c = chats.get(id); if (!c || id === current) return;
-        chat.load(c.items); said = c.items.slice(); current = c.id; tried = [];
+        chat.load(c.items); said = c.items.slice(); current = c.id; tried = []; afresh(c.quiet);
         send('chat', { state: 'history', items: said, busy: false }); send('chats', chatList());
       });
       on('chat-delete', (id) => { chats.remove(id); if (id === current) chat.newChat(); else send('chats', chatList()); });
@@ -223,6 +227,12 @@ function createApp(options = {}) {
       handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (p.patch.allow) for (const [k, v] of Object.entries(p.patch.allow)) agent.note((v === true ? 'You allowed ' : 'You took back ') + k + ' for the utility ' + p.id); if (!utils.can('audio', 'media')) media.off(); if (!guide.talking() && !utils.can('guide', 'call')) guide.stop(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
       handle('utility-run', async (p) => { const id = p && Object.prototype.hasOwnProperty.call(tools, p.id) ? p.id : ''; if (!id || !utils.can(id, KNOWN[id][0])) return { error: 'This is not allowed yet. Allow it in the settings of this utility.' }; return tools[id].run(String(p.op), p.args); });
       handle('agent', (p) => agent.run(p && String(p.op), p && p.args));
+      // memories: what the person presses on the Memory page and on the questions in a chat. The AI has no way in here
+      handle('memory', async (p) => {
+        const op = p && String(p.op), a = (p && p.args) || {}; if (op === 'get') return { chat: !quiet, count: agent.memory.count() };
+        if (op === 'chat') { quiet = a.on !== true; if (said.some((x) => x.kind === 'bot')) keep(); memoryNow(); return { ok: true }; }
+        const r = await agent.memory.run(op, a); if (op === 'answer' && !r.offer) send('memory', { closed: String(a.id), saved: r.saved === true, error: r.error || '' }); return r;
+      });
       tools.clip.sync();
       handle('transcribe', async (wav) => {
         if (!utils.can('voice', 'microphone')) return { ok: false, error: 'Voice typing is not allowed yet. Press the microphone button to allow it.' };
@@ -230,7 +240,7 @@ function createApp(options = {}) {
         if (!p) return { ok: false, setup: true, error: 'Voice typing needs a key from a service that understands speech. The free Google key in Settings can do it.' };
         return chat.transcribe(wav, p, keys.get(p.id));
       });
-      on('layout', (n, v) => setLayout(n === 'work' ? 'work' : 'compact', n === 'work' && ['settings', 'guide', 'tasks', 'security'].includes(v) ? v : undefined));
+      on('layout', (n, v) => setLayout(n === 'work' ? 'work' : 'compact', n === 'work' && ['settings', 'guide', 'tasks', 'security', 'memory'].includes(v) ? v : undefined));
       on('hide', () => { if (bar && bar.isVisible() && !guide.active()) bar.hide(); }); // the strip of a running call always stays in sight
       handle('call-start', () => call());
       on('guide-in', (p) => {

@@ -15,6 +15,7 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | `src/capabilities.js`, `permissions.js`, `broker.js`, `audit.js`, `engine.js`, `tools.js`, `keep.js`, `agent.js` | `test/agent.test.js`, `no-capabilities.test.js`; `human.js agent` if the screen can notice it |
 | `src/box.js`, `ui/box.html`, `ui/reader.html`, `ui/report.html`, `ui/format.js` | `harness/box.js`, `no-capabilities.test.js`; `human.js research` for the last three, `chat` for `format.js` |
 | `src/net.js`, `src/web.js`, `src/report.js` | `net`, `research`, `no-capabilities` tests; `human.js research` |
+| `src/memory.js`, `src/recall.js`, `ui/memory.js` | `memory`, `no-capabilities` tests; `human.js memory`. The questions in `test/recall-questions.js` are fixed: do not change them to get a better score |
 | `src/gemini.js`, `src/providers.js` | `gemini`, `providers`, `retry`, `conversation`, `thinking`, `steps` tests; `harness/keys.js` when failures or keys change |
 | `src/vault.js`, `src/keystore.js`, `src/store.js` | `keystore`, `hardening`, `extras`, `agent` tests; `harness/keys.js locked` and `damaged` |
 | `ui/agent.js`, `ui/security.js`, `ui/agent.css` | `human.js agent` and `research` |
@@ -32,8 +33,9 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | - | - | - |
 | About 20 small tasks with a real AI service and a free key; which models handle tools | Stage 1 | Needs the owner's yes (uses their free allowance) |
 | Research with a real AI service: does it pick good pages, quote exactly and notice disagreements | Stage 2 | Together with the 20 tasks |
+| Memories with a real AI service: does it use them well, and does it suggest too often or too rarely | Stage 3 | Together with the 20 tasks |
 | A search with a real Tavily key | Stage 2 | When the owner has made one |
-| The packed installer with the new pages (now also the reader and the report page) | Stage 1 | Before the next release |
+| The packed installer with the new pages (now also the reader, the report page and Memory) | Stage 1 | Before the next release |
 | Update from an installed older version (GitHub only) | Stage 1 | At the next release |
 | Voice call and Live guide with a real voice and the real service after the Stage 1 changes | Stage 1 | Before the next release |
 
@@ -74,3 +76,24 @@ Not tested: everything under "Still owed".
 ### After Stage 2: Tavily box, name for Wikipedia (2026-12-23)
 
 Small change (`net.js`, one sentence in `capabilities.js`, the key section), so only what belongs to it was run: `net`, `research`, `agent`, `no-capabilities` tests 53 passed, 0 failed; `human.js` research 19 passed, 0 failed; `human.js` chat 86 passed, 0 failed.
+
+## Stage 3: memory (2026-12-23)
+
+Broad change (chat engine, broker, tasks, saved chats, main process, a new page), so all unit tests were run again, and the click checks of the parts it touches.
+
+| Test | Result |
+| - | - |
+| All unit tests, the real-window check and the box attacks (`npm test` with Electron) | 167 passed, 0 failed |
+| Clicks: `human.js` memory (new), chat, agent, research, extras | 44, 86, 45, 19, 19 passed, 0 failed |
+| Fixed questions: is the right memory found | 25 of 30 found; 9 of 10 unrelated questions left alone |
+| By hand: search through 500 full chats (24 million letters) | 0.05 to 0.6 seconds, longest freeze 52 ms |
+
+About the questions: they were written before the first run and not changed. The first run gave 25 of 30 and 8 of 10; one mistake (10.5 was read as 10 and 5) was fixed after it. The five misses need meaning, not words, for example "puppy" for "dog". In a few answers a second memory that did not matter went along too.
+
+Found and fixed on the way: the switch for one chat was visible while memories were off (the check looked at the wrong property, it is stricter now); a sentence on the page claimed that everything stays on this PC, although the fitting memories go to the AI service; the note after deleting did not mention that chats and tasks keep the words.
+
+After the last run only two sentences on the Memory page were changed.
+
+Not repeated, because their code did not change: `human.js` utils and lab, `harness/keys.js`, `harness/call.js`. They are due before the next release.
+
+Not tested: everything under "Still owed".
