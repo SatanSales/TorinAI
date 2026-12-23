@@ -104,7 +104,8 @@ window.api.on('chat', (m) => {
     if (m.backup && lastSent) list.unshift([m.backup === 'paid' ? 'Use my other key (paid)' : 'Use my other key', otherKey, 'Send this again with your other saved key, and keep using that one']);
     if (list.length) actions(el, list);
     if (m.kind === 'key') setStatus('approval');
-  } else if (m.state === 'no-key') { needKey(); }
+  } else if (m.state === 'moved') { const el = addMsg('Your key could not answer, so another saved key is answering.', 'update'); if (pending) log.insertBefore(el, pending); }
+  else if (m.state === 'no-key') { needKey(); }
   else if (m.state === 'fresh') { clearLog(); addMsg('New conversation.', 'fresh'); setBusy(false); }
 });
 
@@ -269,12 +270,23 @@ function showKey(s) {
   if (hasKey && statusEl.dataset.s === 'approval') setStatus('ready');
   keyState(hasKey ? 'You are all set. TorinAI is using your ' + nameOf(s.service) + ' key' + (s.encrypted ? '.' : ', for this session only (Windows encryption is not available).') : s.locked && s.locked.length ? '' : 'No key yet.', hasKey ? 'good' : s.locked && s.locked.length ? 'bad' : '');
   if (s.locked && s.locked.length) $('keystate').textContent += (hasKey ? ' ' : '') + 'Windows can no longer unlock your saved ' + s.locked.join(' and ') + ' key. This happens after a new PC or a new Windows account. Paste it again.';
-  const using = $('using'); using.textContent = ''; for (const k of s.saved || []) option(using, k.id, k.name); using.value = s.service; $('usingrow').hidden = (s.saved || []).length < 2;
+  const using = $('using'); using.textContent = ''; for (const k of s.saved || []) option(using, k.id, k.name); using.value = s.chosen || s.service; if (hasKey && s.chosen && s.chosen !== s.service) $('keystate').textContent = 'Your ' + nameOf(s.chosen) + ' key cannot answer right now, so TorinAI is using your ' + nameOf(s.service) + ' key.'; $('backup').value = s.backup || 'ask'; drawCan(s.can); drawSpent(); $('usingrow').hidden = (s.saved || []).length < 2;
   $('delkey').hidden = !hasKey; $('startchat').hidden = true; $('searchstate').textContent = s.search ? 'A search key is saved. Web research can search the whole web.' : 'No search key. Web research uses Wikipedia.'; $('delsearch').hidden = !s.search;
   fillModels([]); if (work && body.dataset.view === 'settings') loadModels();
   if (s.myLimit) $('mylimit').value = s.myLimit;
   welcome(); fit();
 }
+// what is known about the chosen model; what is not known is said too
+function drawCan(c) {
+  const k = $('modelcan'); if (!hasKey || !c) { k.textContent = ''; return; } const say = (v, yes, no, what) => (v === true ? yes : v === false ? no : 'not known yet if it can ' + what), usd = (n) => '$' + (n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2));
+  k.textContent = 'This model: ' + [say(c.tools, 'can use tools', 'cannot use tools, so Tasks need another model', 'use tools'), say(c.pictures, 'can read pictures', 'cannot read pictures', 'read pictures'), c.size ? 'holds about ' + Math.round(c.size * 0.75).toLocaleString('en-US') + ' words at once' : 'its size is not known', c.in === undefined ? '' : c.in + c.out === 0 ? 'costs nothing' : 'costs ' + usd(c.in) + ' for a million tokens in and ' + usd(c.out) + ' out'].filter(Boolean).join(', ') + '.';
+}
+async function drawSpent() {
+  const box = $('spentbox'), l = await window.api.getServices().catch(() => []); box.textContent = ''; const line = (x) => x.r.toLocaleString('en-US') + (x.r === 1 ? ' request, ' : ' requests, ') + x.t.toLocaleString('en-US') + ' tokens', cost = (x, kind) => (x.u ? (x.c ? 'at least $' + x.c.toFixed(4) : kind === 'free' ? 'free plan' : 'cost not known') : x.c ? 'about $' + x.c.toFixed(4) : 'no cost');
+  if (!l.length) { const p = document.createElement('div'); p.className = 'note'; p.textContent = 'Nothing used yet.'; box.appendChild(p); }
+  for (const s of l) for (const [k, t] of [['today', 'today'], ['month', '30 days']]) { const r = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); r.className = 'urow'; a.textContent = s.name + ', ' + t; b.textContent = line(s[k]) + ', ' + cost(s[k], s.cost); r.append(a, b); box.appendChild(r); }
+}
+$('backup').onchange = () => window.api.setSettings({ backup: $('backup').value }); $('spentmore').ontoggle = () => { if ($('spentmore').open) drawSpent(); };
 $('savekey').onclick = async () => {
   const v = $('keybox').value.trim(); if (!v) return keyState('Paste your key first.', 'bad');
   keyState('Checking your key…'); $('savekey').disabled = true;
@@ -305,7 +317,7 @@ function fillModels(list) {
   const sel = $('modelpick'); sel.textContent = ''; const all = [...new Set([current.model, ...list].filter(Boolean))];
   for (const m of all) option(sel, m, m); option(sel, '', 'Type a name…'); sel.value = current.model || ''; $('modelrow').hidden = true;
 }
-async function loadModels() { if (!hasKey) return; const id = current.service; const list = await window.api.getModels().catch(() => []); if (id === current.service) fillModels(list); }
+async function loadModels() { if (!hasKey) return; const id = current.chosen; const r = await window.api.getModels().catch(() => ({ list: [] })); if (id === current.chosen) { fillModels(r.list); if (r.can) drawCan(r.can); } }
 const setModel = async (m) => { const r = await window.api.setSettings({ model: m }); current.model = r.model; const list = [...$('modelpick').options].map((o) => o.value).filter(Boolean); fillModels(list); };
 $('modelpick').onchange = () => { const m = $('modelpick').value; if (m) setModel(m); else { $('modelrow').hidden = false; $('model').value = ''; $('model').focus(); } };
 $('model').onchange = () => { if ($('model').value.trim()) setModel($('model').value.trim()); };

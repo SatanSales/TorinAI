@@ -11,6 +11,7 @@ const { createStore } = require('./store');
 const { createKeyStore } = require('./keystore');
 const { createGemini, DEFAULT_MODEL } = require('./gemini');
 const { createUsage } = require('./usage');
+const { createModels } = require('./models');
 const { createChats } = require('./chats');
 const { createUtils, KNOWN } = require('./utils');
 const { createFiles } = require('./files');
@@ -64,6 +65,7 @@ function createApp(options = {}) {
   const uiContents = () => ui().map((w) => w.webContents);
   const send = (ch, data) => { for (const w of ui()) w.webContents.send(ch, data); };
   const chats = createChats({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage });
+  let last = null; // the question that is being answered, for a second try with another key
   let said = [], current = chats.newId(), tried = [], quiet = false, typed = ''; // this conversation's words, shown in both windows; tried = services that just could not answer; quiet = no memories in this chat
   const chatList = () => ({ list: chats.list(), current, on: store.get().saveChats && chats.available() });
   const keep = () => { if (store.get().saveChats) { chats.put(current, said, quiet); send('chats', chatList()); } };
@@ -71,7 +73,8 @@ function createApp(options = {}) {
   const memoryNow = () => send('memory', { chat: !quiet, count: agent.memory.count() }), afresh = (q) => { quiet = q === true; agent.memory.drop(); memoryNow(); };
   const fromChat = (m) => {
     const { hope, ...rest } = m; m = rest; // a wish of the AI to remember something: only a question for the person comes of it
-    if (m.state === 'done' && m.text) { note('bot', m.text); tried = []; keep(); }
+    if (m.state === 'done' && m.text) { note('bot', m.text); tried = []; keep(); learn(); }
+    if (m.state === 'error' && last && stepIn(m.kind)) { send('chat', { state: 'moved' }); const l = last; setImmediate(() => { if (last === l && !chat.isBusy()) chat.ask(l.text, l.images); }); return; }
     if (m.state === 'fresh') { said = []; current = chats.newId(); send('chats', chatList()); afresh(); }
     if (m.state === 'error' && ['quota', 'busy', 'credit', 'key', 'model', 'long'].includes(m.kind)) { const b = backupFor(savedIds(), [...tried, active()]); if (b) m = { ...m, backup: b.cost === 'paid' ? 'paid' : 'free' }; }
     send('chat', m);
@@ -123,10 +126,18 @@ function createApp(options = {}) {
   const look = () => { const t = store.get().theme; return pixel(t) ? t : isDark() ? 'dark' : 'light'; };
   const showTheme = () => { send('theme', look()); if (work && !work.isDestroyed()) work.setTitleBarOverlay({ ...TITLE[look()], height: 46 }); };
   const sendTheme = () => { const t = store.get().theme; nativeTheme.themeSource = pixel(t) ? 'dark' : t; showTheme(); };
-  const active = () => { const s = store.get().service; return keys.has(s) ? s : (PROVIDERS.find((p) => keys.has(p.id)) || { id: s }).id; };
+  // ---------- another key steps in by itself, only if the person switched that on in Settings (the conversation then goes to another company) ----------
+  const parked = new Map(), REST = { busy: 5 * 60000, quota: 60 * 60000 }, chosen = () => { const s = store.get().service; return keys.has(s) ? s : (PROVIDERS.find((p) => keys.has(p.id)) || { id: s }).id; };
+  const spare = (not) => { const how = store.get().backup, ids = savedIds().filter((id) => how === 'any' || byId(id).cost === 'free'); return how === 'ask' ? null : backupFor(ids, [...not, ...[...parked].filter(([, t]) => t > Date.now()).map(([id]) => id)]); };
+  const active = () => { const s = chosen(); if (store.get().backup === 'ask' || !(parked.get(s) > Date.now())) return s; const b = spare([s]); return b ? b.id : s; };
+  // true when a service that could not answer was set aside and another one is there
+  const stepIn = (kind) => { const now = active(); if (!['quota', 'busy', 'credit', 'key', 'model', 'tools'].includes(kind) || !spare([now])) return false; parked.set(now, Date.now() + (REST[kind] || 6 * 3600000)); send('key', status()); return true; };
+  const turn = async (x) => { let before = 0; for (;;) { const r = await chat.step(x); before += r.requests || 0; if (r.ok) learn(); if (r.ok || !stepIn(r.kind)) return { ...r, requests: before }; } };
   const modelOf = (id) => (id === 'gemini' ? store.get().model || DEFAULT_MODEL : (store.get().models || {})[id] || byId(id).model || '');
-  const setModel = (id, m) => { if (id === 'gemini') store.set({ model: m }); else if (okModel(m)) store.set({ models: { ...(store.get().models || {}), [id]: m } }); };
-  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(active()), locked: keys.locked().map((id) => byId(id).name), voice: !!voiceService(savedIds(), active()), search: keys.has(SEARCH.id), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
+  const setModel = (id, m) => { if (id === 'gemini') store.set({ model: m }); else if (okModel(m)) store.set({ models: { ...(store.get().models || {}), [id]: m } }); facts.keep(id, modelOf(id)); };
+  const facts = createModels({ store }), looking = new Set(); // what a model can do is asked once in each run, together with its list
+  const learn = () => { const id = active(); if (looking.has(id) || facts.looked(id) || !keys.has(id)) return; looking.add(id); chat.listModels(keys.get(id), id, store.get().customUrl).then(() => send('key', status())).catch(() => {}); };
+  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(chosen()), can: facts.of(chosen(), modelOf(chosen())), backup: store.get().backup, chosen: chosen(), locked: keys.locked().map((id) => byId(id).name), voice: !!voiceService(savedIds(), active()), search: keys.has(SEARCH.id), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
 
   // ---------- the two TorinAI windows (same interface file, two layouts) ----------
   const uiPrefs = { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, webSecurity: true, webviewTag: false, spellcheck: false };
@@ -182,15 +193,15 @@ function createApp(options = {}) {
   }
 
   const usage = createUsage({ store });
-  const counted = { record: (x) => { usage.record(x); send('usage', usage.snapshot()); }, dayLimitHit: (x) => { usage.dayLimitHit(x); send('usage', usage.snapshot()); } };
+  const counted = { services: () => usage.services(), record: (x) => { usage.record(x); send('usage', usage.snapshot()); }, dayLimitHit: (x) => { usage.dayLimitHit(x); send('usage', usage.snapshot()); } };
   chat = createGemini({
-    usage: counted,
+    usage: counted, facts,
     getKey: (id) => keys.get(id), getModel: () => store.get().model, getService: () => ({ id: active(), url: store.get().customUrl, model: modelOf(active()) }), onModel: (id, m) => { setModel(id, m); send('key', status()); }, emit: fromChat,
     along: (text) => (quiet ? null : agent.memory.along(text)), fetchImpl: options.fetchImpl, base: options.testBase, testBase: !!options.testBase,
   });
 
   // tasks: the AI may ask for a few fixed tools the person switched on. The rules are in permissions.js and broker.js, not in the AI
-  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn: chat.step, ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), net: options.net || createNet(), searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s), remembered: () => memoryNow() });
+  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn, room: () => Math.min(120000, chat.room()), ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), net: options.net || createNet(), searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s), remembered: () => memoryNow() });
 
   const updates = createUpdates({ installed: options.installed !== undefined ? options.installed : app.isPackaged, load: options.updater, auto: () => store.get().autoUpdate, tell: (u) => send('update', u), first: options.updateFirst });
 
@@ -208,10 +219,10 @@ function createApp(options = {}) {
         if (p.again && said.length && said[said.length - 1].kind === 'user') said.pop(); // the same question once more
         note('user', text || '(picture)'); send('chat', { state: 'user', text: text || '(picture)', images });
         typed = text; if (!p.again) { const r = agent.memory.asked(text, current); if (r) send('memory', { ask: r }); }
-        chat.ask(text, images);
+        last = { text, images }; chat.ask(text, images);
       });
-      on('new-chat', () => chat.newChat());
-      on('cancel', () => chat.cancel());
+      on('new-chat', () => { last = null; chat.newChat(); });
+      on('cancel', () => { last = null; chat.cancel(); });
       on('use-backup', () => { const b = backupFor(savedIds(), [...tried, active()]); if (!b || chat.isBusy()) return; tried.push(active()); store.set({ service: b.id }); send('key', status()); });
       const watching = new Set(); // which of the two windows shows what is playing; the helper runs while at least one does
       on('media', function (p) { if (p && p.do === 'off') { watching.delete(this.id); if (!watching.size) media.off(); } else if (!utils.can('audio', 'media')) return; else if (p && p.do === 'on') { if (watching.size && playing) this.send('media', playing); watching.add(this.id); media.on(); } else media.send(p); });
@@ -260,12 +271,13 @@ function createApp(options = {}) {
       // the services' own key pages are the only web addresses TorinAI can open, from a fixed list, only after the person clicks the button for it
       on('open-keypage', (id) => { const page = (id === SEARCH.id ? SEARCH : byId(id) || byId('gemini')).page; if (!page) return; if (options.onOpenKeyPage) options.onOpenKeyPage(page); else shell.openExternal(page).catch(() => {}); });
       handle('settings-get', () => ({ theme: store.get().theme, version: require('../package.json').version, myLimit: store.get().myLimit, saveChats: store.get().saveChats, calls: store.get().calls, services: PROVIDERS.map((p) => ({ id: p.id, name: p.name, cost: p.cost, page: !!p.page })), ...status() }));
-      handle('settings-set', (p) => { store.set({ theme: p && p.theme, myLimit: p && p.myLimit, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls }); if (p && typeof p.calls === 'boolean') { send('guide', { state: 'allowed', on: p.calls }); if (!p.calls && guide.talking()) guide.stop(); } if (p && typeof p.saveChats === 'boolean') send('chats', chatList()); if (p && p.model) setModel(active(), String(p.model).trim()); if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); tried = []; send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(active()), myLimit: store.get().myLimit }; });
-      handle('models-get', async () => { const id = active(); return chat.listModels(keys.get(id), id, store.get().customUrl); });
+      handle('settings-set', (p) => { store.set({ theme: p && p.theme, myLimit: p && p.myLimit, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls, backup: p && p.backup }); if (p && p.backup) { parked.clear(); send('key', status()); } if (p && typeof p.calls === 'boolean') { send('guide', { state: 'allowed', on: p.calls }); if (!p.calls && guide.talking()) guide.stop(); } if (p && typeof p.saveChats === 'boolean') send('chats', chatList()); if (p && p.model) { setModel(chosen(), String(p.model).trim()); send('key', status()); } if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); tried = []; parked.clear(); send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(chosen()), myLimit: store.get().myLimit }; });
+      handle('models-get', async () => { const id = chosen(), l = await chat.listModels(keys.get(id), id, store.get().customUrl); facts.keep(id, modelOf(id)); return { list: l, can: facts.of(id, modelOf(id)) }; });
       handle('update-get', () => ({ ...updates.get(), auto: store.get().autoUpdate }));
       on('update-do', (what) => { if (what === 'install') updates.install(); else updates.check(); });
       updates.start();
       handle('usage-get', () => usage.snapshot());
+      handle('usage-services', () => Object.entries(usage.services()).map(([id, x]) => ({ name: byId(id).name, cost: byId(id).cost, ...x })));
       handle('key-save', async (p) => {
         const k = tidyKey(p && p.key), chosen = p && byId(p.service) ? p.service : '';
         if (k.length < 8 || k.length > 400 || /\s/.test(k)) return { ok: false, error: 'That does not look like a key. Copy the whole key and paste it again.' };
@@ -281,10 +293,10 @@ function createApp(options = {}) {
         const r = keys.save(k, id); if (!r.ok) return r;
         if (id === 'custom') store.set({ customUrl: url });
         if (best && (id === 'custom' || !(store.get().models || {})[id])) setModel(id, best);
-        store.set({ service: id }); store.flush(); send('key', status());
+        store.set({ service: id }); parked.clear(); facts.keep(id, modelOf(id)); store.flush(); send('key', status());
         return { ...r, name: byId(id).name, note: c.unverified ? c.error : '', model: modelOf(id) };
       });
-      handle('key-remove', (what) => { if (what === SEARCH.id) { keys.remove(SEARCH.id); send('key', status()); return status(); } keys.remove(active()); store.flush(); if (!keys.has(LIVE.id)) guide.stop(); chat.newChat(); send('key', status()); return status(); });
+      handle('key-remove', (what) => { if (what === SEARCH.id) { keys.remove(SEARCH.id); send('key', status()); return status(); } keys.remove(chosen()); store.flush(); if (!keys.has(LIVE.id)) guide.stop(); chat.newChat(); send('key', status()); return status(); });
 
       tray = new Tray(nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 }));
       tray.setToolTip('TorinAI');

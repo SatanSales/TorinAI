@@ -4,7 +4,7 @@
 const PROVIDERS = [
   { id: 'gemini', name: 'Google AI Studio (Gemini)', cost: 'free', kind: 'gemini', base: 'https://generativelanguage.googleapis.com', page: 'https://aistudio.google.com/apikey', key: /^(AIza[0-9A-Za-z_-]{30,60}|AQ\.[0-9A-Za-z_.-]{20,250})$/, model: 'gemini-flash-latest', prefer: [/^gemini-flash-latest$/, /flash/], voice: 'gemini-flash-latest' },
   { id: 'groq', name: 'Groq', cost: 'free', kind: 'openai', base: 'https://api.groq.com/openai/v1', page: 'https://console.groq.com/keys', key: /^gsk_/, prefer: [/gpt-oss-120b/, /versatile/], voice: 'whisper-large-v3-turbo' },
-  { id: 'openrouter', name: 'OpenRouter', cost: 'free', kind: 'openai', base: 'https://openrouter.ai/api/v1', check: 'https://openrouter.ai/api/v1/key', page: 'https://openrouter.ai/settings/keys', key: /^sk-or-/, model: 'openrouter/free', prefer: [/^openrouter\/free$/, /:free$/] },
+  { id: 'openrouter', name: 'OpenRouter', cost: 'free', priced: 1, kind: 'openai', base: 'https://openrouter.ai/api/v1', check: 'https://openrouter.ai/api/v1/key', page: 'https://openrouter.ai/settings/keys', key: /^sk-or-/, model: 'openrouter/free', prefer: [/^openrouter\/free$/, /:free$/] },
   { id: 'nvidia', name: 'NVIDIA', cost: 'free', kind: 'openai', base: 'https://integrate.api.nvidia.com/v1', checkByAsking: true, page: 'https://build.nvidia.com', key: /^nvapi-/, prefer: [/nemotron.*super/, /nemotron.*ultra/, /nemotron/] },
   { id: 'cohere', name: 'Cohere', cost: 'free', kind: 'openai', base: 'https://api.cohere.ai/compatibility/v1', check: 'https://api.cohere.com/v1/models?page_size=1', list: 'https://api.cohere.com/v1/models?endpoint=chat&page_size=200', page: 'https://dashboard.cohere.com/api-keys', key: null, prefer: [/^command-a/, /^command/] },
   { id: 'huggingface', name: 'Hugging Face', cost: 'free', kind: 'openai', base: 'https://router.huggingface.co/v1', check: 'https://huggingface.co/api/whoami-v2', page: 'https://huggingface.co/settings/tokens', key: /^hf_/, prefer: [/gpt-oss-120b$/, /gpt-oss/] },
@@ -15,7 +15,7 @@ const PROVIDERS = [
   { id: 'mistral', name: 'Mistral', cost: 'paid', kind: 'openai', base: 'https://api.mistral.ai/v1', page: 'https://console.mistral.ai/api-keys', key: null, prefer: [/^mistral-small-latest$/, /^mistral-(small|medium)/] },
   { id: 'cerebras', name: 'Cerebras', cost: 'paid', kind: 'openai', base: 'https://api.cerebras.ai/v1', page: 'https://cloud.cerebras.ai', key: /^csk-/, prefer: [/gpt-oss-120b/] },
   { id: 'perplexity', name: 'Perplexity', cost: 'paid', kind: 'openai', base: 'https://api.perplexity.ai', check: 'https://api.perplexity.ai/v1/models', list: 'https://api.perplexity.ai/v1/models', page: 'https://console.perplexity.ai', key: /^pplx-/, model: 'sonar', prefer: [/^sonar$/] },
-  { id: 'together', name: 'Together', cost: 'paid', kind: 'openai', base: 'https://api.together.xyz/v1', page: 'https://api.together.ai/settings/api-keys', key: /^tgp_/, prefer: [/gpt-oss-120b/, /turbo/i] },
+  { id: 'together', name: 'Together', cost: 'paid', priced: 1e6, kind: 'openai', base: 'https://api.together.xyz/v1', page: 'https://api.together.ai/settings/api-keys', key: /^tgp_/, prefer: [/gpt-oss-120b/, /turbo/i] },
   { id: 'fireworks', name: 'Fireworks', cost: 'paid', kind: 'openai', base: 'https://api.fireworks.ai/inference/v1', page: 'https://app.fireworks.ai/settings/users/api-keys', key: /^fw_/, prefer: [/gpt-oss-120b/, /kimi|glm|deepseek/] },
   { id: 'custom', name: 'Another service (type its address)', cost: '', kind: 'openai', base: '', page: '', key: null, prefer: [] },
 ];
@@ -75,6 +75,11 @@ function question(p, base, { model, system, history, plain }) {
     content: m.parts.some((x) => x.inlineData) ? m.parts.map((x) => (x.inlineData ? { type: 'image_url', image_url: { url: `data:${x.inlineData.mimeType};base64,${x.inlineData.data}` } } : { type: 'text', text: x.text })) : textOf(m) }))];
   return { url: base + '/chat/completions', body: { model, messages, stream: true, ...(plain ? {} : { stream_options: { include_usage: true } }) } };
 }
+// the tokens that went in and came out, and the price where the service says it itself; only what is really there
+function spent(p, j) {
+  const n = (v) => (Number.isInteger(v) && v >= 0 ? v : undefined), u = (p.kind === 'gemini' ? j.usageMetadata : j.usage) || {}, r = p.kind === 'gemini' ? { in: n(u.promptTokenCount), out: u.candidatesTokenCount === undefined && u.thoughtsTokenCount === undefined ? undefined : (n(u.candidatesTokenCount) || 0) + (n(u.thoughtsTokenCount) || 0) } : p.kind === 'anthropic' ? { in: n(u.input_tokens), out: n(u.output_tokens) } : { in: n(u.prompt_tokens), out: n(u.completion_tokens), paid: p.id === 'openrouter' && Number.isFinite(u.cost) && u.cost >= 0 ? u.cost : undefined };
+  for (const k of Object.keys(r)) if (r[k] === undefined) delete r[k]; return r;
+}
 // one piece of a streamed reply -> { text, update, block, finish, blocked, tokens, failed }. With display "updates" the reasoning comes back empty,
 // so every thinking block that has text is a progress update
 function piece(p, j) {
@@ -82,16 +87,16 @@ function piece(p, j) {
   if (j.error || j.type === 'error') return { failed: true };
   if (p.kind === 'gemini') {
     const c = (j.candidates && j.candidates[0]) || {};
-    return { text: ((c.content && c.content.parts) || []).filter((x) => typeof x.text === 'string' && !x.thought).map((x) => x.text).join(''), finish: c.finishReason, blocked: j.promptFeedback && j.promptFeedback.blockReason, tokens: n(j.usageMetadata && j.usageMetadata.totalTokenCount) };
+    return { text: ((c.content && c.content.parts) || []).filter((x) => typeof x.text === 'string' && !x.thought).map((x) => x.text).join(''), finish: c.finishReason, blocked: j.promptFeedback && j.promptFeedback.blockReason, tokens: n(j.usageMetadata && j.usageMetadata.totalTokenCount), ...spent(p, j) };
   }
   if (p.kind === 'anthropic') {
-    if (j.type === 'message_start') return { inTokens: n(j.message && j.message.usage && j.message.usage.input_tokens) };
-    if (j.type === 'message_delta') return { outTokens: n(j.usage && j.usage.output_tokens), finish: { max_tokens: 'MAX_TOKENS', refusal: 'SAFETY' }[j.delta && j.delta.stop_reason] };
+    if (j.type === 'message_start') return { inTokens: n(j.message && j.message.usage && j.message.usage.input_tokens), ...spent(p, j.message || {}) };
+    if (j.type === 'message_delta') return { outTokens: n(j.usage && j.usage.output_tokens), out: n(j.usage && j.usage.output_tokens), finish: { max_tokens: 'MAX_TOKENS', refusal: 'SAFETY' }[j.delta && j.delta.stop_reason] };
     if (j.type === 'content_block_delta' && j.delta && j.delta.type === 'thinking_delta') return { update: String(j.delta.thinking || ''), block: n(j.index) || 0 };
     return { text: j.type === 'content_block_delta' && j.delta && j.delta.type === 'text_delta' ? String(j.delta.text) : '' };
   }
   const c = (j.choices && j.choices[0]) || {}, said = c.delta && c.delta.content;
-  return { text: typeof said === 'string' ? said : Array.isArray(said) ? said.filter((x) => x && x.type === 'text').map((x) => x.text).join('') : '', finish: { length: 'MAX_TOKENS', content_filter: 'SAFETY' }[c.finish_reason], tokens: n(j.usage && j.usage.total_tokens) };
+  return { text: typeof said === 'string' ? said : Array.isArray(said) ? said.filter((x) => x && x.type === 'text').map((x) => x.text).join('') : '', finish: { length: 'MAX_TOKENS', content_filter: 'SAFETY' }[c.finish_reason], tokens: n(j.usage && j.usage.total_tokens), ...spent(p, j) };
 }
 
 // ---- tasks (engine.js): the same three ways, with a list of tools, and the answer in one piece. A task is kept as neutral turns:
@@ -113,16 +118,16 @@ function toolAnswer(p, j) {
   if (p.kind === 'gemini') {
     const c = (j.candidates && j.candidates[0]) || {}, parts = (c.content && Array.isArray(c.content.parts) && c.content.parts) || [];
     return { text: parts.filter((x) => typeof x.text === 'string' && !x.thought).map((x) => x.text).join(''), calls: parts.filter((x) => x.functionCall).map((x, i) => ({ id: id(x.functionCall.id, i), own: !!x.functionCall.id, name: String(x.functionCall.name), args: args(x.functionCall.args || {}) })),
-      raw: { role: 'model', parts }, tokens: n(j.usageMetadata && j.usageMetadata.totalTokenCount), cut: c.finishReason === 'MAX_TOKENS', blocked: !!(j.promptFeedback && j.promptFeedback.blockReason) || /SAFETY|RECITATION|BLOCKLIST|PROHIBITED/.test(c.finishReason || '') };
+      raw: { role: 'model', parts }, ...spent(p, j), tokens: n(j.usageMetadata && j.usageMetadata.totalTokenCount), cut: c.finishReason === 'MAX_TOKENS', blocked: !!(j.promptFeedback && j.promptFeedback.blockReason) || /SAFETY|RECITATION|BLOCKLIST|PROHIBITED/.test(c.finishReason || '') };
   }
   if (p.kind === 'anthropic') {
     const parts = Array.isArray(j.content) ? j.content : [], u = j.usage || {};
-    return { text: parts.filter((x) => x.type === 'text').map((x) => x.text).join(''), calls: parts.filter((x) => x.type === 'tool_use').map((x, i) => ({ id: id(x.id, i), name: String(x.name), args: args(x.input) })), raw: { role: 'assistant', content: parts }, tokens: n(u.input_tokens) + n(u.output_tokens), cut: j.stop_reason === 'max_tokens', blocked: j.stop_reason === 'refusal' };
+    return { text: parts.filter((x) => x.type === 'text').map((x) => x.text).join(''), calls: parts.filter((x) => x.type === 'tool_use').map((x, i) => ({ id: id(x.id, i), name: String(x.name), args: args(x.input) })), raw: { role: 'assistant', content: parts }, ...spent(p, j), tokens: n(u.input_tokens) + n(u.output_tokens), cut: j.stop_reason === 'max_tokens', blocked: j.stop_reason === 'refusal' };
   }
   const c = (j.choices && j.choices[0]) || {}, m = c.message || {}, asked = Array.isArray(m.tool_calls) ? m.tool_calls.filter((x) => x && x.function) : [], words = typeof m.content === 'string' ? m.content : Array.isArray(m.content) ? m.content.filter((x) => x && x.type === 'text').map((x) => x.text).join('') : '';
   const calls = asked.map((x, i) => ({ id: id(x.id, i), name: String(x.function.name), args: args(x.function.arguments) }));
   const raw = { role: 'assistant', content: words || (calls.length ? null : ''), ...(calls.length ? { tool_calls: asked.map((x, i) => ({ ...x, id: calls[i].id, type: 'function' })) } : {}) }; for (const k of ['reasoning_content', 'reasoning_details']) if (m[k]) raw[k] = m[k];
-  return { text: words.replace(/^\s*<think>[\s\S]*?(<\/think>\s*|$)/, ''), calls, raw, tokens: n(j.usage && j.usage.total_tokens), cut: c.finish_reason === 'length', blocked: c.finish_reason === 'content_filter' };
+  return { text: words.replace(/^\s*<think>[\s\S]*?(<\/think>\s*|$)/, ''), calls, raw, ...spent(p, j), tokens: n(j.usage && j.usage.total_tokens), cut: c.finish_reason === 'length', blocked: c.finish_reason === 'content_filter' };
 }
 
 // live voice calls that can also see: only this service offers them free, and they use the same key

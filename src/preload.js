@@ -33,7 +33,8 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   getUpdate: () => ipcRenderer.invoke('update-get'),
   update: (what) => send('update-do', what === 'install' ? 'install' : 'check'),
   getUsage: () => ipcRenderer.invoke('usage-get'),
+  getServices: () => ipcRenderer.invoke('usage-services'),
   getSettings: () => ipcRenderer.invoke('settings-get'),
-  setSettings: (p) => ipcRenderer.invoke('settings-set', { theme: p && p.theme, model: p && p.model, myLimit: p && p.myLimit, service: p && p.service, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls }),
+  setSettings: (p) => ipcRenderer.invoke('settings-set', { theme: p && p.theme, model: p && p.model, myLimit: p && p.myLimit, service: p && p.service, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls, backup: p && p.backup }),
   on: (ch, fn) => { if (EVENTS.has(ch) && typeof fn === 'function') ipcRenderer.on(ch, (_e, d) => fn(d)); },
 }));

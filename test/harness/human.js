@@ -1,5 +1,5 @@
 // Uses TorinAI the way a person does: real mouse clicks, real key presses and typing (Electron input events) in the real windows,
-// against a FAKE server on this PC. electron.exe test\harness\human.js <outDir> [chat|extras|utils|lab|agent|research|memory]   (seven parts; run one at a time, a covered window behaves differently)
+// against a FAKE server on this PC. electron.exe test\harness\human.js <outDir> [chat|extras|utils|lab|agent|research|memory|services]   (eight parts; run one at a time, a covered window behaves differently)
 const { app } = require('electron');
 const path = require('path'); const fs = require('fs'); const os = require('os'); const http = require('http');
 const out = process.argv[2] || path.join(os.tmpdir(), 'torin-human'); fs.mkdirSync(out, { recursive: true });
@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
   let body = ''; req.on('data', (c) => (body += c));
   req.on('end', async () => {
     if (req.url.startsWith('/v1beta/models?')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"models":[]}'); }
-    if (req.url.startsWith('/openai/v1/models') || req.url.startsWith('/v1/models')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"data":[{"id":"openai/gpt-oss-120b"},{"id":"whisper-large"},{"id":"mistral-small-latest"}]}'); }
+    if (req.url.startsWith('/openai/v1/models') || req.url.startsWith('/v1/models')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"data":[{"id":"openai/gpt-oss-120b","context_window":131072},{"id":"whisper-large"},{"id":"mistral-small-latest"}]}'); }
     if (/:generateContent/.test(req.url) && /working on one task/.test(body)) return agentStep(JSON.parse(body), res);
     if (/:generateContent/.test(req.url)) { asked.voice = JSON.parse(body); res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"candidates":[{"content":{"parts":[{"text":"spoken words"}]}}]}'); }
     const j = JSON.parse(body); asked.push(j);
@@ -87,6 +87,7 @@ app.whenReady().then(async () => {
   if (process.argv[3] === 'lab') { await lab(); return finish(); }
   if (process.argv[3] === 'extras') { await extras(); return finish(); }
   if (process.argv[3] === 'research') { await researchPart(); return finish(); }
+  if (process.argv[3] === 'services') { await servicesPart(); return finish(); }
   if (process.argv[3] === 'memory') { await memoryPart(); return finish(); }
   if (process.argv[3] === 'agent') { await agentPart(); return finish(); }
   // first start, no key
@@ -254,6 +255,18 @@ app.whenReady().then(async () => {
   ui.work.unmaximize(); ui.work.setBounds({ x: 60, y: 60, width: 640, height: 520 }); await sleep(700); await J(work, "document.querySelector('#tasks .aresult').scrollIntoView({ block: 'start' })"); rec('the report fits a small window', await J(work, "(() => { const e = document.getElementById('tasks'); return e.scrollWidth <= e.clientWidth + 1; })()")); await shot(work, '69-small');
   }
 
+  async function servicesPart() {
+  const txt = (sel) => J(work, `(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ''`), goto = (v) => click(work, `#side [data-view="${v}"]`), last = async () => (await log(work)).slice(-2).join(' ~ ');
+  ui.keys.save(KEY); ui.keys.save('gsk_' + 'x1'.repeat(24), 'groq'); ui.store.set({ models: { groq: 'openai/gpt-oss-120b' }, service: 'gemini' }); ui.setLayout('work'); await sleep(2500); work = ui.work.webContents;
+  failNext = 1; await say(work, 'first question'); await idle(work); rec('without a yes no other service gets the words', /Use my other key/.test(await last()) && !asked.other, await last());
+  await goto('settings'); await click(work, '#backupmore summary'); rec('the choice says what it means', /another company/.test(await txt('#backupmore')) && (await J(work, 'backup.value')) === 'ask'); await J(work, "(() => { backup.value = 'free'; backup.onchange(); })()"); await sleep(300); rec('the choice is kept', ui.store.get().backup === 'free');
+  await goto('chat'); failNext = 1; await say(work, 'second question'); await sleep(600); await idle(work); const l = await log(work); rec('with a yes the other key answers by itself, and the chat says so', l.some((x) => /another saved key is answering/.test(x)) && /Other service here/.test(l[l.length - 1]) && l.filter((x) => /second question/.test(x)).length === 1, l.slice(-3).join(' ~ ')); rec('no company is named in the chat', !/Groq|Google/.test(l.join())); await shot(work, '90-moved');
+  await goto('settings'); await sleep(600); rec('the chosen key stays chosen, and Settings says which one answers', ui.store.get().service === 'gemini' && /using your Groq key/.test(await txt('#keystate')) && (await J(work, 'using.value')) === 'gemini', await txt('#keystate'));
+  await click(work, '#spentmore summary'); await sleep(400); rec('use and cost are shown for each service', /Groq, today/.test(await txt('#spentbox')) && /free plan|cost/.test(await txt('#spentbox')), await txt('#spentbox')); await shot(work, '91-spent');
+  await J(work, "(() => { using.value = 'groq'; using.onchange(); })()"); await sleep(900); await J(work, 'keymore.open = true'); await sleep(200); rec('what the model can do is said, with what is not known', /holds about 98,304 words/.test(await txt('#modelcan')) && /not known yet if it can read pictures/.test(await txt('#modelcan')), await txt('#modelcan')); await J(work, "document.getElementById('modelcan').scrollIntoView({ block: 'center' })"); await sleep(200); await shot(work, '92-model');
+  await goto('chat'); asked.other = null; await say(work, 'OTHERFULL third'); await sleep(600); await idle(work); rec('it works in the other direction too', /Answer to "OTHERFULL third"/.test(await last()), await last());
+  failNext = 9; await say(work, 'OTHERFULL fourth'); await sleep(600); await idle(work); rec('when nobody can answer it stops, with the reason', /err/.test(await last()), await last()); failNext = 0;
+  }
   async function memoryPart() {
   const txt = (sel, wc = work) => J(wc, `(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ''`), goto = (v) => click(work, `#side [data-view="${v}"]`), M = ui.agent.memory, all = async () => (await M.run('list')).items.map((x) => x.text), press = async (wc, root, t) => { const ok = await J(wc, `(() => { const b = [...document.querySelectorAll(${JSON.stringify(root + ' button')})].filter((x) => x.textContent === ${JSON.stringify(t)}).pop(); if (!b) return 0; b.dataset.now = 1; b.scrollIntoView({ block: 'center' }); return 1; })()`); await sleep(120); const r = ok && await click(wc, '[data-now]'); await J(wc, "document.querySelectorAll('[data-now]').forEach((x) => delete x.dataset.now)"); await sleep(150); return r; }, sys = () => JSON.stringify(asked[asked.length - 1].systemInstruction);
   ui.keys.save(KEY); ui.setLayout('work'); await sleep(2500); work = ui.work.webContents; await goto('memory'); await sleep(400); await shot(work, '70-empty');

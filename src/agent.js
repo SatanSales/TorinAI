@@ -12,7 +12,7 @@ const { createWeb } = require('./web');
 const { createMemory } = require('./memory');
 const R = require('./report');
 
-function createAgent({ dir, safe, chats, turn, ready, pickFiles, pickFolder, helper, trash, box, net, searchKey, changed, remembered = () => {} }) {
+function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolder, helper, trash, box, net, searchKey, changed, remembered = () => {} }) {
   let soon = null; const told = () => { if (!soon) soon = setTimeout(() => { soon = null; changed(state()); }, 60); };
   const audit = createAudit({ dir, safe }), keep = createKeep({ trash });
   const perms = createPermissions({ dir, safe, log: (k, t) => audit.add(k, t), changed: () => { broker.recheck(); told(); } });
@@ -30,7 +30,7 @@ function createAgent({ dir, safe, chats, turn, ready, pickFiles, pickFolder, hel
   const memory = createMemory({ dir, safe, chats, pickFiles, pickFolder, keep, nameOf: (p) => path.basename(p), may: () => perms.can('memory'), log: (t, kind = 'permission') => audit.add(kind, t), changed: remembered, words: async (d) => { shelf.forget(); return shelf.words(d, new AbortController().signal, 200); } });
   const tools = createTools({ chats, memory, words: papers.words, box, keep, web, folder: () => perms.folder() });
   const broker = createBroker({ perms, audit, tools, changed: told });
-  const engine = createEngine({ dir, safe, turn, broker, perms, audit, tools, changed: told });
+  const engine = createEngine({ dir, safe, turn, room, broker, perms, audit, tools, changed: told });
   const state = () => ({ ...perms.state(), box: box.state(), ready: ready(), tasks: engine.list(), active: engine.active(), asks: broker.pending(), limits: engine.limits });
   const picked = new Map(); let count = 0;
   const OPS = {

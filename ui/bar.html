@@ -82,9 +82,18 @@
         <div class="rowb"><button id="getother" type="button" hidden>Open this service's key page</button></div>
         <label id="urlrow" hidden>Address of the service <input id="serviceurl" type="text" spellcheck="false" maxlength="300" placeholder="usually ends in /v1"></label>
         <label>Model (which AI brain answers) <select id="modelpick"></select></label>
+        <div class="note" id="modelcan"></div>
         <label id="modelrow" hidden>Model name <input id="model" type="text" spellcheck="false" maxlength="120"></label>
         <label>Your daily request limit, optional (from the service's website) <input id="mylimit" type="number" min="0" step="1" placeholder="not set"></label>
         <div class="rowb"><button id="delkey" type="button" class="danger">Remove saved key</button></div>
+      </details>
+      <details class="more" id="backupmore"><summary>When my key cannot answer</summary>
+        <label>Use another saved key <select id="backup"><option value="ask">Only when I press the button</option><option value="free">By itself, free services only</option><option value="any">By itself, also paid services</option></select></label>
+        <div class="note">By itself means: when a key is out of allowance, busy or refused, your message and the conversation so far, or the running task, go to the next service you saved a key for. That is another company, with its own rules. Paid services charge you. TorinAI goes back to your chosen key later.</div>
+      </details>
+      <details class="more" id="spentmore"><summary>Use and cost by service</summary>
+        <div id="spentbox"></div>
+        <div class="note">Counts only what TorinAI on this PC used, without calls. The cost is worked out from the price the service itself lists. Where it lists none, TorinAI says so and does not guess. The bill of the service is what counts.</div>
       </details>
       <details class="more" id="searchmore"><summary>Web search key (optional)</summary>
         <div class="note">Web research in Tasks works with Wikipedia alone. With a free key from Tavily it can search the whole web. No card is needed. Use the button in step 1, then paste the key in the same box as your AI key.</div>

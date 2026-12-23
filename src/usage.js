@@ -1,21 +1,27 @@
-// What TorinAI itself has used today: answered requests and the token count the service sends back with each answer.
-// It cannot see use of the same key elsewhere (another PC or app), and there is no way to ask for the remaining allowance.
+// What TorinAI itself has used: answered requests and the token count the service sends back with each answer, today and for the last 30 days,
+// also for each service. It cannot see use of the same key elsewhere (another PC or app), and there is no way to ask for the remaining allowance.
 // A daily limit is known only if the service names it when it is hit, or if the person types it in Settings. Numbers only, no text.
+// Money is shown only where the service itself tells its price; otherwise the cost is "not known".
 const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' });
-const count = (n) => (Number.isInteger(n) && n >= 0 && n < 1e12 ? n : 0);
+const count = (n) => (Number.isInteger(n) && n >= 0 && n < 1e12 ? n : 0), money = (n) => (Number.isFinite(n) && n >= 0 && n < 1e6 ? n : 0);
+const KEEP = 30;
+// one service on one day: r requests, t tokens, c dollars, u requests whose price is not known
+const line = (x) => ({ r: count(x.r), t: count(x.t), c: money(x.c), u: count(x.u) }), lines = (v, ok) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([id, x]) => ok(id) && x && typeof x === 'object').map(([id, x]) => [id, line(x)])) : {});
 
 function createUsage({ store, now = () => new Date() }) {
   const today = () => DAY.format(now()); // the free allowance starts again at midnight Pacific time
   const load = () => {
-    const u = store.get().usage || {};
-    return u.day === today() ? { ...u } : { day: today(), requests: 0, tokens: 0, spent: false, model: u.model || '', reported: u.reported || 0 };
+    const u = store.get().usage || {}; if (u.day === today()) return { ...u, by: { ...u.by } };
+    const past = [...(u.past || []), ...(u.day && u.requests ? [{ day: u.day, by: u.by || {} }] : [])].slice(-KEEP);
+    return { day: today(), requests: 0, tokens: 0, spent: false, model: u.model || '', reported: u.reported || 0, by: {}, past };
   };
   const save = (u) => store.set({ usage: u });
   return {
-    record({ tokens, model }) {
+    record({ tokens, model, service, cost }) {
       const u = load();
       if (u.model !== model) { u.model = model; u.reported = 0; u.spent = false; } // limits differ from one model to another
-      u.requests += 1; u.tokens += count(tokens); u.spent = false; save(u);
+      u.requests += 1; u.tokens += count(tokens); u.spent = false;
+      if (service) { const x = line(u.by[service] || {}); x.r++; x.t += count(tokens); if (cost == null) x.u++; else x.c += money(cost); u.by[service] = x; } save(u);
     },
     dayLimitHit({ limit, model }) {
       const u = load();
@@ -29,6 +35,8 @@ function createUsage({ store, now = () => new Date() }) {
       return { requests: u.requests, tokens: u.tokens, limit, from: u.reported ? 'reported' : mine ? 'typed' : '', spent: !!u.spent,
         left: u.spent ? 0 : limit ? Math.max(0, Math.round(((limit - u.requests) / limit) * 100)) : null };
     },
+    // for the key section of Settings: each service today and in the last 30 days
+    services() { const u = load(), all = {}, add = (by, k) => { for (const [id, x] of Object.entries(by || {})) { const a = all[id] = all[id] || { today: line({}), month: line({}) }; for (const n of ['r', 't', 'c', 'u']) a[k][n] += x[n]; } }; add(u.by, 'today'); for (const d of [...(u.past || []), { by: u.by }]) add(d.by, 'month'); return all; },
   };
 }
 
@@ -45,4 +53,4 @@ function dailyLimit(body) {
   return { daily: false, limit: 0 };
 }
 
-module.exports = { createUsage, dailyLimit };
+module.exports = { createUsage, dailyLimit, lines };
