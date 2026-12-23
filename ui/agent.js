@@ -53,16 +53,31 @@
       if (open.has(k)) show(); ol.appendChild(li);
     }); return ol;
   }
+  // ---------- a research answer: small numbers that open the quote where it stands on its page ----------
+  const quotes = new Map();
+  function quoteMark(t, n) {
+    if (!n) { const s = el('span', 'aq none', 'no quote'); s.title = 'Nothing from a page was given for this'; return s; }
+    const b = button(String(n), async () => {
+      if (shown) { shown.remove(); shown = null; b.setAttribute('aria-expanded', 'false'); return; } if (!quotes.has(t.id)) { const r = await run('report', { id: t.id }); if (!r.quotes) return; quotes.set(t.id, r.quotes); } if (shown) return;
+      const q = quotes.get(t.id)[n - 1], p = t.report.pages.find((x) => x.n === q.page); shown = el('div', 'aquote'); shown.dataset.ok = q.ok; b.setAttribute('aria-expanded', 'true');
+      if (q.ok) { const l = el('p'); l.append(document.createTextNode(q.near[0]), el('mark', '', q.near[1]), document.createTextNode(q.near[2])); shown.append(l, el('small', '', p.title + ', ' + p.site)); } else shown.append(el('p', '', '\u201c' + q.words + '\u201d'), el('small', '', 'Not confirmed. ' + q.why));
+      const at = b.closest('td, th, li') || b.closest('p, blockquote, h3, h4, h5, h6') || b; if (/^(TD|TH|LI)$/.test(at.tagName)) at.appendChild(shown); else at.after(shown);
+    }, 'aq'); let shown = null; b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'Quote ' + n); if (t.report.bad.includes(n)) { b.dataset.bad = '1'; b.textContent = n + '?'; b.title = 'This quote could not be confirmed'; } else b.title = 'Show the quote'; return b;
+  }
+  function pagesOf(t) {
+    const r = t.report, bad = r.bad.length, out = [el('p', bad ? 'awarn' : 'dim', (r.all ? (bad ? r.all - bad + ' of ' + r.all + ' quotes are on their pages. The ones with a question mark are not.' : r.all === 1 ? 'The quote was found on its page.' : 'All ' + r.all + ' quotes were found on their pages.') : 'This answer has no quotes, so nothing in it was checked.') + (r.bare ? ' ' + r.bare + (r.bare === 1 ? ' statement has' : ' statements have') + ' no quote.' : '')), el('p', 'dim', 'TorinAI checks that the words are on the page. It cannot check that the page is right.')];
+    const ol = el('ol', 'apages'); for (const p of r.pages) { const li = el('li'), w = el('div'); w.append(el('span', '', p.title), el('small', '', p.site + (p.date ? ', dated ' + p.date : '') + ', read ' + new Date(p.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) + (p.used ? '' : ', not quoted'))); li.value = p.n; li.append(w, button('Copy address', (x) => copyPlain(p.url, x))); ol.appendChild(li); } return [...out, el('h4', '', 'Pages it read'), ol];
+  }
   function drawTask(t) {
     const d = el('details', 'atask'), sum = el('summary'), box = el('div', 'abody'); d.dataset.id = t.id; d.dataset.s = t.state; d.open = open.has(t.id) || t.id === state.active; sum.append(el('span', 'agoal', t.goal), el('span', 'astate', STATES[t.state] || t.state)); d.append(sum, box); d.ontoggle = () => { if (d.open) open.add(t.id); else open.delete(t.id); };
     if (t.plan.length) { const p = el('ol', 'aplan'); for (const s of t.plan) p.appendChild(el('li', '', s)); box.append(el('h4', '', 'Plan'), p); }
     if (t.steps.length) box.append(el('h4', '', 'Steps'), drawSteps(t));
     if (t.state === 'running' && !state.asks.length) box.appendChild(el('p', 'dim', 'Working on the next step…')); if (t.note) box.appendChild(el('p', 'awarn', t.note));
-    if (t.result) { const r = el('div', 'md aresult'); window.formatInto(r, t.result); box.append(el('h4', '', 'Result'), r); }
+    if (t.result) { const r = el('div', 'md aresult'); window.formatInto(r, t.result); if (t.report) window.marksInto(r, (n) => quoteMark(t, n)); box.append(el('h4', '', 'Result'), r); if (t.report) box.append(...pagesOf(t)); }
     const facts = [t.used.steps + (t.used.steps === 1 ? ' step' : ' steps'), t.used.requests + (t.used.requests === 1 ? ' request' : ' requests'), t.used.tokens ? t.used.tokens.toLocaleString() + ' tokens' : ''].filter(Boolean).join(', '), may = t.tools.filter((x) => x.on).map((x) => x.name), gone = t.tools.filter((x) => !x.on).map((x) => x.name);
     box.appendChild(el('p', 'dim', 'Used ' + facts + '. ' + (t.state === 'done' ? '' : may.length ? 'May use: ' + may.join(', ') + '. ' : 'May use no tools. ') + (gone.length && t.state !== 'done' ? 'Taken back since: ' + gone.join(', ') + '. ' : '') + (t.read.length ? 'Has read ' + t.read.join(' and ') + '.' : '')));
-    const b = el('div', 'rowb'); if (t.state === 'running') b.appendChild(button('Stop', () => run('stop', { id: t.id }), 'astop')); else { if (t.more) b.appendChild(button('Continue', async () => { const r = await run('resume', { id: t.id }); if (r.error) note.textContent = r.error; }, 'on')); if (t.result) b.appendChild(button('Copy', (x) => copyPlain(t.result, x))); b.appendChild(button(sure === t.id ? 'Click again to delete it' : 'Delete', () => { if (sure === t.id) { sure = ''; run('remove', { id: t.id }); } else { sure = t.id; draw(); setTimeout(() => { if (sure === t.id) { sure = ''; draw(); } }, 4000); } }, 'danger')); }
-    box.appendChild(b); return d;
+    const b = el('div', 'rowb'); if (t.state === 'running') b.appendChild(button('Stop', () => run('stop', { id: t.id }), 'astop')); else { if (t.more) b.appendChild(button('Continue', async () => { const r = await run('resume', { id: t.id }); if (r.error) note.textContent = r.error; }, 'on')); if (t.report) for (const [k, n] of [['pdf', 'Save as PDF'], ['md', 'Save as Markdown']]) b.appendChild(button(n, async (x) => { x.disabled = true; const r = await run('export', { id: t.id, kind: k }); x.disabled = false; if (r.error || r.ok) saved.textContent = r.error || 'Saved as "' + r.name + '".'; })); if (t.result) b.appendChild(button('Copy', (x) => copyPlain(t.result.replace(/\s*\u27e6(\d+)\u27e7/g, (_m, n) => (n === '0' ? '' : ' [' + n + ']')), x))); b.appendChild(button(sure === t.id ? 'Click again to delete it' : 'Delete', () => { if (sure === t.id) { sure = ''; run('remove', { id: t.id }); } else { sure = t.id; draw(); setTimeout(() => { if (sure === t.id) { sure = ''; draw(); } }, 4000); } }, 'danger')); }
+    const saved = el('p', 'dim', ''); saved.setAttribute('role', 'status'); box.append(b, saved); return d;
   }
   let last = '';
   function draw() {

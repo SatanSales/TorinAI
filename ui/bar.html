@@ -84,7 +84,12 @@
         <label>Your daily request limit, optional (from the service's website) <input id="mylimit" type="number" min="0" step="1" placeholder="not set"></label>
         <div class="rowb"><button id="delkey" type="button" class="danger">Remove saved key</button></div>
       </details>
-      <div class="note">Your messages and pictures go to the service your key is from, and nowhere else. Free services may use them to improve their products, so keep private things out. Services marked "paid" charge the key's owner. Keys are saved encrypted by Windows and never shown again.</div>
+      <details class="more" id="searchmore"><summary>Web search key (optional)</summary>
+        <div class="note">Web research in Tasks works with Wikipedia alone. With a free key from Tavily it can search the whole web. No card is needed. Paste that key in the same box as above.</div>
+        <div class="note" id="searchstate" role="status"></div>
+        <div class="rowb"><button id="getsearch" type="button">Get a free search key (opens Tavily)</button><button id="delsearch" type="button" class="danger" hidden>Remove search key</button></div>
+      </details>
+      <div class="note">Your messages and pictures go to the service your key is from, and nowhere else. Web research in Tasks, if you allow it, also sends search words and opens web pages. Free services may use them to improve their products, so keep private things out. Services marked "paid" charge the key's owner. Keys are saved encrypted by Windows and never shown again.</div>
     </details>
     <details class="grp" open><summary>Look</summary>
       <label>Theme <select id="theme"><option value="system">Match Windows</option><option value="dark">Dark</option><option value="light">Light</option><option value="desk">TorinAI (autumn pixel)</option><option value="gilded">Gilded Pixel</option><option value="winter">Winter Pixel</option><option value="emerald">Emerald Pixel</option></select></label>

@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TorinAI reader</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aTIKROfim93EhV+5CfdTxl+DTBgC+3Fzhzqd1VcwpOM='; form-action 'none'; base-uri 'none'">
+<script>
+// takes a web page apart: its words only, in reading order. Nothing of the page is shown or run, and nothing it points to is loaded
+function read(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html'), one = (s, a) => { const e = doc.querySelector(s); return e ? String(a ? e.getAttribute(a) || '' : e.textContent).replace(/\s+/g, ' ').trim().slice(0, 300) : ''; };
+  const title = one('meta[property="og:title"]', 'content') || one('title') || one('h1'), date = one('meta[property="article:published_time"]', 'content') || one('time[datetime]', 'datetime');
+  for (const e of doc.querySelectorAll('script, style, noscript, template, svg, math, iframe, object, embed, canvas, video, audio, picture, form, button, select, textarea, input, nav, dialog, [hidden], [aria-hidden="true"], [role="navigation"], [role="banner"], [role="dialog"], body > header, body > footer, aside')) e.remove();
+  for (const e of doc.querySelectorAll('[style]')) if (/display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d]*[1-9])|font-size\s*:\s*0(?![.\d]*[1-9])/i.test(e.getAttribute('style'))) e.remove(); // text that a person would not see
+  let from = doc.body; for (const s of ['article', 'main', '[role="main"]']) { const l = [...doc.querySelectorAll(s)].sort((a, b) => b.textContent.length - a.textContent.length)[0]; if (l && l.textContent.trim().length > 600) { from = l; break; } }
+  const BLOCK = /^(P|DIV|SECTION|ARTICLE|MAIN|HEADER|FOOTER|UL|OL|DL|DT|DD|TABLE|TR|BLOCKQUOTE|PRE|FIGURE|FIGCAPTION|ADDRESS|DETAILS|SUMMARY|HR|BR)$/; let out = '';
+  const walk = doc.createTreeWalker(from || doc, 5); let n = walk.currentNode;
+  while ((n = walk.nextNode()) && out.length < 200000) {
+    if (n.nodeType === 3) { out += n.data.replace(/\s+/g, ' '); continue; }
+    const t = n.tagName; if (/^H[1-6]$/.test(t)) out += '\n\n# '; else if (t === 'LI') out += '\n- '; else if (t === 'TD' || t === 'TH') out += ' | '; else if (BLOCK.test(t)) out += '\n'; else if (n.parentNode && /^H[1-6]$/.test((n.previousElementSibling || {}).tagName || '')) out += '\n';
+  }
+  return { title, date, text: out.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]/g, '').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim() };
+}
+</script>

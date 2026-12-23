@@ -1,7 +1,7 @@
 // Keeps the person's own keys, one per AI service. Each is encrypted with Windows' own protection (Electron safeStorage / DPAPI) before
 // it is written, and is only ever handed to the chat engine inside this process. The screen can ask "is there a key?" and nothing more.
 // Honest limit: Windows protection ties the key to this Windows user account; other programs running as the same user could decrypt it.
-const { PROVIDERS, byId } = require('./providers');
+const { PROVIDERS, SEARCH, byId } = require('./providers');
 const ANY = /^[\x21-\x7e]{8,400}$/;
 
 function createKeyStore({ store, safe, memoryOnly = false }) {
@@ -10,7 +10,7 @@ function createKeyStore({ store, safe, memoryOnly = false }) {
   // the first version kept a single key in keyEnc; that is still where the first service's key lives
   const saved = (id) => (id === 'gemini' ? store.get().keyEnc : (store.get().keyring || {})[id]) || '';
   const put = (id, enc) => { if (id === 'gemini') store.set({ keyEnc: enc }); else { const r = { ...(store.get().keyring || {}) }; if (enc) r[id] = enc; else delete r[id]; store.set({ keyring: r }); } return store.flush(); };
-  const fits = (k, id) => (id === 'gemini' ? byId('gemini').key.test(k) : ANY.test(k));
+  const fits = (k, id) => (id === 'gemini' ? byId('gemini').key.test(k) : id === SEARCH.id ? SEARCH.key.test(k) : ANY.test(k));
   // a saved key that Windows cannot unlock (another account, a reset password) is no key; what was tried is remembered, because this is asked often
   const tried = {};
   function open(id) {
@@ -30,7 +30,7 @@ function createKeyStore({ store, safe, memoryOnly = false }) {
     },
     save(k, id = 'gemini') {
       k = String(k || '').trim();
-      if (!byId(id) || !fits(k, id)) return { ok: false, error: 'That does not look like a key. Copy the whole key and paste it again.' };
+      if ((!byId(id) && id !== SEARCH.id) || !fits(k, id)) return { ok: false, error: 'That does not look like a key. Copy the whole key and paste it again.' };
       if (canEncrypt() && !memoryOnly) { const kept = put(id, safe.encryptString(k).toString('base64')); delete mem[id]; return { ok: true, saved: kept === false ? 'session' : 'encrypted' }; }
       mem[id] = k; put(id, ''); return { ok: true, saved: 'session' };
     },

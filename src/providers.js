@@ -19,6 +19,8 @@ const PROVIDERS = [
   { id: 'fireworks', name: 'Fireworks', cost: 'paid', kind: 'openai', base: 'https://api.fireworks.ai/inference/v1', page: 'https://app.fireworks.ai/settings/users/api-keys', key: /^fw_/, prefer: [/gpt-oss-120b/, /kimi|glm|deepseek/] },
   { id: 'custom', name: 'Another service (type its address)', cost: '', kind: 'openai', base: '', page: '', key: null, prefer: [] },
 ];
+// the one service that is not an AI: a wider web search for tasks, only when the person adds a key of their own
+const SEARCH = Object.freeze({ id: 'search', name: 'Tavily (web search)', key: /^tvly-[\w-]{10,200}$/, url: 'https://api.tavily.com/search', check: 'https://api.tavily.com/usage', page: 'https://app.tavily.com/home', auth: (key) => ({ authorization: 'Bearer ' + key }) });
 const byId = (id) => PROVIDERS.find((p) => p.id === id) || null;
 const MODEL_RE = /^[A-Za-z0-9@][A-Za-z0-9@._:/~-]{1,119}$/;
 const okModel = (m) => typeof m === 'string' && MODEL_RE.test(m) && !m.includes('..');
@@ -126,4 +128,4 @@ function toolAnswer(p, j) {
 // live voice calls that can also see: only this service offers them free, and they use the same key
 const LIVE = Object.freeze({ id: 'gemini', url: 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent', models: ['gemini-4-live', 'gemini-live-1'] });
 
-module.exports = { LIVE, PROVIDERS, byId, detect, tidyKey, cleanUrl, okModel, readModels, pickModel, voiceService, backupFor, authOf, question, piece, toolQuestion, toolAnswer };
+module.exports = { LIVE, PROVIDERS, SEARCH, byId, detect, tidyKey, cleanUrl, okModel, readModels, pickModel, voiceService, backupFor, authOf, question, piece, toolQuestion, toolAnswer };

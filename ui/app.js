@@ -270,7 +270,7 @@ function showKey(s) {
   keyState(hasKey ? 'You are all set. TorinAI is using your ' + nameOf(s.service) + ' key' + (s.encrypted ? '.' : ', for this session only (Windows encryption is not available).') : s.locked && s.locked.length ? '' : 'No key yet.', hasKey ? 'good' : s.locked && s.locked.length ? 'bad' : '');
   if (s.locked && s.locked.length) $('keystate').textContent += (hasKey ? ' ' : '') + 'Windows can no longer unlock your saved ' + s.locked.join(' and ') + ' key. This happens after a new PC or a new Windows account. Paste it again.';
   const using = $('using'); using.textContent = ''; for (const k of s.saved || []) option(using, k.id, k.name); using.value = s.service; $('usingrow').hidden = (s.saved || []).length < 2;
-  $('delkey').hidden = !hasKey; $('startchat').hidden = true;
+  $('delkey').hidden = !hasKey; $('startchat').hidden = true; $('searchstate').textContent = s.search ? 'A search key is saved. Web research can search the whole web.' : 'No search key. Web research uses Wikipedia.'; $('delsearch').hidden = !s.search;
   fillModels([]); if (work && body.dataset.view === 'settings') loadModels();
   if (s.myLimit) $('mylimit').value = s.myLimit;
   welcome(); fit();
@@ -281,7 +281,7 @@ $('savekey').onclick = async () => {
   try {
     const r = await window.api.saveKey(v, $('service').value, $('serviceurl').value);
     if (r.ok) {
-      $('keybox').value = ''; $('service').value = ''; pickService();
+      $('keybox').value = ''; $('service').value = ''; pickService(); if (r.search) { $('searchmore').open = true; keyState('Web search key saved' + (r.saved === 'session' ? ', for this session only.' : '.') + ' Switch on Web research under Security & Permissions to use it.', 'good'); $('savekey').disabled = false; return; }
       keyState('Key saved for ' + r.name + (r.saved === 'session' ? ', for this session only.' : '.') + (r.note ? ' ' + r.note : ' You are ready to chat.'), 'good'); $('startchat').hidden = false;
     } else { keyState(r.error || 'The key was not saved.', 'bad'); if (r.ask) { $('keymore').open = true; $('service').focus(); } }
   } catch { keyState('The key was not saved.', 'bad'); }
@@ -291,6 +291,7 @@ $('startchat').onclick = () => { setView('chat'); cmd.focus(); };
 function pickService() { const id = $('service').value, s = services.find((x) => x.id === id); $('urlrow').hidden = id !== 'custom'; $('getother').hidden = !(s && s.page); }
 $('service').onchange = pickService;
 $('getother').onclick = () => window.api.openKeyPage($('service').value);
+$('getsearch').onclick = () => window.api.openKeyPage('search'); $('delsearch').onclick = async () => showKey(await window.api.removeKey('search'));
 $('using').onchange = async () => { await window.api.setSettings({ service: $('using').value }); };
 let sure = false;
 $('delkey').onclick = async () => {

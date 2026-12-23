@@ -18,4 +18,4 @@ Open "Releases" on this page, download `TorinAI-Setup.exe` and double-click it. 
 - test/ unit tests, source scan, and a real-Electron run with a fake Gemini server
 
 ## Rules
-No tools for the model in a chat. In a task only the tools in src/capabilities.js, switched on by the person, checked by src/broker.js and not by the AI. Nothing it writes can reach a command, an existing file, the keyboard or the screen; no web pages loaded, key never returned to the screen or logged. test/no-capabilities.test.js enforces this.
+No tools for the model in a chat. In a task only the tools in src/capabilities.js, switched on by the person, checked by src/broker.js and not by the AI. Nothing it writes can reach a command, an existing file, the keyboard or the screen; no web page is ever shown or run (web research reads pages as plain text, only when switched on), key never returned to the screen or logged. test/no-capabilities.test.js enforces this.

@@ -27,7 +27,7 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   quit: () => send('quit'),
   openKeyPage: (id) => send('open-keypage', String(id || '')),
   saveKey: (key, service, url) => ipcRenderer.invoke('key-save', { key: String(key).slice(0, 401), service: String(service || ''), url: String(url || '').slice(0, 300) }),
-  removeKey: () => ipcRenderer.invoke('key-remove'),
+  removeKey: (what) => ipcRenderer.invoke('key-remove', String(what || '')),
   getModels: () => ipcRenderer.invoke('models-get'),
   getUpdate: () => ipcRenderer.invoke('update-get'),
   update: (what) => send('update-do', what === 'install' ? 'install' : 'check'),

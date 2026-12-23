@@ -13,10 +13,11 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | Changed | Run |
 | - | - |
 | `src/capabilities.js`, `permissions.js`, `broker.js`, `audit.js`, `engine.js`, `tools.js`, `keep.js`, `agent.js` | `test/agent.test.js`, `no-capabilities.test.js`; `human.js agent` if the screen can notice it |
-| `src/box.js`, `ui/box.html` | `harness/box.js`, `no-capabilities.test.js` |
+| `src/box.js`, `ui/box.html`, `ui/reader.html`, `ui/report.html`, `ui/format.js` | `harness/box.js`, `no-capabilities.test.js`; `human.js research` for the last three, `chat` for `format.js` |
+| `src/net.js`, `src/web.js`, `src/report.js` | `net`, `research`, `no-capabilities` tests; `human.js research` |
 | `src/gemini.js`, `src/providers.js` | `gemini`, `providers`, `retry`, `conversation`, `thinking`, `steps` tests; `harness/keys.js` when failures or keys change |
 | `src/vault.js`, `src/keystore.js`, `src/store.js` | `keystore`, `hardening`, `extras`, `agent` tests; `harness/keys.js locked` and `damaged` |
-| `ui/agent.js`, `ui/security.js`, `ui/agent.css` | `human.js agent` |
+| `ui/agent.js`, `ui/security.js`, `ui/agent.css` | `human.js agent` and `research` |
 | `ui/app.js`, `ui/bar.html`, shared CSS | `human.js chat`, and the part whose page changed |
 | `src/files.js`, `pdf.js`, `archive.js`, `layouts.js`, `clips.js`, `ui/utils/` | `workshop` and `utils` tests; `human.js utils` or `lab` |
 | `src/guide.js`, `marks.js`, `capture.js`, `ui/call.js` | `guide.test.js`; `harness/call.js` |
@@ -30,7 +31,9 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | What | Since | When |
 | - | - | - |
 | About 20 small tasks with a real AI service and a free key; which models handle tools | Stage 1 | Needs the owner's yes (uses their free allowance) |
-| The packed installer with the new pages | Stage 1 | Before the next release |
+| Research with a real AI service: does it pick good pages, quote exactly and notice disagreements | Stage 2 | Together with the 20 tasks |
+| A search with a real Tavily key | Stage 2 | When the owner has made one |
+| The packed installer with the new pages (now also the reader and the report page) | Stage 1 | Before the next release |
 | Update from an installed older version (GitHub only) | Stage 1 | At the next release |
 | Voice call and Live guide with a real voice and the real service after the Stage 1 changes | Stage 1 | Before the next release |
 
@@ -47,5 +50,23 @@ Broad change (main process, request format, saving, both windows), so everything
 | Calls and Live guide with a stand-in service (`harness/call.js`) | 35 passed, 0 failed |
 
 Found and fixed on the way: the small bar hid the message that a task needs an answer; a heading was drawn too early; an old check looked at the wrong panel and had been failing since the usage panel moved (it is skipped without Electron, so nobody saw it).
+
+Not tested: everything under "Still owed".
+
+## Stage 2: web research (2026-12-23)
+
+Broad change (engine, broker, box, key saving, main process, chat text), so all unit tests were run again, and the click checks of the parts it touches.
+
+| Test | Result |
+| - | - |
+| All unit tests, the real-window check and the box attacks (`npm test` with Electron) | 151 passed, 0 failed |
+| Of these, attacks on the box, the page reader and the PDF page (`harness/box.js`) | 42 of 42 checks held |
+| Clicks: `human.js` research (new), agent, chat, extras | 18, 45, 86, 19 passed, 0 failed |
+| Keys that are wrong, revoked, locked, damaged (`harness/keys.js`) | 29, 5, 4 passed, 0 failed |
+| By hand: one Wikipedia search and eight real public pages, no key, no AI | all read as text |
+
+Found and fixed on the way: the web search key was accepted and then forgotten at once (`store.js` threw away a name it did not know); a second save of a report could not be reached because the button had changed its name.
+
+Not repeated, because their code did not change: `human.js` utils and lab, `harness/call.js`, the voice typing part of `harness/keys.js`. They are due before the next release.
 
 Not tested: everything under "Still owed".

@@ -1,5 +1,5 @@
 // The tools the AI can ask for in a task. Each is small and fixed: a list of arguments, a line that says what it does, and the work itself.
-// They run only through broker.js. None of them can reach a key, another tool or the internet. "check" only looks; "run" does the work.
+// They run only through broker.js. None of them can reach a key or another tool, and only "web" reaches the internet, through web.js. "check" only looks; "run" does the work.
 const { toolOf } = require('./capabilities');
 const PART = 12000, PAGES = 60;
 
@@ -25,7 +25,7 @@ function calculate(text) {
 const day = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s), d = m && new Date(Date.UTC(+m[1], m[2] - 1, +m[3])); if (!d || d.toISOString().slice(0, 10) !== s) throw new Error('Write a date like 2026-12-31.'); return d; };
 const named = (d) => d.toISOString().slice(0, 10) + ' (' + d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }) + ')';
 
-function createTools({ chats, words, box, keep, folder, now = () => new Date() }) {
+function createTools({ chats, words, box, keep, folder, web, now = () => new Date() }) {
   const docName = (task, n) => { const d = task.docs[n - 1]; if (!d) throw new Error(task.docs.length ? 'There is no document ' + n + '. This task has ' + task.docs.length + '.' : 'No document was added to this task. The person has to add one.'); return d; };
   return {
     calculator: { most: 12, input: { type: 'object', properties: { sum: { type: 'string', maxLength: 500, description: 'For example (12.5*3 + 4)^2, 15% * 80, sqrt(2)' } }, required: ['sum'] }, about: 'Works out a sum exactly.',
@@ -50,6 +50,13 @@ function createTools({ chats, words, box, keep, folder, now = () => new Date() }
     documents: { most: 20, picked: true, input: { type: 'object', properties: { number: { type: 'integer', description: 'Which document of this task, starting at 1' }, part: { type: 'integer', description: 'Long documents come in parts, starting at 1' } }, required: ['number'] }, about: 'Reads a document the person added to this task.',
       say: (a, task) => 'Read "' + ((task.docs[a.number - 1] || {}).name || 'document ' + a.number) + '"' + (a.part > 1 ? ', part ' + a.part : ''), question: (a, task) => 'Read "' + docName(task, a.number).name + '"?', check: (a, task) => { docName(task, a.number); return {}; },
       async run(a, { task, signal }) { const d = docName(task, a.number), t = await words(d, signal, PAGES), all = Math.max(1, Math.ceil(t.length / PART)), n = a.part || 1; if (n < 1 || n > all) throw new Error('This document has ' + all + ' part' + (all > 1 ? 's' : '') + '.'); return { source: 'the document "' + d.name + '"', text: (all > 1 ? `Part ${n} of ${all}:\n` : '') + (t.slice((n - 1) * PART, n * PART) || '(no words were found in it)') }; } },
+    web: { most: 30, input: { type: 'object', properties: { search: { type: 'string', maxLength: 300, description: 'Words to search for. Never put private details of the person in them.' }, read: { type: 'string', maxLength: 2000, description: 'The address of one page to read, copied exactly from a search result or from the task' }, part: { type: 'integer', description: 'Long pages come in parts, starting at 1' } }, required: [] }, about: 'Searches the web, or reads one page as text. Give either "search" or "read". Every page gets a number for your quotes.',
+      say: (a) => (a.search ? 'Search the web for "' + a.search + '"' : 'Read the page ' + a.read + (a.part > 1 ? ', part ' + a.part : '')), question: (a) => (a.search ? 'Search the web for these words?' : 'Open this web page?'), check: (a, task) => web.plan(task.web, a),
+      async run(a, { task, signal }) {
+        if (a.search) { const r = await web.search(task.web, a.search, signal); return { source: 'web search results', text: r.text }; }
+        const p = await web.read(task.web, a.read, signal), all = Math.max(1, Math.ceil(p.text.length / PART)), n = a.part || 1; if (n < 1 || n > all) throw new Error('This page has ' + all + ' part' + (all > 1 ? 's' : '') + '.');
+        return { source: 'the website ' + p.site, text: `Page ${p.n}: ${p.title}${p.date ? ', dated ' + p.date : ''}\n${p.url}\n${all > 1 ? `Part ${n} of ${all}\n` : ''}\n` + p.text.slice((n - 1) * PART, n * PART) };
+      } },
     script: { most: 5, input: { type: 'object', properties: { code: { type: 'string', maxLength: 8000, description: 'Plain JavaScript. Show results with print(...). No internet, no files, no imports, 5 seconds.' }, documents: { type: 'array', items: { type: 'integer' }, description: 'Numbers of documents of this task to use. Their text is in docs[0], docs[1], ...' } }, required: ['code'] }, about: 'Runs a short program in a sealed box, for work the calculator cannot do, such as adding up a table.',
       also: (a) => (a.documents && a.documents.length ? ['documents'] : []), // reading documents this way needs that permission too
       say: (a) => 'Run a small program in the sealed box (' + a.code.split('\n').length + ' lines)', question: () => 'Run this program in the sealed box?', check: (a, task) => { for (const n of a.documents || []) docName(task, n); return { what: a.code }; },

@@ -4,9 +4,9 @@ const fs = require('fs');
 const path = require('path');
 
 const DEFAULTS = Object.freeze({ theme: 'desk', autoUpdate: true, uiMode: 'compact', workBounds: null, barAnchor: null, model: 'gemini-flash-latest', keyEnc: '', usage: null, myLimit: 0, service: 'gemini', keyring: null, models: null, customUrl: '', saveChats: true, calls: false });
-const { byId, okModel, cleanUrl } = require('./providers');
+const { byId, SEARCH, okModel, cleanUrl } = require('./providers');
 const ENC = /^[A-Za-z0-9+/=]{1,4000}$/;
-const perService = (v, ok) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([id, x]) => byId(id) && id !== 'gemini' && typeof x === 'string' && ok(x))) : undefined);
+const perService = (v, ok, also) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([id, x]) => (byId(id) || id === also) && id !== 'gemini' && typeof x === 'string' && ok(x))) : undefined);
 const num = (n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 100000;
 const whole = (n) => (Number.isInteger(n) && n >= 0 && n < 1e12 ? n : 0);
 const CLEAN = {
@@ -21,7 +21,7 @@ const CLEAN = {
   calls: (v) => (typeof v === 'boolean' ? v : undefined), // may the microphone be used for a call with TorinAI
   autoUpdate: (v) => (typeof v === 'boolean' ? v : undefined),
   service: (v) => (byId(v) ? v : undefined),
-  keyring: (v) => perService(v, (x) => ENC.test(x)),
+  keyring: (v) => perService(v, (x) => ENC.test(x), SEARCH.id),
   models: (v) => perService(v, okModel),
   customUrl: (v) => (typeof v === 'string' ? cleanUrl(v) : undefined),
   barAnchor: (v) => (v && num(v.x) && num(v.y) ? { x: Math.round(v.x), y: Math.round(v.y) } : undefined),

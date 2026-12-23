@@ -31,6 +31,7 @@ function createBroker({ perms, audit, tools, changed = () => {}, now = Date.now,
 
   // one request of the AI -> { state, text }. state: done, failed, refused, declined, late (nobody answered), stopped
   async function use(task, name, given, signal, before = () => {}) {
+    if (!Array.isArray(task.secret)) task.secret = [];
     const tool = Object.prototype.hasOwnProperty.call(tools, name) ? tools[name] : null, cap = toolOf(name);
     if (!tool || !cap) return refuse(task, String(name).slice(0, 40), 'There is no such tool.');
     if (!task.tools.includes(name)) return refuse(task, cap.name, 'This tool was not part of the task when it started.');
@@ -43,7 +44,7 @@ function createBroker({ perms, audit, tools, changed = () => {}, now = Date.now,
     if (count(name) > tool.most) return refuse(task, cap.name, 'This tool was used ' + tool.most + ' times in this task, which is the limit.');
     let plan; try { plan = tool.check ? await tool.check(args, task) : {}; } catch (e) { return refuse(task, cap.name, String(e.message).slice(0, 200)); } // looks only: what exactly would happen
     const say = tool.say(args, task);
-    if (cap.effect === 'changes' || perms.always(name) || (cap.effect === 'private' && !task.given[name] && !tool.picked)) {
+    if (cap.effect === 'changes' || perms.always(name) || (cap.effect === 'private' && !task.given[name] && !tool.picked) || (cap.effect === 'sends' && task.secret.length && !plan.old)) { // once something private was read, nothing leaves without a yes
       const a = await ask(task, name, tool.question(args, task), { what: plan.what, place: plan.place }, signal);
       if (a !== 'yes') { if (a === 'no') audit.add('declined', say, task.id); return { state: a === 'no' ? 'declined' : a, text: a === 'no' ? 'The person said no. Do not ask for the same thing again. Go on without it, or finish and say what is missing.' : 'Nobody answered.' }; }
       if (signal.aborted) return { state: 'stopped', text: '' };
@@ -53,6 +54,7 @@ function createBroker({ perms, audit, tools, changed = () => {}, now = Date.now,
     // what changes something is written down first; without a log it does not happen
     if (!audit.add('started', say, task.id) && cap.effect === 'changes') return { state: 'refused', text: 'Refused: the action log could not be written, so nothing was changed.' };
     before();
+    for (const n of needs) if (toolOf(n).effect === 'private' && !task.secret.includes(n)) task.secret.push(n); // counted before it runs, so that a break in the middle cannot lose it
     try {
       const r = await tool.run(args, { task, signal, plan }); if (r.source && !task.read.includes(r.source)) task.read.push(r.source);
       audit.add('done', say, task.id);

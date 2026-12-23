@@ -1,5 +1,10 @@
 // Shows an answer neatly: headings, lists, tables, quotes and code boxes. The answer is untrusted text, so every piece is put on the
 // screen as text inside elements made here; nothing in an answer can become a working tag, picture, link or script.
+// the numbered marks that report.js puts in place of quotes: each becomes what "make" gives for its number
+window.marksInto = (into, make) => {
+  const w = document.createTreeWalker(into, NodeFilter.SHOW_TEXT), all = []; while (w.nextNode()) if (/\u27e6\d+\u27e7/.test(w.currentNode.data)) all.push(w.currentNode);
+  for (const n of all) { const f = document.createDocumentFragment(); n.data.split(/\s*\u27e6(\d+)\u27e7/).forEach((x, i) => { if (i % 2) f.appendChild(make(Number(x))); else if (x) f.appendChild(document.createTextNode(x)); }); n.replaceWith(f); }
+};
 window.formatInto = (() => {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const MARK = /(`+)([\s\S]+?)\1(?!`)|\*\*(?=\S)([\s\S]+?)\*\*|__(?=\S)([\s\S]+?)__|~~(?=\S)([\s\S]+?)~~|\*(?=[^\s*])([^*\n]+?)\*(?![\w*])|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/;

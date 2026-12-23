@@ -24,11 +24,12 @@ const { createMarks } = require('./marks');
 const { createUpdates } = require('./updates');
 const { createAgent } = require('./agent');
 const { createBox } = require('./box');
+const { createNet } = require('./net');
 
 const ROOT = path.join(__dirname, '..');
 const UI_FILE = path.join(ROOT, 'ui', 'bar.html');
 const UI_URL = pathToFileURL(UI_FILE).href;
-const { LIVE, PROVIDERS, byId, detect, tidyKey, cleanUrl, pickModel, okModel, voiceService, backupFor } = require('./providers');
+const { LIVE, PROVIDERS, SEARCH, byId, detect, tidyKey, cleanUrl, pickModel, okModel, voiceService, backupFor } = require('./providers');
 const KEY_PAGE = byId('gemini').page;
 const BAR_W = 906, BAR_H = 410;
 const iconPath = () => path.join(ROOT, 'assets', 'icon.png');
@@ -122,7 +123,7 @@ function createApp(options = {}) {
   const active = () => { const s = store.get().service; return keys.has(s) ? s : (PROVIDERS.find((p) => keys.has(p.id)) || { id: s }).id; };
   const modelOf = (id) => (id === 'gemini' ? store.get().model || DEFAULT_MODEL : (store.get().models || {})[id] || byId(id).model || '');
   const setModel = (id, m) => { if (id === 'gemini') store.set({ model: m }); else if (okModel(m)) store.set({ models: { ...(store.get().models || {}), [id]: m } }); };
-  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(active()), locked: keys.locked().map((id) => byId(id).name), voice: !!voiceService(savedIds(), active()), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
+  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(active()), locked: keys.locked().map((id) => byId(id).name), voice: !!voiceService(savedIds(), active()), search: keys.has(SEARCH.id), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
 
   // ---------- the two TorinAI windows (same interface file, two layouts) ----------
   const uiPrefs = { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, webSecurity: true, webviewTag: false, spellcheck: false };
@@ -186,7 +187,7 @@ function createApp(options = {}) {
   });
 
   // tasks: the AI may ask for a few fixed tools the person switched on. The rules are in permissions.js and broker.js, not in the AI
-  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn: chat.step, ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), changed: (s) => send('agent', s) });
+  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn: chat.step, ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), net: options.net || createNet(), searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s) });
 
   const updates = createUpdates({ installed: options.installed !== undefined ? options.installed : app.isPackaged, load: options.updater, auto: () => store.get().autoUpdate, tell: (u) => send('update', u), first: options.updateFirst });
 
@@ -247,7 +248,7 @@ function createApp(options = {}) {
         dragT = setInterval(() => { if (!bar || bar.isDestroyed() || ++n > 6000) return clearInterval(dragT); const c = screen.getCursorScreenPoint(); bar.setPosition(b0.x + c.x - c0.x, b0.y + c.y - c0.y); }, 15);
       });
       // the services' own key pages are the only web addresses TorinAI can open, from a fixed list, only after the person clicks the button for it
-      on('open-keypage', (id) => { const page = (byId(id) || byId('gemini')).page; if (!page) return; if (options.onOpenKeyPage) options.onOpenKeyPage(page); else shell.openExternal(page).catch(() => {}); });
+      on('open-keypage', (id) => { const page = (id === SEARCH.id ? SEARCH : byId(id) || byId('gemini')).page; if (!page) return; if (options.onOpenKeyPage) options.onOpenKeyPage(page); else shell.openExternal(page).catch(() => {}); });
       handle('settings-get', () => ({ theme: store.get().theme, version: require('../package.json').version, myLimit: store.get().myLimit, saveChats: store.get().saveChats, calls: store.get().calls, services: PROVIDERS.map((p) => ({ id: p.id, name: p.name, cost: p.cost, page: !!p.page })), ...status() }));
       handle('settings-set', (p) => { store.set({ theme: p && p.theme, myLimit: p && p.myLimit, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls }); if (p && typeof p.calls === 'boolean') { send('guide', { state: 'allowed', on: p.calls }); if (!p.calls && guide.talking()) guide.stop(); } if (p && typeof p.saveChats === 'boolean') send('chats', chatList()); if (p && p.model) setModel(active(), String(p.model).trim()); if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); tried = []; send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(active()), myLimit: store.get().myLimit }; });
       handle('models-get', async () => { const id = active(); return chat.listModels(keys.get(id), id, store.get().customUrl); });
@@ -258,6 +259,7 @@ function createApp(options = {}) {
       handle('key-save', async (p) => {
         const k = tidyKey(p && p.key), chosen = p && byId(p.service) ? p.service : '';
         if (k.length < 8 || k.length > 400 || /\s/.test(k)) return { ok: false, error: 'That does not look like a key. Copy the whole key and paste it again.' };
+        if (SEARCH.key.test(k)) { const c = await agent.web.check(k); if (!c.ok) return c; const r = keys.save(k, SEARCH.id); store.flush(); send('key', status()); return { ...r, name: SEARCH.name, search: true }; } // not an AI key: the wider web search for tasks
         const id = chosen || detect(k);
         if (!id) return { ok: false, ask: true, error: 'Several services use keys that look like this one. Choose the service it came from in the list above, then press Check and save again.' };
         const url = id === 'custom' ? cleanUrl(p.url) : '';
@@ -272,7 +274,7 @@ function createApp(options = {}) {
         store.set({ service: id }); store.flush(); send('key', status());
         return { ...r, name: byId(id).name, note: c.unverified ? c.error : '', model: modelOf(id) };
       });
-      handle('key-remove', () => { keys.remove(active()); store.flush(); if (!keys.has(LIVE.id)) guide.stop(); chat.newChat(); send('key', status()); return status(); });
+      handle('key-remove', (what) => { if (what === SEARCH.id) { keys.remove(SEARCH.id); send('key', status()); return status(); } keys.remove(active()); store.flush(); if (!keys.has(LIVE.id)) guide.stop(); chat.newChat(); send('key', status()); return status(); });
 
       tray = new Tray(nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 }));
       tray.setToolTip('TorinAI');
