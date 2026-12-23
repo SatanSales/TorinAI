@@ -17,7 +17,7 @@ function fits(shape, v) {
   return '';
 }
 
-function createBroker({ perms, audit, tools, changed = () => {}, opened = () => {}, now = Date.now, wait = ANSWER, arm = ARM }) {
+function createBroker({ perms, audit, tools, changed = () => {}, opened = () => {}, bars = () => '', now = Date.now, wait = ANSWER, arm = ARM }) {
   const open = new Map(), spent = new Map(); // questions waiting for the person; how long each task has waited for answers
   const show = (q) => ({ id: q.id, task: q.task, tool: q.tool, title: q.title, what: q.what, place: q.place, read: q.read, at: q.at, until: q.until });
   function ask(task, tool, title, more, signal) {
@@ -39,6 +39,7 @@ function createBroker({ perms, audit, tools, changed = () => {}, opened = () => 
     const wrong = fits(tool.input, args); if (wrong) return refuse(task, cap.name, wrong);
     const needs = [name, ...(tool.also ? tool.also(args) : [])], blocked = () => needs.find((n) => !task.tools.includes(n) || !perms.can(n));
     if (blocked()) return refuse(task, cap.name, 'The person has not allowed "' + toolOf(blocked()).name + '".');
+    const shut = needs.map((n) => [n, bars(task, n)]).find((x) => x[1]); if (shut) return refuse(task, cap.name, 'The skill "' + shut[1] + '" may not use "' + toolOf(shut[0]).name + '", because the person did not tick that for it.');
     const same = name + JSON.stringify(args), count = (k) => (task.count[k] = (task.count[k] || 0) + 1);
     if (count(same) > 2) return refuse(task, cap.name, 'This was already done twice with the same arguments. Use the earlier result.');
     if (count(name) > tool.most) return refuse(task, cap.name, 'This tool was used ' + tool.most + ' times in this task, which is the limit.');
@@ -49,7 +50,7 @@ function createBroker({ perms, audit, tools, changed = () => {}, opened = () => 
       const a = await ask(task, name, tool.question(args, task), { what: plan.what, place: plan.place }, signal);
       if (a !== 'yes') { if (a === 'no') audit.add('declined', say, task.id); return { state: a === 'no' ? 'declined' : a, text: a === 'no' ? 'The person said no. Do not ask for the same thing again. Go on without it, or finish and say what is missing.' : 'Nobody answered.' }; }
       if (signal.aborted) return { state: 'stopped', text: '' };
-      if (blocked()) return refuse(task, cap.name, 'The permission was taken back.');
+      if (blocked()) return refuse(task, cap.name, 'The permission was taken back.'); if (needs.some((n) => bars(task, n))) return refuse(task, cap.name, 'The skill may no longer use this.');
       audit.add('allowed', say, task.id); if (cap.effect === 'private') task.given[name] = true;
     }
     // what changes something is written down first; without a log it does not happen

@@ -208,7 +208,7 @@ function createApp(options = {}) {
   const shownNotes = new Set(); // kept until they close, or the click would get lost
 
   // tasks: the AI may ask for a few fixed tools the person switched on. The rules are in permissions.js and broker.js, not in the AI
-  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn, room: () => Math.min(120000, chat.room()), ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), net: options.net || createNet(), searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s), remembered: () => memoryNow(), planned: (s) => send('planner', { now: s }), notify: tell, tick: options.tick, homes: ['home', 'exe'].map((x) => { try { return x === 'exe' ? path.dirname(app.getPath('exe')) : ''; } catch { return ''; } }).concat([process.env.SystemRoot, process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramData, app.getPath('appData')]) });
+  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn, room: () => Math.min(120000, chat.room()), ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), net: options.net || createNet(), searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s), remembered: () => memoryNow(), planned: (s) => send('planner', { now: s }), skilled: () => send('skills', {}), notify: tell, tick: options.tick, homes: ['home', 'exe'].map((x) => { try { return x === 'exe' ? path.dirname(app.getPath('exe')) : ''; } catch { return ''; } }).concat([process.env.SystemRoot, process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramData, app.getPath('appData')]) });
 
   const updates = createUpdates({ installed: options.installed !== undefined ? options.installed : app.isPackaged, load: options.updater, auto: () => store.get().autoUpdate, tell: (u) => send('update', u), first: options.updateFirst });
 
@@ -258,6 +258,7 @@ function createApp(options = {}) {
         const op = p && String(p.op), a = p && p.args; if (op && op.startsWith('sort-')) return agent.sorter.run(op.slice(5), a);
         const r = await agent.plan.run(op, a, op === 'job-save' && a && Array.isArray(a.docs) ? agent.docsOf(a.docs) : undefined); if (op === 'reminder-save' && r.ok && a.chat === true) { note('bot', 'Reminder saved: ' + String(a.text).slice(0, 300) + ' (' + r.words + ')'); keep(); } return r;
       });
+      handle('skills', async (p) => agent.skills.run(p && String(p.op), p && p.args));
       agent.plan.start(); tools.clip.sync();
       handle('transcribe', async (wav) => {
         if (!utils.can('voice', 'microphone')) return { ok: false, error: 'Voice typing is not allowed yet. Press the microphone button to allow it.' };

@@ -1,7 +1,7 @@
 // The whole bridge between TorinAI's own screen and the main process. It carries a typed message (with chosen pictures),
 // saved chats, memories, the music buttons, the microphone button, the utilities, tasks and what they may use, calls, window controls and the key box. It is attached only to TorinAI's own pages. There is deliberately NO call that returns the key.
 const { contextBridge, ipcRenderer } = require('electron');
-const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden', 'utility', 'guide', 'update', 'agent', 'memory', 'planner']);
+const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden', 'utility', 'guide', 'update', 'agent', 'memory', 'planner', 'skills']);
 const send = (ch, ...a) => ipcRenderer.send(ch, ...a);
 contextBridge.exposeInMainWorld('api', Object.freeze({
   ask: (text, images, again) => send('ask', { again: again === true, text: String(text == null ? '' : text).slice(0, 8000), images: Array.isArray(images) ? images.slice(0, 4).map((i) => ({ data: String(i && i.data) })) : [] }),
@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   runUtility: (id, op, args) => ipcRenderer.invoke('utility-run', { id: String(id), op: String(op), args }),
   agent: (op, args) => ipcRenderer.invoke('agent', { op: String(op), args }),
   memory: (op, args) => ipcRenderer.invoke('memory', { op: String(op), args }),
+  skills: (op, args) => ipcRenderer.invoke('skills', { op: String(op), args }),
   planner: (op, args) => ipcRenderer.invoke('planner', { op: String(op), args }),
   call: () => ipcRenderer.invoke('call-start'),
   guide: (what, data) => send('guide-in', { do: String(what), data }),
