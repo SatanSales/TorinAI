@@ -92,7 +92,9 @@ About the questions: they were written before the first run and not changed. The
 
 Found and fixed on the way: the switch for one chat was visible while memories were off (the check looked at the wrong property, it is stricter now); a sentence on the page claimed that everything stays on this PC, although the fitting memories go to the AI service; the note after deleting did not mention that chats and tasks keep the words.
 
-After the last run only two sentences on the Memory page were changed.
+After the full run only two sentences on the Memory page were changed; `human.js` memory was then run again on its own: 44 passed, 0 failed.
+
+When another window covers the app (here the unit tests, which ran beside it), the pictures can show an older moment. The checks read the page and are not affected. Take pictures in a run of its own.
 
 Not repeated, because their code did not change: `human.js` utils and lab, `harness/keys.js`, `harness/call.js`. They are due before the next release.
 
