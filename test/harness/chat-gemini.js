@@ -102,8 +102,8 @@ app.whenReady().then(async () => {
   await J(work, "mylimit.value = '50'; mylimit.onchange()"); await sleep(600);
   rec('a limit you type gives a percentage left', /96% left/.test(await J(work, "document.getElementById('usagebox').textContent")), await J(work, "document.getElementById('usagebox').textContent"));
   await J(work, "setView('chat')"); await sleep(400); await shot(work, 'work-usage.png');
-  await J(work, 'audiox.click()'); const hid = await J(work, 'getComputedStyle(rail).display'); await J(work, 'audiobtn.click()');
-  rec('the panel can be hidden and brought back', hid === 'none' && (await J(work, 'getComputedStyle(rail).display')) !== 'none', hid);
+  await J(work, 'audiox.click()'); const hid = await J(work, 'getComputedStyle(audiop).display'); await J(work, 'audiobtn.click()');
+  rec('the panel can be hidden and brought back', hid === 'none' && (await J(work, 'getComputedStyle(audiop).display')) !== 'none', hid);
   ui.setLayout('compact'); await sleep(800);
 
   // your own background, moving, in both windows

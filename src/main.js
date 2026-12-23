@@ -1,5 +1,6 @@
 // TorinAI: the original look (floating bar and full window) with an AI service of the person's choice as the chat, using their own key.
-// The AI can only chat. Nothing it writes can run commands, press keys, move the mouse, open files or look at the screen. What the PERSON can
+// In a chat the AI can only chat. In a task (agent.js) it may ask for a short fixed list of tools, each switched on by the person. Nothing it writes can run
+// commands, press keys, move the mouse, open files the person did not pick or look at the screen. What the PERSON can
 // do with buttons: dictate, control the music (nowplaying.js), talk to it on a voice call, and start a Live guide call in which the AI sees one window they picked and can put a mark
 // on the screen (guide.js, marks.js). No web pages are loaded. The only network traffic is gemini.js and guide.js, which talk to the AI service the person has a key for,
 // and updates.js, which fetches new versions of TorinAI.
@@ -21,6 +22,8 @@ const { allowSound, openWindows } = require('./capture');
 const { createGuide } = require('./guide');
 const { createMarks } = require('./marks');
 const { createUpdates } = require('./updates');
+const { createAgent } = require('./agent');
+const { createBox } = require('./box');
 
 const ROOT = path.join(__dirname, '..');
 const UI_FILE = path.join(ROOT, 'ui', 'bar.html');
@@ -182,6 +185,9 @@ function createApp(options = {}) {
     fetchImpl: options.fetchImpl, base: options.testBase, testBase: !!options.testBase,
   });
 
+  // tasks: the AI may ask for a few fixed tools the person switched on. The rules are in permissions.js and broker.js, not in the AI
+  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn: chat.step, ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash: options.trash || ((f) => shell.trashItem(f)), box: options.box || createBox({ BrowserWindow, session, app }), changed: (s) => send('agent', s) });
+
   const updates = createUpdates({ installed: options.installed !== undefined ? options.installed : app.isPackaged, load: options.updater, auto: () => store.get().autoUpdate, tell: (u) => send('update', u), first: options.updateFirst });
 
   const api = {
@@ -213,8 +219,9 @@ function createApp(options = {}) {
       on('chats-clear', () => { chats.clear(); chat.newChat(); });
       handle('chats-get', () => chatList());
       handle('utilities-get', () => Object.fromEntries(Object.entries(utils.all()).map(([id, u]) => [id, { ...utils.brief(id), data: u.data }])));
-      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (!utils.can('audio', 'media')) media.off(); if (!guide.talking() && !utils.can('guide', 'call')) guide.stop(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
+      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (p.patch.allow) for (const [k, v] of Object.entries(p.patch.allow)) agent.note((v === true ? 'You allowed ' : 'You took back ') + k + ' for the utility ' + p.id); if (!utils.can('audio', 'media')) media.off(); if (!guide.talking() && !utils.can('guide', 'call')) guide.stop(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
       handle('utility-run', async (p) => { const id = p && Object.prototype.hasOwnProperty.call(tools, p.id) ? p.id : ''; if (!id || !utils.can(id, KNOWN[id][0])) return { error: 'This is not allowed yet. Allow it in the settings of this utility.' }; return tools[id].run(String(p.op), p.args); });
+      handle('agent', (p) => agent.run(p && String(p.op), p && p.args));
       tools.clip.sync();
       handle('transcribe', async (wav) => {
         if (!utils.can('voice', 'microphone')) return { ok: false, error: 'Voice typing is not allowed yet. Press the microphone button to allow it.' };
@@ -222,7 +229,7 @@ function createApp(options = {}) {
         if (!p) return { ok: false, setup: true, error: 'Voice typing needs a key from a service that understands speech. The free Google key in Settings can do it.' };
         return chat.transcribe(wav, p, keys.get(p.id));
       });
-      on('layout', (n, v) => setLayout(n === 'work' ? 'work' : 'compact', n === 'work' && (v === 'settings' || v === 'guide') ? v : undefined));
+      on('layout', (n, v) => setLayout(n === 'work' ? 'work' : 'compact', n === 'work' && ['settings', 'guide', 'tasks', 'security'].includes(v) ? v : undefined));
       on('hide', () => { if (bar && bar.isVisible() && !guide.active()) bar.hide(); }); // the strip of a running call always stays in sight
       handle('call-start', () => call());
       on('guide-in', (p) => {
@@ -277,8 +284,8 @@ function createApp(options = {}) {
     },
     setLayout,
     show() { setLayout(store.get().uiMode === 'work' ? 'work' : 'compact'); },
-    stop() { quitting = true; store.flush(); chats.flush(); utils.stop(); media.off(); updates.stop(); for (const t of Object.values(tools)) t.stop(); },
-    get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils, tools, guide, marks,
+    stop() { quitting = true; agent.stop(); store.flush(); chats.flush(); utils.stop(); media.off(); updates.stop(); for (const t of Object.values(tools)) t.stop(); },
+    get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils, tools, guide, marks, agent,
   };
   return api;
 }

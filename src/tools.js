@@ -1,0 +1,64 @@
+// The tools the AI can ask for in a task. Each is small and fixed: a list of arguments, a line that says what it does, and the work itself.
+// They run only through broker.js. None of them can reach a key, another tool or the internet. "check" only looks; "run" does the work.
+const { toolOf } = require('./capabilities');
+const PART = 12000, PAGES = 60;
+
+// ---- sums: a small reader for numbers, never eval ----
+const FN = { sqrt: Math.sqrt, abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil, min: Math.min, max: Math.max, log: Math.log10, ln: Math.log, sin: Math.sin, cos: Math.cos, tan: Math.tan, mod: (a, b) => a % b };
+function calculate(text) {
+  const t = String(text).match(/\d+(?:\.\d+)?(?:e[+-]?\d+)?|\.\d+|[a-z]+|[-+*/^()%,]|\S/gi) || []; let i = 0, deep = 0;
+  const bad = () => { throw new Error('This sum could not be read. Use numbers, + - * / ^ %, brackets and ' + Object.keys(FN).join(', ') + '.'); };
+  const need = (c) => { if (t[i++] !== c) bad(); };
+  function atom() {
+    if (++deep > 200) bad(); const x = t[i++]; let v;
+    if (x === '(') { v = add(); need(')'); } else if (x === '-') { v = -power(); } else if (x === '+') { v = power(); }
+    else if (/^[\d.]/.test(x || '')) v = Number(x); else if (/^pi$/i.test(x || '')) v = Math.PI; else if (/^e$/i.test(x || '')) v = Math.E;
+    else if (Object.prototype.hasOwnProperty.call(FN, String(x).toLowerCase())) { need('('); const a = [add()]; while (t[i] === ',') { i++; a.push(add()); } need(')'); v = FN[x.toLowerCase()](...a); } else bad();
+    while (t[i] === '%') { i++; v /= 100; } deep--; return v;
+  }
+  const power = () => { const a = atom(); if (t[i] === '^') { i++; return a ** (t[i] === '-' ? (i++, -power()) : power()); } return a; };
+  const times = () => { let a = power(); while (t[i] === '*' || t[i] === '/') a = t[i++] === '*' ? a * power() : a / power(); return a; };
+  const add = () => { let a = times(); while (t[i] === '+' || t[i] === '-') a = t[i++] === '+' ? a + times() : a - times(); return a; };
+  const v = add(); if (i < t.length) bad(); if (!Number.isFinite(v)) throw new Error('This has no result (for example a division by zero).');
+  return Number(v.toPrecision(14));
+}
+const day = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s), d = m && new Date(Date.UTC(+m[1], m[2] - 1, +m[3])); if (!d || d.toISOString().slice(0, 10) !== s) throw new Error('Write a date like 2026-12-31.'); return d; };
+const named = (d) => d.toISOString().slice(0, 10) + ' (' + d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }) + ')';
+
+function createTools({ chats, words, box, keep, folder, now = () => new Date() }) {
+  const docName = (task, n) => { const d = task.docs[n - 1]; if (!d) throw new Error(task.docs.length ? 'There is no document ' + n + '. This task has ' + task.docs.length + '.' : 'No document was added to this task. The person has to add one.'); return d; };
+  return {
+    calculator: { most: 12, input: { type: 'object', properties: { sum: { type: 'string', maxLength: 500, description: 'For example (12.5*3 + 4)^2, 15% * 80, sqrt(2)' } }, required: ['sum'] }, about: 'Works out a sum exactly.',
+      say: (a) => 'Work out ' + a.sum, question: () => 'Work out a sum', run: (a) => ({ text: String(calculate(a.sum)) }) },
+    clock: { most: 8, input: { type: 'object', properties: { from: { type: 'string', description: 'A date like 2026-12-31. Without it, today.' }, add_days: { type: 'integer', description: 'Days to add to it. May be negative.' }, until: { type: 'string', description: 'A second date, to count the days between.' } } }, about: 'Tells today\'s date and time, adds days to a date, or counts the days between two dates.',
+      say: (a) => (a.until ? 'Count the days until ' + a.until : a.add_days !== undefined ? 'Add ' + a.add_days + ' days to ' + (a.from || 'today') : 'Look at the date and time'), question: () => 'Look at the date and time',
+      run(a) {
+        const n = now(), p2 = (x) => String(x).padStart(2, '0'), today = `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())}`, d = day(a.from || today), out = [];
+        if (a.add_days !== undefined) { if (Math.abs(a.add_days) > 400000) throw new Error('That is too many days.'); out.push(named(new Date(d.getTime() + a.add_days * 864e5))); }
+        if (a.until) out.push(Math.round((day(a.until) - d) / 864e5) + ' days from ' + named(d) + ' until ' + named(day(a.until)));
+        return { text: out.join('\n') || `${named(day(today))}, ${p2(n.getHours())}:${p2(n.getMinutes())}, time zone ${Intl.DateTimeFormat().resolvedOptions().timeZone}` };
+      } },
+    chats: { most: 5, input: { type: 'object', properties: { words: { type: 'string', maxLength: 200, description: 'A few words to look for' } }, required: ['words'] }, about: 'Searches the person\'s saved chats and returns short pieces around the words.',
+      say: (a) => 'Search your saved chats for "' + a.words + '"', question: (a) => 'Search your saved chats for "' + a.words + '"?',
+      run(a) {
+        const w = [...new Set(a.words.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length > 1))].slice(0, 12); if (!w.length) throw new Error('Give at least one word.');
+        const hits = chats.list().map((c) => ({ c, n: w.filter((x) => c.find.includes(x)).length })).filter((x) => x.n).sort((x, y) => y.n - x.n || y.c.at - x.c.at).slice(0, 5);
+        if (!hits.length) return { text: 'No saved chat has these words.' };
+        const near = (t) => { const l = t.toLowerCase(), at = Math.min(...w.map((x) => l.indexOf(x)).filter((x) => x >= 0)); return Number.isFinite(at) ? t.slice(Math.max(0, at - 200), at + 500).replace(/\s+/g, ' ') : ''; };
+        return { source: 'your saved chats', text: hits.map(({ c }) => `Chat "${c.title}" of ${new Date(c.at).toISOString().slice(0, 10)}:\n` + chats.get(c.id).items.map((i) => ({ i, t: near(i.text) })).filter((x) => x.t).slice(0, 4).map((x) => (x.i.kind === 'user' ? '- asked: ' : '- answer: ') + x.t).join('\n')).join('\n\n').slice(0, PART) };
+      } },
+    documents: { most: 20, picked: true, input: { type: 'object', properties: { number: { type: 'integer', description: 'Which document of this task, starting at 1' }, part: { type: 'integer', description: 'Long documents come in parts, starting at 1' } }, required: ['number'] }, about: 'Reads a document the person added to this task.',
+      say: (a, task) => 'Read "' + ((task.docs[a.number - 1] || {}).name || 'document ' + a.number) + '"' + (a.part > 1 ? ', part ' + a.part : ''), question: (a, task) => 'Read "' + docName(task, a.number).name + '"?', check: (a, task) => { docName(task, a.number); return {}; },
+      async run(a, { task, signal }) { const d = docName(task, a.number), t = await words(d, signal, PAGES), all = Math.max(1, Math.ceil(t.length / PART)), n = a.part || 1; if (n < 1 || n > all) throw new Error('This document has ' + all + ' part' + (all > 1 ? 's' : '') + '.'); return { source: 'the document "' + d.name + '"', text: (all > 1 ? `Part ${n} of ${all}:\n` : '') + (t.slice((n - 1) * PART, n * PART) || '(no words were found in it)') }; } },
+    script: { most: 5, input: { type: 'object', properties: { code: { type: 'string', maxLength: 8000, description: 'Plain JavaScript. Show results with print(...). No internet, no files, no imports, 5 seconds.' }, documents: { type: 'array', items: { type: 'integer' }, description: 'Numbers of documents of this task to use. Their text is in docs[0], docs[1], ...' } }, required: ['code'] }, about: 'Runs a short program in a sealed box, for work the calculator cannot do, such as adding up a table.',
+      also: (a) => (a.documents && a.documents.length ? ['documents'] : []), // reading documents this way needs that permission too
+      say: (a) => 'Run a small program in the sealed box (' + a.code.split('\n').length + ' lines)', question: () => 'Run this program in the sealed box?', check: (a, task) => { for (const n of a.documents || []) docName(task, n); return { what: a.code }; },
+      async run(a, { task, signal }) { const used = (a.documents || []).map((n) => docName(task, n)), docs = []; for (const d of used) docs.push(await words(d, signal, PAGES)); const r = await box.run(a.code, docs, signal); if (r.error) throw new Error(r.error + (r.out ? '\nPrinted before that:\n' + r.out : '')); return { source: used.length ? 'a program that used ' + used.map((d) => '"' + d.name + '"').join(', ') : '', text: r.out || '(the program printed nothing)' }; } },
+    save: { most: 3, input: { type: 'object', properties: { name: { type: 'string', maxLength: 84, description: 'A new file name that ends in .txt or .md' }, text: { type: 'string', maxLength: 100000, description: 'The whole text of the file' } }, required: ['name', 'text'] }, about: 'Saves a new text file in the folder the person chose. The person is asked first.',
+      say: (a) => 'Save the new file "' + a.name + '"', question: () => 'Save this new file on your PC?', check: (a) => ({ place: keep.plan(folder(), a.name), what: a.text }),
+      run(a, { plan }) { if (keep.plan(folder(), a.name) !== plan.place) throw new Error('The folder was changed meanwhile.'); const undo = keep.write(plan.place, a.text); return { text: 'Saved as "' + a.name + '".', undo }; } },
+  };
+}
+// what the AI is told about the tools of a task
+const describe = (tools, ids) => ids.map((id) => ({ name: id, description: tools[id].about, parameters: tools[id].input }));
+module.exports = { createTools, describe, calculate, toolOf };

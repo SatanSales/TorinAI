@@ -9,8 +9,8 @@ function createVault({ dir, name, safe, now = Date.now }) {
   let blocked = false, timer = null, source = null;
   function write() {
     clearTimeout(timer); timer = null;
-    if (!source || blocked || !can()) return;
-    try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file + '.new', safe.encryptString(JSON.stringify(source()))); fs.renameSync(file + '.new', file); } catch {}
+    if (!source || blocked || !can()) return false;
+    try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file + '.new', safe.encryptString(JSON.stringify(source()))); fs.renameSync(file + '.new', file); return true; } catch { return false; }
   }
   return {
     read() {
@@ -19,7 +19,7 @@ function createVault({ dir, name, safe, now = Date.now }) {
       catch { try { fs.renameSync(file, path.join(dir, name + '-unreadable-' + now() + '.bin')); } catch { blocked = true; } return null; }
     },
     later(get) { source = get; clearTimeout(timer); timer = setTimeout(write, 400); },
-    flush(get) { if (get) source = get; if (get || timer) write(); },
+    flush(get) { if (get) source = get; return get || timer ? write() : true; }, // true when it is on the disk
     available: can,
   };
 }

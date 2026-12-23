@@ -2,7 +2,7 @@
   "name": "torinai",
   "productName": "TorinAI",
   "version": "2.8.0",
-  "description": "TorinAI: a Windows desktop chat window that uses your own AI key. The AI can only chat: it cannot run programs, open files or look at your screen by itself.",
+  "description": "TorinAI: a Windows desktop chat window that uses your own AI key. In a chat the AI can only chat. In a task it may use a few fixed tools that you switch on yourself.",
   "main": "src/start.js",
   "dependencies": {
     "electron-updater": "6.8.11"

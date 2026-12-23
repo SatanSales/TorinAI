@@ -1,8 +1,8 @@
-// The chat engine: talks to the AI service the person chose (see providers.js) with their own key. Chat only: no tools, no function calling,
-// nothing that runs commands, reads files or sees the screen. The key is sent in a header (never in the web address) and
+// The chat engine: talks to the AI service the person chose (see providers.js) with their own key. A chat has no tools and no function calling,
+// nothing that runs commands, reads files or sees the screen. Tasks (engine.js) use step(), which only carries requests for tools; broker.js decides. The key is sent in a header (never in the web address) and
 // only to that service. What comes back is untrusted text: length-limited and shown with textContent only.
 const { dailyLimit } = require('./usage');
-const { byId, readModels, pickModel, authOf, question, piece } = require('./providers');
+const { byId, readModels, pickModel, authOf, question, piece, toolQuestion, toolAnswer } = require('./providers');
 const HOST = 'generativelanguage.googleapis.com';
 const MODEL_RE = /^[a-z0-9][a-z0-9._-]{2,59}$/;
 const DEFAULT_MODEL = 'gemini-flash-latest';
@@ -182,6 +182,36 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     } finally { clearTimeout(idle); if (live()) { busy = false; abort = null; } if (answered && usage) usage.record({ tokens, model: answered }); }
   }
 
+  // one step of a task: the turns so far go out, words and requests for tools come back. Nothing is run here.
+  async function step({ system, turns, tools, signal }) {
+    const { p, url, model: used } = service(), key = getKey(p.id), by = p.id + '|' + used;
+    if (!key || (p.id === 'custom' && !url)) return { ok: false, kind: 'key', text: 'TorinAI needs a key first. Add one in Settings.' };
+    if (!used) return { ok: false, kind: 'model', text: 'No model is chosen yet. Send a message in the chat first, or pick a model in Settings.' };
+    // another service or model cannot read the signed messages of the one before, so what was done until then goes along as plain words
+    let last = -1; turns.forEach((t, i) => { if (t.role === 'model' && t.by !== by) last = i; }); if (last >= 0 && turns[last + 1] && turns[last + 1].role === 'tools') last++;
+    const old = turns.slice(0, last + 1), sent = last < 0 ? turns : [{ role: 'user', text: old.map((t) => (t.role === 'user' ? t.text : t.role === 'model' ? (t.text ? 'You wrote: ' + t.text + '\n' : '') + t.calls.map((c) => 'You used ' + c.name + ' with ' + JSON.stringify(c.args)).join('\n') : t.results.map((r) => 'Result of ' + r.name + ': ' + r.text).join('\n'))).join('\n\n') + '\n\nGo on from here.' }, ...turns.slice(last + 1)];
+    const stop = AbortSignal.any([signal, AbortSignal.timeout(quiet || (/^http:/.test(url) ? 600000 : 180000))]); let plain = false, again = true;
+    const send = () => { const q = toolQuestion(p, homeOf(p, url), { model: used, system, turns: sent, tools, plain }); return doFetch(q.url, { method: 'POST', redirect: 'error', signal: stop, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) }); };
+    let requests = 0; const count = async () => { requests++; return send(); };
+    try {
+      let res = await count(), raw = '';
+      for (const ms of retryDelays) { if (![500, 502, 503, 529].includes(res.status)) break; await res.text().catch(() => ''); await wait(ms, stop); res = await count(); }
+      if (!res.ok) raw = (await res.text().catch(() => '')).slice(0, 4000);
+      if (!res.ok && res.status === 400 && !plain && /thinking/i.test(raw)) { plain = true; res = await count(); raw = res.ok ? '' : (await res.text().catch(() => '')).slice(0, 4000); }
+      if (!res.ok && res.status === 400 && again && /tool_use_failed|failed_generation/.test(raw)) { again = false; res = await count(); raw = res.ok ? '' : (await res.text().catch(() => '')).slice(0, 4000); } // the model wrote a broken request; once more
+      if (!res.ok) {
+        const f = describeFailure(res.status, raw); if (res.status === 429 && usage) { const q = dailyLimit(raw); if (q.daily) usage.dayLimitHit({ limit: q.limit, model: used }); }
+        if ([400, 404, 422].includes(res.status) && f.kind !== 'key' && /\btools?\b|function.?call/i.test(raw)) return { ok: false, requests, kind: 'tools', text: /tool_use_failed|failed_generation/.test(raw) ? 'The chosen model got mixed up with the tools. Try again, or pick another model in Settings.' : 'The chosen model cannot use tools. Pick another model in Settings.' };
+        return { ok: false, requests, kind: f.kind, text: f.text };
+      }
+      const a = toolAnswer(p, await res.json()); if (usage) usage.record({ tokens: a.tokens, model: used });
+      if (a.blocked) return { ok: false, requests, kind: 'blocked', text: 'TorinAI cannot do that one (a safety filter stopped it).' };
+      if (a.cut) a.calls = [];
+      if (!a.text.trim() && !a.calls.length) return { ok: false, requests, kind: 'empty', text: a.cut ? 'The answer was too long for this model.' : 'No answer came back. Try again.' };
+      return { ok: true, requests, by, text: a.text.slice(0, MAX_ANSWER), calls: a.calls, raw: a.raw, tokens: a.tokens, cut: a.cut };
+    } catch { return signal.aborted ? { ok: false, requests, kind: 'stopped', text: '' } : { ok: false, requests, kind: 'network', text: stop.aborted ? 'The answer took too long, so TorinAI stopped waiting. Try again.' : noWay(p) }; }
+  }
+
   // writes down a short recording (16 kHz WAV) with a service that can; the recording is not kept
   async function transcribe(wav, p, key) {
     const bytes = typeof wav === 'string' && wav.length < 6000000 && /^[A-Za-z0-9+/]+={0,2}$/.test(wav) ? Buffer.from(wav, 'base64') : null;
@@ -234,7 +264,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
   }
 
   return {
-    ask, checkKey, listModels, transcribe,
+    ask, step, checkKey, listModels, transcribe,
     // carries on with a saved chat: only its words, as pairs of question and answer
     load(items) {
       const old = abort; abort = null; if (old) old.abort(); busy = false; history = [];

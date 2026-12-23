@@ -11,3 +11,7 @@ test('real windows: key box, encrypted key, streaming answers, pictures, errors,
   const bad = res.results.filter((x) => !x.ok).map((x) => x.name + ' :: ' + x.detail);
   assert.deepStrictEqual(bad, []); assert.ok(res.total >= 30); assert.strictEqual(r.status, 0);
 });
+test('the sealed box: programs that attack it reach no internet, no files, no app, and are stopped in time', { skip: !exe && 'no electron.exe found (run npm install or set ELECTRON_EXE)', timeout: 90000 }, () => {
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'torin-t-')), 'box.json'); spawnSync(exe, [path.join(__dirname, 'harness', 'box.js'), out], { timeout: 80000, cwd: path.join(__dirname, '..') });
+  const res = JSON.parse(fs.readFileSync(out, 'utf8')); assert.deepStrictEqual(res.results.filter((x) => !x.ok).map((x) => x.name + ' :: ' + x.detail), []); assert.ok(res.total >= 30);
+});

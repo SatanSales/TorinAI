@@ -1,5 +1,5 @@
-// Proof by inspection that the AI can only chat: nothing it writes can reach a command, a file or the screen. The few things the PERSON can do
-// (microphone, music buttons) each live in one small file, checked here.
+// Proof by inspection: in a chat the AI can only chat, and in a task it can only ask for the few fixed tools in src/capabilities.js. Nothing it writes
+// can reach a command, an existing file, the keyboard or the screen. What the PERSON can do (microphone, music buttons) each lives in one small file.
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path');
 const root = path.join(__dirname, '..');
@@ -12,7 +12,7 @@ const rd = (p) => text(path.join(root, p));
 
 test('the application is these files and no others', () => {
   const files = all.filter((f) => !/\.(png|webp|webm|ico)$|package-lock\.json$/.test(f)).map(rel).sort();
-  assert.deepStrictEqual(files, ['.gitattributes', '.github/workflows/installer.yml', '.gitignore', 'HANDOFF.md', 'README.md', 'native/guide.ps1', 'native/media.ps1', 'native/paper.ps1', 'native/windows.ps1', 'package.json', 'src/archive.js', 'src/capture.js', 'src/chats.js', 'src/clips.js', 'src/files.js', 'src/gemini.js', 'src/guide.js', 'src/helper.js', 'src/hidden.js', 'src/keystore.js', 'src/layouts.js', 'src/main.js', 'src/marks.js', 'src/nowplaying.js', 'src/pdf.js', 'src/preload.js', 'src/providers.js', 'src/start.js', 'src/store.js', 'src/updates.js', 'src/usage.js', 'src/utils.js', 'src/vault.js', 'ui/app.js', 'ui/audio.js', 'ui/background.js', 'ui/bar.html', 'ui/call.js', 'ui/chat.css', 'ui/desk.js', 'ui/deskbar.js', 'ui/diff.js', 'ui/dock-avatar.js', 'ui/ear.js', 'ui/edge.html', 'ui/format.js', 'ui/glass.css', 'ui/hudmedia.js', 'ui/mark.html', 'ui/motion.js', 'ui/palette.css', 'ui/particles.js', 'ui/pixels.js', 'ui/polish.css', 'ui/rich.js', 'ui/samurai.css', 'ui/scene.css', 'ui/space/gate.js', 'ui/space/gates.js', 'ui/space/scene.js', 'ui/space/sky.js', 'ui/space/weather.js', 'ui/theme.css', 'ui/updates.js', 'ui/usage.js', 'ui/utilities.js', 'ui/utils/audio.js', 'ui/utils/clip.js', 'ui/utils/files.js', 'ui/utils/guide.js', 'ui/utils/voice.js', 'ui/utils/windows.js', 'ui/vendor/three.LICENSE.txt', 'ui/vendor/three.core.js', 'ui/vendor/three.module.js', 'ui/voice.js']);
+  assert.deepStrictEqual(files, ['.gitattributes', '.github/workflows/installer.yml', '.gitignore', 'HANDOFF.md', 'README.md', 'native/guide.ps1', 'native/media.ps1', 'native/paper.ps1', 'native/windows.ps1', 'package.json', 'src/agent.js', 'src/archive.js', 'src/audit.js', 'src/box.js', 'src/broker.js', 'src/capabilities.js', 'src/capture.js', 'src/chats.js', 'src/clips.js', 'src/engine.js', 'src/files.js', 'src/gemini.js', 'src/guide.js', 'src/helper.js', 'src/hidden.js', 'src/keep.js', 'src/keystore.js', 'src/layouts.js', 'src/main.js', 'src/marks.js', 'src/nowplaying.js', 'src/pdf.js', 'src/permissions.js', 'src/preload.js', 'src/providers.js', 'src/start.js', 'src/store.js', 'src/tools.js', 'src/updates.js', 'src/usage.js', 'src/utils.js', 'src/vault.js', 'ui/agent.css', 'ui/agent.js', 'ui/app.js', 'ui/audio.js', 'ui/background.js', 'ui/bar.html', 'ui/box.html', 'ui/call.js', 'ui/chat.css', 'ui/desk.js', 'ui/deskbar.js', 'ui/diff.js', 'ui/dock-avatar.js', 'ui/ear.js', 'ui/edge.html', 'ui/format.js', 'ui/glass.css', 'ui/hudmedia.js', 'ui/mark.html', 'ui/motion.js', 'ui/palette.css', 'ui/particles.js', 'ui/pixels.js', 'ui/polish.css', 'ui/rich.js', 'ui/samurai.css', 'ui/scene.css', 'ui/security.js', 'ui/space/gate.js', 'ui/space/gates.js', 'ui/space/scene.js', 'ui/space/sky.js', 'ui/space/weather.js', 'ui/theme.css', 'ui/updates.js', 'ui/usage.js', 'ui/utilities.js', 'ui/utils/audio.js', 'ui/utils/clip.js', 'ui/utils/files.js', 'ui/utils/guide.js', 'ui/utils/voice.js', 'ui/utils/windows.js', 'ui/vendor/three.LICENSE.txt', 'ui/vendor/three.core.js', 'ui/vendor/three.module.js', 'ui/voice.js']);
 });
 test('the drawing library is the published three 0.188.0, unchanged, and only the scene of the full window uses it', () => {
   const sum = (f) => require('crypto').createHash('sha256').update(fs.readFileSync(path.join(root, f))).digest('hex');
@@ -27,7 +27,7 @@ test('the drawing library is the published three 0.188.0, unchanged, and only th
 });
 test('no way to run commands, start programs, open files, capture the screen or press keys', () => {
   const banned = /child_process|\bspawn\b|\bexecFile?\b|\bfork\(|require\(['"]os['"]\)|require\(['"]net['"]\)|require\(['"]https?['"]\)|\beval\(|new Function|powershell|cmd\.exe|SendKeys|keybd_event|SendInput|SetCursorPos|mouse_event|\.ps1|bridge\.ps1|clipboard(?!Data)|desktopCapturer|globalShortcut|autoUpdater|\.openPath|showItemInFolder|\bwebUtils\b|getPathForFile|setLoginItemSettings|powerSaveBlocker|protocol\.(handle|register)|\.debugger|WebContentsView|BrowserView|loadURL|webRequest|executeJavaScript|insertCSS|session\.fromPartition/i;
-  const allowed = { 'src/updates.js': /autoUpdater/g, 'src/capture.js': /desktopCapturer/g, 'src/nowplaying.js': /child_process|\bspawn\b|powershell|\.ps1/gi, 'src/helper.js': /child_process|\bspawn\b|powershell|\.ps1/gi, 'src/clips.js': /clipboard/gi, 'src/utils.js': /clipboard/g, 'src/files.js': /showItemInFolder/g, 'src/main.js': /clipboard|showItemInFolder/gi, 'ui/utilities.js': /clipboard/g, 'ui/utils/clip.js': /clipboard/gi };
+  const allowed = { 'src/box.js': /webRequest|executeJavaScript|session\.fromPartition/g, 'src/updates.js': /autoUpdater/g, 'src/capture.js': /desktopCapturer/g, 'src/nowplaying.js': /child_process|\bspawn\b|powershell|\.ps1/gi, 'src/helper.js': /child_process|\bspawn\b|powershell|\.ps1/gi, 'src/clips.js': /clipboard/gi, 'src/utils.js': /clipboard/g, 'src/files.js': /showItemInFolder/g, 'src/main.js': /clipboard|showItemInFolder/gi, 'ui/utilities.js': /clipboard/g, 'ui/utils/clip.js': /clipboard/gi };
   for (const f of code) assert.ok(!/navigator\s*\.\s*clipboard|clipboard\s*\.\s*read(?!Text\(\)\.catch|\(\)\) if)/.test(text(f)), rel(f) + ' reads the clipboard another way');
   for (const f of code) { const m = banned.exec(text(f).replace(allowed[rel(f)] || /$^/, '')); assert.ok(!m, `${rel(f)} contains "${m && m[0]}"`); }
 });
@@ -60,9 +60,10 @@ test('the file workshop opens only picked files, never deletes or writes over; t
   for (const s of ['paper', 'windows', 'guide']) assert.ok(!/Invoke-Expression|\biex\b|Start-Process|Invoke-WebRequest|Net\.|Set-Content|Out-File|Remove-Item|SendKeys|SendInput|keybd_event|mouse_event|PostMessage|SendMessage|Terminate|Stop-Process|OpenAsync\('?ReadWrite/i.test(rd('native/' + s + '.ps1')), s);
   assert.ok(/!utils\.can\(id, KNOWN\[id\]\[0\]\)\) return \{ error/.test(rd('src/main.js')));
 });
-test('files are touched in two places: the settings file, and the encrypted vault (chats and utilities)', () => {
+test('files are touched in four places: the settings file, the encrypted vault, files the person picked, and new files the person allowed', () => {
   const users = code.filter((f) => /require\(['"]fs['"]\)/.test(text(f))).map(rel);
-  assert.deepStrictEqual(users, ['src/files.js', 'src/store.js', 'src/vault.js']);
+  assert.deepStrictEqual(users, ['src/files.js', 'src/keep.js', 'src/store.js', 'src/vault.js']);
+  const kp = rd('src/keep.js'); assert.ok(!/unlink|rmSync|rm\(|rmdir|rename|copyFile|readdir|appendFile|chmod/.test(kp) && (kp.match(/writeFileSync\(/g) || []).length === 1 && /flag: 'wx'/.test(kp), 'tasks only create new files, and never delete or write over');
   const h = rd('src/vault.js'); assert.ok(!/unlink|rm\(|rmdir|copyFile|readdir/.test(h) && (h.match(/writeFileSync\(/g) || []).length === 1 && /writeFileSync\(file \+ '\.new', safe\.encryptString\(/.test(h), 'chats are only ever written encrypted');
   const s = rd('src/store.js');
   // every touch of the disk in store.js, exactly: read it, write next to it, swap it in, keep one copy, set a damaged one aside
@@ -71,7 +72,7 @@ test('files are touched in two places: the settings file, and the encrypted vaul
 });
 test('the only network code is gemini.js and guide.js; each key goes only to its own service, in a header', () => {
   const net = code.filter((f) => /\bfetch\(|net\.fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|net\.request|doFetch/.test(text(f))).map(rel);
-  assert.deepStrictEqual(net, ['src/gemini.js', 'src/guide.js']);
+  assert.deepStrictEqual(net, ['src/box.js', 'src/gemini.js', 'src/guide.js']); assert.ok(!/net\.fetch|doFetch|require\('(net|https?)'\)/.test(rd('src/box.js')), 'the box only holds the words with which it tests that its own walls are shut');
   const gu = require('../src/guide'), { LIVE } = require('../src/providers'); assert.ok(LIVE.url.startsWith('wss://generativelanguage.googleapis.com/') && !/[?&]key=/.test(LIVE.url + rd('src/guide.js')) && /\{ 'x-goog-api-key': getKey\(\) \}/.test(rd('src/guide.js')) && !/console\.|\blog\(|require\('(fs|electron|child_process)'\)/.test(rd('src/guide.js')));
   assert.deepStrictEqual(gu.TOOLS.flatMap((t) => Object.keys(t).concat(t.functionDeclarations.map((f) => f.name))), ['functionDeclarations', 'point_at', 'nothing_new'], 'on a call the AI can only talk, show a mark, or say nothing'); assert.ok(/me\.talk \? \{\} : \{ tools: TOOLS \}/.test(rd('src/guide.js')) && /if \(!c \|\| c\.talk \|\| c\.paused/.test(rd('src/guide.js')), 'a plain voice call has no tools and no pictures');
   const g = rd('src/gemini.js');
@@ -79,13 +80,15 @@ test('the only network code is gemini.js and guide.js; each key goes only to its
   for (const p of PROVIDERS.filter((x) => x.id !== 'custom')) for (const u of [p.base, p.check, p.list].filter(Boolean)) { assert.ok(u.startsWith('https://'), u); assert.ok([p.id === 'xai' ? 'x.ai' : p.id === 'gemini' ? 'googleapis.com' : p.id === 'together' ? 'together.xyz' : p.id === 'huggingface' ? 'huggingface.co' : p.id + '.' + site(u).split('.')[1]].includes(site(u)), p.id + ' ' + u); }
   assert.ok(!/[?&]key=/.test(g + rd('src/providers.js')), 'key goes in a header, never the web address');
   assert.strictEqual((g.match(/doFetch\(/g) || []).length, (g.match(/redirect: 'error'/g) || []).length, 'no redirects are followed');
-  const noPrompt = (g + rd('src/providers.js')).replace(/const SYSTEM = '[^\n]*\n/, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
-  assert.ok(!/\btools\b|functionDeclarations|toolConfig|codeExecution|google_search|googleSearch|urlContext|fileData|files\.upload|cachedContent/.test(noPrompt), 'no tools of any kind are offered to the model');
+  const step = g.slice(g.indexOf('  async function step('), g.indexOf('  // writes down a short recording')), pv = rd('src/providers.js'), forTasks = pv.slice(pv.indexOf('function toolQuestion('), pv.indexOf('// live voice calls that can also see')); assert.ok(step.length > 1000 && forTasks.length > 1000);
+  const noPrompt = (g.replace(step, '') + pv.replace(forTasks, '').replace(/module\.exports[^\n]*/, '')).replace(/const SYSTEM = '[^\n]*\n/, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+  assert.ok(!/\btools\b|functionDeclarations|toolConfig|codeExecution|google_search|googleSearch|urlContext|fileData|files\.upload|cachedContent/.test(noPrompt), 'no tools of any kind are offered to the model in a chat'); assert.ok(!/codeExecution|google_search|googleSearch|urlContext|fileData|files\.upload|cachedContent/.test(step + forTasks), 'and in a task only TorinAI\'s own');
+  for (const p of PROVIDERS) { const q = JSON.stringify(require('../src/providers').question(p, 'https://x', { model: 'm', system: 's', history: [{ role: 'user', parts: [{ text: 'hi' }] }] })); assert.ok(!/tools|functionDeclarations/.test(q), p.id); }
   assert.ok(!/console\.|\blog\(/.test(g), 'nothing is logged');
 });
 test('the only things that can be opened outside the window are the services\' key pages, from a fixed list, after a click', () => {
   const uses = code.flatMap((f) => (text(f).match(/shell\.\w+\(/g) || []).map((u) => rel(f) + ':' + u));
-  assert.deepStrictEqual(uses, ['src/main.js:shell.showItemInFolder(', 'src/main.js:shell.openExternal(']);
+  assert.deepStrictEqual(uses, ['src/main.js:shell.showItemInFolder(', 'src/main.js:shell.trashItem(', 'src/main.js:shell.openExternal(']);
   const m = rd('src/main.js'); assert.ok(/const page = \(byId\(id\) \|\| byId\('gemini'\)\)\.page;/.test(m) && /shell\.openExternal\(page\)/.test(m));
   for (const p of require('../src/providers').PROVIDERS) assert.ok(p.id === 'custom' ? !p.page : p.page.startsWith('https://'), p.id);
 });
@@ -109,7 +112,7 @@ test('window settings: sandbox on, isolation on, node off, no webview, no devtoo
 });
 test('the bridge: send a message with pictures, new chat, stop, layout, window controls, theme, the key box, one fixed link; no call returns the key', () => {
   const names = [...rd('src/preload.js').matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]).sort();
-  assert.deepStrictEqual(names, ['ask', 'call', 'cancel', 'clearChats', 'deleteChat', 'drag', 'getChats', 'getModels', 'getSettings', 'getUpdate', 'getUsage', 'getUtilities', 'guide', 'hide', 'layout', 'media', 'newChat', 'on', 'openChat', 'openKeyPage', 'quit', 'removeKey', 'runUtility', 'saveKey', 'setSettings', 'setUtility', 'size', 'transcribe', 'update', 'useBackup']);
+  assert.deepStrictEqual(names, ['agent', 'ask', 'call', 'cancel', 'clearChats', 'deleteChat', 'drag', 'getChats', 'getModels', 'getSettings', 'getUpdate', 'getUsage', 'getUtilities', 'guide', 'hide', 'layout', 'media', 'newChat', 'on', 'openChat', 'openKeyPage', 'quit', 'removeKey', 'runUtility', 'saveKey', 'setSettings', 'setUtility', 'size', 'transcribe', 'update', 'useBackup']);
   const main = rd('src/main.js');
   assert.strictEqual((main.match(/ipcMain\.on\(/g) || []).length, 1); assert.strictEqual((main.match(/ipcMain\.handle\(/g) || []).length, 1);
   assert.ok(/ipcMain\.on\(ch, \(e, \.\.\.a\) => \{ if \(!fromUi\(e\)\) return;/.test(main) && /ipcMain\.handle\(ch, \(e, \.\.\.a\) => \{ if \(!fromUi\(e\)\) throw/.test(main));
@@ -123,7 +126,7 @@ test('text that comes from the AI is only shown as text', () => {
   const ui = rd('ui/app.js') + rd('ui/deskbar.js') + rd('ui/desk.js') + rd('ui/usage.js') + rd('ui/format.js') + rd('ui/audio.js') + rd('ui/voice.js') + rd('ui/call.js');
   for (const bad of ['insertAdjacentHTML', 'document.write', 'outerHTML']) assert.ok(!ui.includes(bad), bad);
   const a = rd('ui/app.js');
-  for (const f of ['app', 'call', 'updates', 'usage', 'format', 'audio', 'voice', 'pixels', 'utilities', ...['files', 'windows', 'clip', 'audio', 'voice', 'guide'].map((n) => 'utils/' + n)]) assert.ok(!/innerHTML|\.href|createElement\('(a|script|iframe)'/.test(rd('ui/' + f + '.js')), 'no innerHTML or links in ' + f);
+  for (const f of ['app', 'call', 'updates', 'usage', 'format', 'audio', 'voice', 'pixels', 'utilities', 'agent', 'security', ...['files', 'windows', 'clip', 'audio', 'voice', 'guide'].map((n) => 'utils/' + n)]) assert.ok(!/innerHTML|\.href|createElement\('(a|script|iframe)'/.test(rd('ui/' + f + '.js')), 'no innerHTML or links in ' + f);
   assert.ok(/window\.formatInto\(el\.md, text\)/.test(a) && /el\.appendChild\(document\.createTextNode/.test(a));
   assert.ok(!/document\.cookie|localStorage\.setItem\('(key|apikey)/i.test(a), 'the key is never stored by the screen');
 });
@@ -132,8 +135,18 @@ test('TorinAI\'s own page loads only its own files (strict CSP: no outside conne
   assert.ok(/default-src 'none'/.test(html) && /script-src 'self'/.test(html) && /img-src 'self' data:/.test(html) && !/unsafe-eval|onclick=|connect-src/.test(html.replace(/<meta[^>]*>/g, '')));
   assert.ok(/<input id="keybox" type="password"/.test(html), 'the key box hides what is typed');
 });
-test('the old controls are gone from the screen: no live voice, mode, provider, browser panel, quick commands, tasks, workflows, reminders, usage', () => {
+test('tasks: the AI reaches a tool only through the gatekeeper, no tool can start a program or read a file on its own, and only a click gives permission', () => {
+  const e = rd('src/engine.js'), b = rd('src/broker.js'), a = rd('src/agent.js'), t = rd('src/tools.js'), x = rd('src/box.js'), m = rd('src/main.js');
+  assert.deepStrictEqual(code.filter((f) => /\btool\.run\(/.test(text(f))).map(rel), ['src/broker.js'], 'one place runs tools'); assert.deepStrictEqual(code.filter((f) => /createTools\(/.test(text(f))).map(rel), ['src/agent.js', 'src/tools.js']); assert.ok(!/\.run\(/.test(e), 'the engine cannot run one itself');
+  for (const n of ['agent', 'audit', 'broker', 'capabilities', 'engine', 'permissions', 'tools']) assert.ok(!/require\('(fs|electron|child_process|net|https?|vm|worker_threads)'\)|process\.(env|binding)/.test(rd('src/' + n + '.js')), n);
+  assert.ok(!/perms\.(propose|confirm|setAlways|lower|off|allOff)/.test(e + b + t), 'nothing on the AI\'s side can change a permission'); assert.strictEqual((a.match(/perms\.confirm\(/g) || []).length, 1); assert.ok(/hasOwnProperty\.call\(OPS, op\)/.test(a));
+  assert.deepStrictEqual(Object.keys(require('../src/tools').createTools({})).sort(), require('../src/capabilities').TOOLS.map((q) => q.id).sort(), 'every tool is explained, and nothing else exists');
+  assert.strictEqual((x.match(/new BrowserWindow\(/g) || []).length, 1); assert.ok(/sandbox: true/.test(x) && /contextIsolation: true/.test(x) && /nodeIntegration: false/.test(x) && !/preload:/.test(x) && !/ipcMain/.test(x), 'the box has no way to the app'); assert.ok(/handle\('agent'/.test(m) && !/broker\.answer|perms\./.test(m.replace(/^\s*\/\/.*$/gm, '')));
+  for (const f of ['ui/agent.js', 'ui/security.js']) assert.ok(/isTrusted/.test(rd(f)), f + ': only a real click says yes');
+  const h = rd('ui/box.html'), s = /<script>([\s\S]*?)<\/script>/.exec(h)[1]; assert.ok(h.includes("'sha256-" + require('crypto').createHash('sha256').update(s).digest('base64') + "'"), 'the box page is the one that was checked');
+});
+test('the old controls are gone from the screen: no live voice, mode, provider, browser panel, quick commands, workflows, reminders, usage', () => {
   const h = rd('ui/bar.html');
   for (const id of ['live', 'mode', 'prov', 'tools', 'bbtn', 'bpanel', 'hub', 'steps', 'suggest', 'heard', 'approve']) assert.ok(!new RegExp(`id="${id}"`).test(h), id);
-  for (const view of ['tasks', 'workflows', 'reminders', 'usage']) assert.ok(!new RegExp(`data-view="${view}"`).test(h), view);
+  for (const view of ['workflows', 'reminders', 'usage']) assert.ok(!new RegExp(`data-view="${view}"`).test(h), view);
 });

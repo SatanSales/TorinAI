@@ -36,7 +36,7 @@
     });
   }
   window.utility = (d) => defs.set(d.id, d);
-  window.utils = { el, icon, button, can, allow, question, set, isOn: (id) => get(id).on, setting: (id, k) => get(id).settings[k], ready: () => loaded, onChange: (fn) => listeners.push(fn), open: (id) => openOne(id) };
+  window.utils = { nameOf: (id) => (defs.get(id) || { name: id }).name, el, icon, button, can, allow, question, set, isOn: (id) => get(id).on, setting: (id, k) => get(id).settings[k], ready: () => loaded, onChange: (fn) => listeners.push(fn), open: (id) => openOne(id) };
   const changed = (id) => { for (const f of [...listeners]) f(id); };
   window.api.on('utility', (r) => { if (!r || !state[r.id]) return; state[r.id] = { ...state[r.id], ...r }; changed(r.id); });
   // a utility that is switched off takes its button with it

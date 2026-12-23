@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TorinAI box</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OaGpSrn+yg7hVEj2FuYQOycm8931Fwp4O6tl6y9UpHU=' blob:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<script>
+// runs one program in a worker and gives back what it printed. The worker has no page, no app and, by the rule above, no connections
+function go(code, docs) {
+  return new Promise((done) => {
+    const head = 'const docs = ' + JSON.stringify(docs) + '; let out = ""; const print = (...a) => { if (out.length < 20000) out += a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ") + "\\n"; }; const console = { log: print, info: print, warn: print, error: print };\n';
+    const text = head + '(async () => {\n' + code + '\n})().then(() => postMessage({ out }), (e) => postMessage({ out, error: String((e && e.message) || e) }));';
+    const w = new Worker(URL.createObjectURL(new Blob([text], { type: 'text/javascript' })));
+    w.onmessage = (e) => { w.terminate(); const d = e.data || {}; done({ out: String(d.out || '').trim(), error: d.error ? 'The program has a mistake: ' + String(d.error) : '' }); };
+    w.onerror = (e) => { e.preventDefault(); w.terminate(); done({ out: '', error: 'The program has a mistake: ' + String(e.message || 'it could not be read') }); };
+  });
+}
+</script>

@@ -92,7 +92,38 @@ function piece(p, j) {
   return { text: typeof said === 'string' ? said : Array.isArray(said) ? said.filter((x) => x && x.type === 'text').map((x) => x.text).join('') : '', finish: { length: 'MAX_TOKENS', content_filter: 'SAFETY' }[c.finish_reason], tokens: n(j.usage && j.usage.total_tokens) };
 }
 
+// ---- tasks (engine.js): the same three ways, with a list of tools, and the answer in one piece. A task is kept as neutral turns:
+// { role: 'user', text } | { role: 'model', text, calls: [{ id, name, args }], raw, by } | { role: 'tools', results: [{ id, name, text, bad }] }
+// "raw" is the service's own message. It goes back unchanged, because some services sign their thinking and refuse a changed one.
+function toolQuestion(p, base, { model, system, turns, tools, plain }) {
+  if (p.kind === 'gemini') return { url: `${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, body: { systemInstruction: { parts: [{ text: system }] },
+    contents: turns.map((t) => (t.role === 'user' ? { role: 'user', parts: [{ text: t.text }] } : t.role === 'model' ? t.raw : { role: 'user', parts: t.results.map((r) => ({ functionResponse: { ...(r.own ? { id: r.id } : {}), name: r.name, response: r.bad ? { error: r.text } : { result: r.text } } })) })),
+    tools: tools.length ? [{ functionDeclarations: tools }] : undefined, generationConfig: { maxOutputTokens: 8192, thinkingConfig: plain || model.includes('lite') ? undefined : { thinkingLevel: 'low' } } } };
+  if (p.kind === 'anthropic') return { url: base + '/messages', headers: {}, body: { model, system, max_tokens: 16000, tools: tools.length ? tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters })) : undefined,
+    messages: turns.map((t) => (t.role === 'user' ? { role: 'user', content: [{ type: 'text', text: t.text }] } : t.role === 'model' ? t.raw : { role: 'user', content: t.results.map((r) => ({ type: 'tool_result', tool_use_id: r.id, content: r.text, ...(r.bad ? { is_error: true } : {}) })) })) } };
+  return { url: base + '/chat/completions', body: { model, tools: tools.length ? tools.map((t) => ({ type: 'function', function: t })) : undefined,
+    messages: [{ role: 'system', content: system }, ...turns.flatMap((t) => (t.role === 'user' ? [{ role: 'user', content: t.text }] : t.role === 'model' ? [t.raw] : t.results.map((r) => ({ role: 'tool', tool_call_id: r.id, content: r.text }))))] } };
+}
+// -> { text, calls, raw, tokens, cut, blocked }. Requests for tools from an answer that was cut off or blocked are not used
+const args = (v) => { if (v && typeof v === 'object') return v; try { return JSON.parse(v || '{}'); } catch { return null; } };
+function toolAnswer(p, j) {
+  const n = (v) => (Number.isInteger(v) ? v : 0), id = (v, i) => (typeof v === 'string' && v ? v.slice(0, 200) : 'call-' + i);
+  if (p.kind === 'gemini') {
+    const c = (j.candidates && j.candidates[0]) || {}, parts = (c.content && Array.isArray(c.content.parts) && c.content.parts) || [];
+    return { text: parts.filter((x) => typeof x.text === 'string' && !x.thought).map((x) => x.text).join(''), calls: parts.filter((x) => x.functionCall).map((x, i) => ({ id: id(x.functionCall.id, i), own: !!x.functionCall.id, name: String(x.functionCall.name), args: args(x.functionCall.args || {}) })),
+      raw: { role: 'model', parts }, tokens: n(j.usageMetadata && j.usageMetadata.totalTokenCount), cut: c.finishReason === 'MAX_TOKENS', blocked: !!(j.promptFeedback && j.promptFeedback.blockReason) || /SAFETY|RECITATION|BLOCKLIST|PROHIBITED/.test(c.finishReason || '') };
+  }
+  if (p.kind === 'anthropic') {
+    const parts = Array.isArray(j.content) ? j.content : [], u = j.usage || {};
+    return { text: parts.filter((x) => x.type === 'text').map((x) => x.text).join(''), calls: parts.filter((x) => x.type === 'tool_use').map((x, i) => ({ id: id(x.id, i), name: String(x.name), args: args(x.input) })), raw: { role: 'assistant', content: parts }, tokens: n(u.input_tokens) + n(u.output_tokens), cut: j.stop_reason === 'max_tokens', blocked: j.stop_reason === 'refusal' };
+  }
+  const c = (j.choices && j.choices[0]) || {}, m = c.message || {}, asked = Array.isArray(m.tool_calls) ? m.tool_calls.filter((x) => x && x.function) : [], words = typeof m.content === 'string' ? m.content : Array.isArray(m.content) ? m.content.filter((x) => x && x.type === 'text').map((x) => x.text).join('') : '';
+  const calls = asked.map((x, i) => ({ id: id(x.id, i), name: String(x.function.name), args: args(x.function.arguments) }));
+  const raw = { role: 'assistant', content: words || (calls.length ? null : ''), ...(calls.length ? { tool_calls: asked.map((x, i) => ({ ...x, id: calls[i].id, type: 'function' })) } : {}) }; for (const k of ['reasoning_content', 'reasoning_details']) if (m[k]) raw[k] = m[k];
+  return { text: words.replace(/^\s*<think>[\s\S]*?(<\/think>\s*|$)/, ''), calls, raw, tokens: n(j.usage && j.usage.total_tokens), cut: c.finish_reason === 'length', blocked: c.finish_reason === 'content_filter' };
+}
+
 // live voice calls that can also see: only this service offers them free, and they use the same key
 const LIVE = Object.freeze({ id: 'gemini', url: 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent', models: ['gemini-4-live', 'gemini-live-1'] });
 
-module.exports = { LIVE, PROVIDERS, byId, detect, tidyKey, cleanUrl, okModel, readModels, pickModel, voiceService, backupFor, authOf, question, piece };
+module.exports = { LIVE, PROVIDERS, byId, detect, tidyKey, cleanUrl, okModel, readModels, pickModel, voiceService, backupFor, authOf, question, piece, toolQuestion, toolAnswer };
