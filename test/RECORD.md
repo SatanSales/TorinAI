@@ -16,6 +16,10 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | `src/box.js`, `ui/box.html`, `ui/reader.html`, `ui/report.html`, `ui/format.js` | `harness/box.js`, `no-capabilities.test.js`; `human.js research` for the last three, `chat` for `format.js` |
 | `src/net.js`, `src/web.js`, `src/report.js` | `net`, `research`, `no-capabilities` tests; `human.js research` |
 | `src/memory.js`, `src/recall.js`, `ui/memory.js` | `memory`, `no-capabilities` tests; `human.js memory`. The questions in `test/recall-questions.js` are fixed: do not change them to get a better score |
+| `src/planner.js`, `schedule.js`, `calendar.js`, `sorter.js`, `ui/planner.js` | `planner`, `schedule`, `no-capabilities` tests; `human.js planner` |
+| `src/skills.js`, `ui/skills.js` | `skills`, `no-capabilities` tests; `human.js skills` |
+| `src/measure.js`, `ui/measure.js` | `measure`, `no-capabilities` tests; `human.js measure`. Raise `SET` when a task or rule changes |
+| `src/models.js`, `src/usage.js` | `models`, `usage`, `gemini` tests; `human.js services` |
 | `src/gemini.js`, `src/providers.js` | `gemini`, `providers`, `retry`, `conversation`, `thinking`, `steps` tests; `harness/keys.js` when failures or keys change |
 | `src/vault.js`, `src/keystore.js`, `src/store.js` | `keystore`, `hardening`, `extras`, `agent` tests; `harness/keys.js locked` and `damaged` |
 | `ui/agent.js`, `ui/security.js`, `ui/agent.css` | `human.js agent` and `research` |
@@ -31,11 +35,13 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 
 | What | Since | When |
 | - | - | - |
-| About 20 small tasks with a real AI service and a free key; which models handle tools | Stage 1 | Needs the owner's yes (uses their free allowance) |
-| Research with a real AI service: does it pick good pages, quote exactly and notice disagreements | Stage 2 | Together with the 20 tasks |
-| Memories with a real AI service: does it use them well, and does it suggest too often or too rarely | Stage 3 | Together with the 20 tasks |
+| The 23 fixed tasks (Settings, Your AI key, "Test how well this model works") with a real key; which models handle tools | Stage 1 | Needs the owner's yes (uses their free allowance) |
+| Research with a real AI service: does it pick good pages, quote exactly and notice disagreements | Stage 2 | Together with the fixed tasks |
+| Memories with a real AI service: does it use them well, and does it suggest too often or too rarely | Stage 3 | Together with the fixed tasks |
+| A real calendar link, and a real Windows notification from the installed app | Stage 5 | With the owner |
+| A skill made by somebody else, used by a real AI | Stage 6 | With the owner |
 | A search with a real Tavily key | Stage 2 | When the owner has made one |
-| The packed installer with the new pages (now also the reader, the report page and Memory) | Stage 1 | Before the next release |
+| The packed installer with the new pages (now also the reader, the report page, Memory, Planner and Skills) | Stage 1 | Before the next release |
 | Update from an installed older version (GitHub only) | Stage 1 | At the next release |
 | Voice call and Live guide with a real voice and the real service after the Stage 1 changes | Stage 1 | Before the next release |
 
@@ -99,3 +105,23 @@ When another window covers the app (here the unit tests, which ran beside it), t
 Not repeated, because their code did not change: `human.js` utils and lab, `harness/keys.js`, `harness/call.js`. They are due before the next release.
 
 Not tested: everything under "Still owed".
+
+## Stages 4 to 7: AI services, documents, Planner, skills, measuring (2026-12-23)
+
+Very broad change (every part of the app except the utilities and calls), so everything that runs on a PC was run at the end. While building, only the tests of each part were run.
+
+| Test | Result |
+| - | - |
+| All unit tests, the real-window check and the box attacks (`npm test` with Electron) | 211 passed, 0 failed |
+| Clicks, new: `human.js` planner, services, skills, measure | 31, 11, 18, 11 passed, 0 failed |
+| Clicks: `human.js` chat, agent, research, extras, memory, utils, lab | 86, 45, 19, 19, 44, 11, 33 passed, 0 failed |
+| Keys that are wrong, revoked, locked, damaged (`harness/keys.js`) | 29, 5, 4 passed, 0 failed |
+| Calls and Live guide with a stand-in service (`harness/call.js`) | 35 passed, 0 failed |
+
+The click checks ran before the last fix (one line in `planner.js`, below). After it all unit tests and `human.js planner` were run again.
+
+Found and fixed on the way: with two planned tasks waiting, the second never started; "Ask the AI instead" did nothing; the clock of the Planner kept a program open that had nothing else to do, so `npm test` never came to its end (this would also have stopped the build on GitHub); the button that starts the measuring did nothing.
+
+Not run: `harness/keys.js voice` (voice typing did not change).
+
+Not tested: everything under "Still owed". No real AI service has worked with any of this.

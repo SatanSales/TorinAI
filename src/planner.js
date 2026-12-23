@@ -29,7 +29,7 @@ function createPlanner({ dir, safe, now = Date.now, engine, perms, audit, net, t
 
   // ---------- the clock ----------
   const any = () => load().reminders.some((r) => r.next) || d.jobs.some((j) => j.on && j.next) || (d.briefing.on && d.briefing.next) || queue.length;
-  function wake() { if (closed) return; if (!any()) { clearTimeout(timer); timer = null; } else if (!timer) timer = setTimeout(round, tick); } // nothing planned: no clock runs
+  function wake() { if (closed) return; if (!any()) { clearTimeout(timer); timer = null; } else if (!timer) { timer = setTimeout(round, tick); if (timer.unref) timer.unref(); } } // nothing planned: no clock runs, and a waiting clock never keeps the program open
   // a clock that was set back would leave a daily entry waiting for days
   const again = (x) => { x.next = S.next(x.rule, now()); }, far = (x) => x.rule.kind !== 'once' && x.next - now() > 8 * 864e5;
   async function round() {
