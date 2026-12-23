@@ -1,6 +1,7 @@
 // The tools the AI can ask for in a task. Each is small and fixed: a list of arguments, a line that says what it does, and the work itself.
 // They run only through broker.js. None of them can reach a key or another tool, and only "web" reaches the internet, through web.js. "check" only looks; "run" does the work.
 const { toolOf } = require('./capabilities');
+const { fit, pieces } = require('./recall');
 const PART = 12000, PAGES = 60;
 
 // ---- sums: a small reader for numbers, never eval ----
@@ -27,6 +28,12 @@ const named = (d) => d.toISOString().slice(0, 10) + ' (' + d.toLocaleDateString(
 
 function createTools({ chats, memory, words, box, keep, folder, web, now = () => new Date() }) {
   const docName = (task, n) => { const d = task.docs[n - 1]; if (!d) throw new Error(task.docs.length ? 'There is no document ' + n + '. This task has ' + task.docs.length + '.' : 'No document was added to this task. The person has to add one.'); return d; };
+  // the best passages from all documents of the task
+  async function search(find, task, signal) {
+    const all = [], bad = []; for (const [i, d] of task.docs.entries()) { if (signal.aborted) throw new Error('Stopped.'); try { for (const p of pieces(await words(d, signal, PAGES))) all.push({ ...p, n: i + 1, name: d.name }); } catch (e) { if (signal.aborted) throw e; bad.push('Document ' + (i + 1) + ' could not be read.'); } }
+    const hits = fit(find, all, 8).map((h) => h.item).sort((x, y) => x.n - y.n), names = [...new Set(hits.map((h) => h.name))];
+    return { source: names.length ? 'the document' + (names.length > 1 ? 's ' : ' ') + names.map((n) => '"' + n + '"').join(', ') : '', text: [hits.length ? hits.map((h) => `Document ${h.n} "${h.name}"${h.page ? ', page ' + h.page : ''}:\n${h.text}`).join('\n\n') : 'No passage has these words. Try others.', ...bad].join('\n\n') };
+  }
   return {
     calculator: { most: 12, input: { type: 'object', properties: { sum: { type: 'string', maxLength: 500, description: 'For example (12.5*3 + 4)^2, 15% * 80, sqrt(2)' } }, required: ['sum'] }, about: 'Works out a sum exactly.',
       say: (a) => 'Work out ' + a.sum, question: () => 'Work out a sum', run: (a) => ({ text: String(calculate(a.sum)) }) },
@@ -47,9 +54,9 @@ function createTools({ chats, memory, words, box, keep, folder, web, now = () =>
         const near = (t) => { const l = t.toLowerCase(), at = Math.min(...w.map((x) => l.indexOf(x)).filter((x) => x >= 0)); return Number.isFinite(at) ? t.slice(Math.max(0, at - 200), at + 500).replace(/\s+/g, ' ') : ''; };
         return { source: 'your saved chats', text: hits.map(({ c }) => `Chat "${c.title}" of ${new Date(c.at).toISOString().slice(0, 10)}:\n` + chats.get(c.id).items.map((i) => ({ i, t: near(i.text) })).filter((x) => x.t).slice(0, 4).map((x) => (x.i.kind === 'user' ? '- asked: ' : '- answer: ') + x.t).join('\n')).join('\n\n').slice(0, PART) };
       } },
-    documents: { most: 20, picked: true, input: { type: 'object', properties: { number: { type: 'integer', description: 'Which document of this task, starting at 1' }, part: { type: 'integer', description: 'Long documents come in parts, starting at 1' } }, required: ['number'] }, about: 'Reads a document the person added to this task.',
-      say: (a, task) => 'Read "' + ((task.docs[a.number - 1] || {}).name || 'document ' + a.number) + '"' + (a.part > 1 ? ', part ' + a.part : ''), question: (a, task) => 'Read "' + docName(task, a.number).name + '"?', check: (a, task) => { docName(task, a.number); return {}; },
-      async run(a, { task, signal }) { const d = docName(task, a.number), t = await words(d, signal, PAGES), all = Math.max(1, Math.ceil(t.length / PART)), n = a.part || 1; if (n < 1 || n > all) throw new Error('This document has ' + all + ' part' + (all > 1 ? 's' : '') + '.'); return { source: 'the document "' + d.name + '"', text: (all > 1 ? `Part ${n} of ${all}:\n` : '') + (t.slice((n - 1) * PART, n * PART) || '(no words were found in it)') }; } },
+    documents: { most: 20, picked: true, input: { type: 'object', properties: { find: { type: 'string', maxLength: 300, description: 'Words to look for in all documents of this task at once. Gives the passages that fit best, with document and page. Compares words, not meaning, so try other words too.' }, number: { type: 'integer', description: 'Read this document of the task, starting at 1' }, part: { type: 'integer', description: 'Long documents come in parts, starting at 1' } }, required: [] }, about: 'Reads a document the person added to this task, or finds passages in all of them. Give either "find" or "number". With several or long documents, find first and read only what you need.',
+      say: (a, task) => a.find ? 'Look for "' + a.find + '" in ' + (task.docs.length === 1 ? 'the document' : 'the ' + task.docs.length + ' documents') : 'Read "' + ((task.docs[a.number - 1] || {}).name || 'document ' + a.number) + '"' + (a.part > 1 ? ', part ' + a.part : ''), question: (a, task) => (a.find ? 'Look for "' + a.find + '" in the documents of this task?' : 'Read "' + docName(task, a.number).name + '"?'), check: (a, task) => { if (!a.find === (a.number === undefined)) throw new Error('Give either "find" or "number".'); docName(task, a.find ? 1 : a.number); return {}; },
+      async run(a, { task, signal }) { if (a.find) return search(a.find, task, signal); const d = docName(task, a.number), t = await words(d, signal, PAGES), all = Math.max(1, Math.ceil(t.length / PART)), n = a.part || 1; if (n < 1 || n > all) throw new Error('This document has ' + all + ' part' + (all > 1 ? 's' : '') + '.'); return { source: 'the document "' + d.name + '"', text: (all > 1 ? `Part ${n} of ${all}:\n` : '') + (t.slice((n - 1) * PART, n * PART) || '(no words were found in it)') }; } },
     memory: { most: 5, input: { type: 'object', properties: { words: { type: 'string', maxLength: 300, description: 'A few words about what you want to know, for example "food allergies" or "home city"' } }, required: ['words'] }, about: 'Looks in what the person asked TorinAI to remember about them (facts, names, wishes) and returns at most five sentences that share words with yours. Use it when the task depends on the person.',
       say: (a) => 'Look in your memories for "' + a.words + '"', question: () => 'Let this task look in your memories? These fit now:', check: (a) => { const l = memory.find(a.words); return l ? { what: l } : { none: 'No memory has these words.' }; },
       run: (a) => ({ source: 'your memories', text: memory.find(a.words) || 'No memory has these words.' }) },

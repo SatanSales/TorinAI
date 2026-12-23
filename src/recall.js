@@ -58,4 +58,10 @@ function wish(answer) {
 }
 // a wish counts only when it says what the person typed themselves in that message: not a picture, not something made up
 function own(words, typed) { const w = [...terms(words).keys()], t = [...terms(typed).keys()]; return w.length > 0 && w.every((s) => !/\d/.test(s) || t.includes(s)) && w.filter((s) => t.some((x) => near(s, x))).length >= 0.7 * w.length; }
-module.exports = { terms, near, fit, compare, secret, heard, wish, own };
+// a long text in pieces of a few sentences, cut at line ends where possible; the words stay exactly as they are, so they can be quoted
+function pieces(text, most = 700) {
+  const out = []; let page = 0, at = 0; const t = String(text);
+  while (at < t.length) { let end = Math.min(t.length, at + most); if (end < t.length) { const cut = Math.max(t.lastIndexOf('\n', end), t.lastIndexOf('. ', end) + 1); if (cut > at + most / 3) end = cut; } const raw = t.slice(at, end), marks = [...raw.matchAll(/^\[page (\d+)\]$/gm)], first = marks[0] && !raw.slice(0, marks[0].index).trim() ? +marks[0][1] : page || (marks[0] ? +marks[0][1] : 0); if (marks.length) page = +marks[marks.length - 1][1]; if (raw.trim()) out.push({ text: raw.trim(), page: first, at: 0 }); at = end; }
+  return out;
+}
+module.exports = { pieces, terms, near, fit, compare, secret, heard, wish, own };

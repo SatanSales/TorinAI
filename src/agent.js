@@ -23,14 +23,14 @@ function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolde
     next = [doc.path]; const f = ((await reader.run('pick', { kind: 'words' })).files || [])[0]; if (!f || f.error) throw new Error((f && f.error) || 'The document could not be opened.');
     const w = await reader.run('words', { id: f.id }); if (w.error) throw new Error(w.error); let text = w.text || '';
     if (w.pages) { const l = []; for (let p = 0; p < Math.min(w.pages, most) && !signal.aborted; p++) { const r = await reader.run('read', { id: f.id, page: p }); l.push('[page ' + (p + 1) + ']\n' + (r.error ? '(could not be read)' : r.text)); } if (w.pages > most) l.push('[only the first ' + most + ' of ' + w.pages + ' pages were read]'); text = l.join('\n'); }
-    if (signal.aborted) throw new Error('Stopped.'); if (texts.size > 9) texts.delete(texts.keys().next().value); texts.set(doc.path, text); return text;
+    if (signal.aborted) throw new Error('Stopped.'); if (texts.size > 49) texts.delete(texts.keys().next().value); texts.set(doc.path, text); return text;
   } return { words, forget: () => texts.clear(), stop: () => reader.stop() }; };
   const papers = readerOf(), shelf = readerOf(); // the documents of tasks, and those the person added to the search on the Memory page
   const web = createWeb({ net, box, getKey: searchKey });
   const memory = createMemory({ dir, safe, chats, pickFiles, pickFolder, keep, nameOf: (p) => path.basename(p), may: () => perms.can('memory'), log: (t, kind = 'permission') => audit.add(kind, t), changed: remembered, words: async (d) => { shelf.forget(); return shelf.words(d, new AbortController().signal, 200); } });
   const tools = createTools({ chats, memory, words: papers.words, box, keep, web, folder: () => perms.folder() });
   const broker = createBroker({ perms, audit, tools, changed: told });
-  const engine = createEngine({ dir, safe, turn, room, broker, perms, audit, tools, changed: told });
+  const engine = createEngine({ dir, safe, turn, paper: (d, signal) => papers.words(d, signal, 60), room, broker, perms, audit, tools, changed: told });
   const state = () => ({ ...perms.state(), box: box.state(), ready: ready(), tasks: engine.list(), active: engine.active(), asks: broker.pending(), limits: engine.limits });
   const picked = new Map(); let count = 0;
   const OPS = {
@@ -45,8 +45,8 @@ function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolde
     lower: (a) => perms.lower(String(a.id)), off: (a) => perms.off(String(a.id)), always: (a) => perms.setAlways(String(a.id), a.on === true),
     'all-off': () => { engine.stop(); return perms.allOff(); },
     'test-box': async () => { const r = await box.test(); told(); return { ok: r.ok }; },
-    async pick() { const l = (await pickFiles({ name: 'Documents', extensions: ['txt', 'md', 'csv', 'json', 'xml', 'html', 'log', 'docx', 'pdf'], many: true })) || []; return { docs: l.slice(0, 10).map((p) => { const id = 'd' + ++count; picked.set(id, p); return { id, name: path.basename(p) }; }) }; },
-    start(a) { if (!ready()) return { error: 'TorinAI needs a key first. Add one in Settings.' }; const docs = (Array.isArray(a.docs) ? a.docs : []).slice(0, 10).map((id) => picked.get(id)).filter(Boolean).map((p) => ({ name: path.basename(p).slice(0, 200), path: p })); papers.forget(); return engine.start({ goal: a.goal, docs, planFirst: a.planFirst !== false }); },
+    async pick() { const l = (await pickFiles({ name: 'Documents', extensions: ['txt', 'md', 'csv', 'json', 'xml', 'html', 'log', 'docx', 'pdf'], many: true })) || []; return { docs: l.slice(0, 50).map((p) => { const id = 'd' + ++count; picked.set(id, p); return { id, name: path.basename(p) }; }) }; },
+    start(a) { if (!ready()) return { error: 'TorinAI needs a key first. Add one in Settings.' }; const docs = (Array.isArray(a.docs) ? a.docs : []).slice(0, 50).map((id) => picked.get(id)).filter(Boolean).map((p) => ({ name: path.basename(p).slice(0, 200), path: p })); papers.forget(); return engine.start({ goal: a.goal, docs, planFirst: a.planFirst !== false }); },
     stop: (a) => engine.stop(a.id), resume: (a) => { papers.forget(); return engine.resume(a.id); }, remove: (a) => engine.remove(String(a.id)), step: (a) => engine.step(a.id, a.n), undo: (a) => engine.undo(a.id, a.n, keep.undo),
     // a finished research report: its quotes to look at, and saving it where the person says. The person presses these, never the AI
     report(a) { const t = engine.whole(a.id); return t && t.report ? { quotes: t.report.quotes } : { error: 'gone' }; },
