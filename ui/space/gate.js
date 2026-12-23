@@ -1,6 +1,6 @@
 // The torii of the start screen: obsidian faces, metal edges, and a small core that hangs between the two beams.
 // It stands around the welcome card. While TorinAI thinks, light runs through the edges and the core.
-import { Group, Mesh, LineSegments, BoxGeometry, CylinderGeometry, OctahedronGeometry, IcosahedronGeometry, ExtrudeGeometry, EdgesGeometry, Shape, MeshStandardMaterial, LineBasicMaterial, Color } from '../vendor/three.module.js';
+import { Group, Mesh, LineSegments, BoxGeometry, CylinderGeometry, OctahedronGeometry, IcosahedronGeometry, ExtrudeGeometry, EdgesGeometry, Shape, MeshStandardMaterial, LineBasicMaterial, Color, PlaneGeometry, ShaderMaterial, Texture, NearestFilter, LinearFilter, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, Vector4 } from '../vendor/three.module.js';
 
 // the top beam, one wide and one high: it bends up towards both ends
 function topBeam() {
@@ -8,6 +8,23 @@ function topBeam() {
   for (let i = 0; i <= N; i++) { const x = i / N - .5; i ? s.lineTo(x * .975, bend(x)) : s.moveTo(x * .975, bend(x)); }
   for (let i = N; i >= 0; i--) { const x = i / N - .5; s.lineTo(x, bend(x) + 1); }
   s.closePath(); const g = new ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -.5); return g;
+}
+
+// A torii that is a picture (gates.js), standing in the same place. Its lanterns and gold light up with the same energy as the edges of the drawn one.
+export function createPicture(kind, data, onReady) {
+  const map = new Texture(), u = { uMap: { value: map }, uShow: { value: 0 }, uLight: { value: 0 }, uWarm: { value: new Color() }, uClip: { value: new Vector4() } };
+  map.magFilter = NearestFilter; map.minFilter = LinearFilter; map.generateMipmaps = false;
+  const material = new ShaderMaterial({ uniforms: u, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D uMap; uniform float uShow, uLight; uniform vec3 uWarm; uniform vec4 uClip; varying vec2 vUv;
+      void main() {
+        vec4 t = texture2D(uMap, vUv); vec2 p = gl_FragCoord.xy; if (t.a < .5 || p.x < uClip.x || p.y < uClip.y || p.x > uClip.z || p.y > uClip.w) discard;
+        float lamp = smoothstep(.6, 1., max(t.r, max(t.g, t.b))); vec3 c = t.rgb * (1. + uLight * .3) + uWarm * (lamp * .5 + .06) * uLight;
+        gl_FragColor = vec4(min(c, 1.) * uShow, uShow);
+      }` });
+  const mesh = new Mesh(new PlaneGeometry(1240, 860), material), me = { kind, mesh, u, ready: false, amount: 0, dispose() { mesh.geometry.dispose(); material.dispose(); map.dispose(); } };
+  mesh.visible = false; mesh.renderOrder = 1; const image = new Image(); image.onload = () => { map.image = image; map.needsUpdate = true; me.ready = true; onReady(); }; image.src = data;
+  return me;
 }
 
 export function createGate() {

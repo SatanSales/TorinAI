@@ -2,7 +2,7 @@
    Autumn is the original. The others are the same colours turned to another tint: "tint" is the hue of lines, letters and buttons, "shade" that of the dark panels.
    To use a new colour in the look: add it to both lists below, and write var(--k-...) in the rule. */
 :root {
-  --lake: url('../assets/background.png'); --street: url('../assets/bartorii.png'); --wordmark: url('../assets/wordmark.png'); --gate: url('../assets/gate.png'); --header: url('../assets/street.png');
+  --lake: url('../assets/scene/autumn-lake.webp'); --street: url('../assets/scene/autumn-bar.webp'); --wordmark: url('../assets/wordmark.png'); --gate: url('../assets/scene/autumn-audio.webp'); --header: var(--street);
   --fall1: #ff5a2b; --fall2: #b01f16; --fall3: #ffa33d; --fall4: #e8480d; /* the leaves, snow or gold flakes behind the panels */
   --k-0f0708a6: #0f0708a6; --k-0d0809d9: #0d0809d9; --k-0e0808: #0e0808; --k-14060a8c: #14060a8c; --k-0d0a0bcc: #0d0a0bcc; --k-0f0a0ba6: #0f0a0ba6; --k-0f0a0b: #0f0a0b; --k-0f0b0c: #0f0b0c;
   --k-0f0b0ce6: #0f0b0ce6; --k-0f0b0c99: #0f0b0c99; --k-0f0b0c26: #0f0b0c26; --k-0f0b0ccc: #0f0b0ccc; --k-0f0b0cc7: #0f0b0cc7; --k-0f0b0cd9: #0f0b0cd9; --k-0f0b0c66: #0f0b0c66;
@@ -25,7 +25,7 @@
   --k-ffeedd: #ffeedd; --k-fff0dd: #fff0dd; --k-fff3e0: #fff3e0;
 }
 :root[data-theme="gilded"] { --tint: 78; --vivid: 0.6; --lift: 0.08; --shade: 264; --deep: 0.45;
-  --lake: url('../assets/gilded-lake.webp'); --street: url('../assets/gilded-street.webp'); --wordmark: url('../assets/gilded-wordmark.png'); --gate: url('../assets/gilded-gate.png'); --header: var(--street);
+  --lake: url('../assets/scene/gilded-lake.webp'); --street: url('../assets/scene/gilded-bar.webp'); --wordmark: url('../assets/gilded-wordmark.png'); --gate: url('../assets/scene/gilded-audio.webp'); --header: var(--street);
   --fall1: #ffe7a8; --fall2: #c8933a; --fall3: #f2c260; --fall4: #94692a; }
 :root[data-theme="winter"] { --tint: 246; --vivid: 0.66; --lift: 0.08; --shade: 262; --deep: 1.1;
   --lake: url('../assets/winter-lake.webp'); --street: url('../assets/winter-street.webp'); --wordmark: url('../assets/winter-wordmark.png'); --gate: url('../assets/winter-gate.png'); --header: var(--street);

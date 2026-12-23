@@ -3,7 +3,8 @@
 // and stops completely when it is hidden, minimised or behind another window, or when Windows asks for less motion: then one still picture stays.
 import { WebGLRenderer, Scene, PerspectiveCamera, PointLight, HemisphereLight, Color, Vector3, LinearSRGBColorSpace } from '../vendor/three.module.js';
 import { createSky } from './sky.js';
-import { createGate } from './gate.js';
+import { createGate, createPicture } from './gate.js';
+import { GATES } from './gates.js';
 import { createWeather } from './weather.js';
 
 const CAM = 10, FOV = 45, TAN = Math.tan((FOV / 2) * Math.PI / 180), STEP = 1000 / 60, FADE = .5;
@@ -43,6 +44,9 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
   // all three kinds of weather are made and sent to the graphics card once, so changing the theme builds and frees nothing
   const weathers = Object.keys(LIGHT).map((n) => createWeather(n)); for (const w of weathers) scene.add(w.mesh);
 
+  // themes with a painted gate; until its picture is ready, and in the other themes, the drawn gate stands there
+  const pictures = Object.keys(GATES).map((n) => createPicture(n, GATES[n], () => { if (!gone && kind === n && !frame) { step(0, true); draw(); } })), clip = { x: 0, y: 0, z: 0, w: 0 }; for (const p of pictures) scene.add(p.mesh); let painted = 0;
+
   // ---------- themes: the colours of light move from one to the next in half a second, and the old weather leaves as the new one comes ----------
   function set(next) {
     if (next === kind) return sync(); const first = !kind; kind = next; canvas.hidden = !next; for (const w of weathers) { w.leaving = w.kind !== next; if (!next || (first && w.leaving)) w.u.uShow.value = 0; }
@@ -68,6 +72,9 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
     // room: from the middle of the box to the nearest side. When it is narrow the posts stay inside, and only the tips of the roof may pass behind the menu
     const mid = (box.left + box.right) / 2, room = Math.min(mid - v.left, v.right - mid), half = Math.min(w / 2 + t * 1.25, v.width / 2 - t * 3.1, room - t * .9), head = Math.max(v.top + 6, top - t * 5.2), foot = box.top + t * .3;
     goal.at = { x: (mid - W / 2) * unit, y: (H / 2 - foot) * unit, half: Math.max(t * 2, half) * unit, high: (foot - head) * unit, t: t * unit };
+    // the painted gate keeps its proportions: k is one of its pixels. In a low window it stands deeper in the water, so the beams stay in sight
+    const k = Math.max(t * 2, half) / 650 * 2, ideal = box.top - 803 * k, up = Math.max(ideal, v.top + 44 - 150 * k), r = renderer.getPixelRatio();
+    goal.at.k = k * unit; goal.at.py = (H / 2 - up - 430 * k) * unit; clip.x = v.left * r; clip.z = v.right * r; clip.w = (H - v.top) * r; clip.y = (H - (up > ideal + 4 ? box.bottom + 12 : box.top + 20)) * r;
   }
 
   // the real state of the app: the microphone is on, an answer is being thought about, or its words are arriving
@@ -85,14 +92,16 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
     shown = near(shown, goal.on, 5, k); back = near(back, goal.back, 4, k);
     if (goal.at) { if (!shape || jump) shape = { ...goal.at }; else for (const n in shape) shape[n] = near(shape[n], goal.at[n], 9, dt); }
 
-    gate.group.visible = shown > .01 && !!shape;
+    painted = 0; for (const p of pictures) { const on = p.ready && p.kind === kind ? 1 : 0; p.amount = jump ? on : Math.max(0, Math.min(1, p.amount + (on ? dt : -dt) / FADE)); painted = Math.max(painted, p.amount); }
+    const old = shown * (1 - painted); gate.group.visible = shown > .01 && !!shape; for (const p of pictures) p.mesh.visible = gate.group.visible && p.amount > 0;
     if (gate.group.visible) {
       const g = gate.group, breath = Math.sin(clock * .8), wide = TAN * CAM; gate.shape(shape.half, shape.high, shape.t);
-      const cx = shape.x, cy = shape.y + gate.core.position.y, d = Math.hypot(mouse.sx * wide * W / H - cx, mouse.sy * wide - cy); close = near(close, Math.max(0, 1 - d / 3.2), 4, k);
+      const cx = shape.x, cy = shape.y + gate.core.position.y + (shape.py + 145 * shape.k - shape.y - gate.core.position.y) * painted, d = Math.hypot(mouse.sx * wide * W / H - cx, mouse.sy * wide - cy); close = near(close, Math.max(0, 1 - d / 3.2), 4, k);
       g.position.set(shape.x, shape.y + breath * .012 - (1 - Math.min(1, shown * 1.4)) * .35, -back * 2.4); g.rotation.set(-mouse.sy * .035, mouse.sx * .07, 0);
-      gate.stone.opacity = gate.gem.opacity = shown; gate.edge.opacity = shown * Math.min(1, .62 + close * .25 + energy * .5); gate.shellLine.opacity = shown * Math.min(1, .7 + energy * .5); gate.rimAmount.value = .5 + close * .5 + energy * 1.5; gate.gem.emissiveIntensity = .45 + energy * 2.4 + close * .5;
+      gate.stone.opacity = gate.gem.opacity = old; gate.edge.opacity = old * Math.min(1, .62 + close * .25 + energy * .5); gate.shellLine.opacity = old * Math.min(1, .7 + energy * .5); gate.rimAmount.value = .5 + close * .5 + energy * 1.5; gate.gem.emissiveIntensity = .45 + energy * 2.4 + close * .5;
       gate.core.rotation.set(clock * .23, clock * (.32), 0); gate.core.children[1].rotation.set(-clock * .4, -clock * .55, 0); gate.core.children[0].scale.setScalar(.62 + breath * .03 + energy * .16); gate.core.children[1].scale.setScalar(1 + energy * .14);
-      heart.position.set(cx, cy, 1 - back * 2.4); heart.intensity = shown * (2 + energy * 16);
+      for (const p of pictures) if (p.mesh.visible) { const m = p.mesh; m.position.set(shape.x, shape.py + breath * .012 - (1 - Math.min(1, shown * 1.4)) * .35, g.position.z); m.rotation.copy(g.rotation); m.scale.setScalar(shape.k); p.u.uShow.value = shown * p.amount; p.u.uLight.value = energy + close * .3; p.u.uWarm.value.copy(now.key); p.u.uClip.value.copy(clip); }
+      g.visible = old > .01; heart.position.set(cx, cy, 1 - back * 2.4); heart.intensity = shown * (2 + energy * 16);
       const p = middle.set(cx, cy, g.position.z).project(camera); sky.u.uCore.value.set(p.x * .5 + .5, p.y * .5 + .5);
     } else heart.intensity = 0;
     key.position.set(mouse.sx * 6, 3 + mouse.sy * 3, 6);
@@ -109,7 +118,7 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
 
   // ---------- only while someone is looking ----------
   const wanted = () => !gone && !lost && !!kind && !calm.matches && !document.hidden && document.hasFocus();
-  const settled = () => fade === 1 && !!goal && Math.abs(shown - goal.on) < .02 && Math.abs(back - goal.back) < .02 && weathers.every((w) => w.u.uShow.value === (w.leaving ? 0 : 1));
+  const settled = () => fade === 1 && !!goal && Math.abs(shown - goal.on) < .02 && Math.abs(back - goal.back) < .02 && pictures.every((p) => p.amount === (p.ready && p.kind === kind ? 1 : 0)) && weathers.every((w) => w.u.uShow.value === (w.leaving ? 0 : 1));
   const stop = () => { if (frame) cancelAnimationFrame(frame); frame = 0; };
   function sync() {
     if (gone || lost) return stop();
@@ -131,7 +140,7 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
   canvas.addEventListener('webglcontextrestored', () => { lost = false; canvas.hidden = !kind; onBack(); W = 0; size(); sync(); }, at);
   onChat((m) => { if (m && m.state === 'answer') { beat = Math.min(1, beat + .35); said = clock; } });
   function dispose() {
-    if (gone) return; gone = true; stop(); events.abort(); watch.disconnect(); seen.disconnect(); if (scale) scale.removeEventListener('change', sharp); for (const w of weathers) w.dispose(); sky.dispose(); gate.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
+    if (gone) return; gone = true; stop(); events.abort(); watch.disconnect(); seen.disconnect(); if (scale) scale.removeEventListener('change', sharp); for (const w of weathers) w.dispose(); sky.dispose(); gate.dispose(); for (const p of pictures) p.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
   }
   window.addEventListener('pagehide', dispose, at);
 
@@ -139,6 +148,6 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
   renderer.setSize(8, 8, false); renderer.render(scene, camera); card.prepend(canvas); watch.observe(card); seen.observe(body, { attributes: true, attributeFilter: ['class', 'data-view'] }); sharp();
   return {
     set, dispose, gust() { gust = 1; },
-    state: () => ({ kind, count: weathers.reduce((n, w) => n + (w.u.uShow.value > 0 ? w.count : 0), 0), running: !!frame, drawn, deep: true, mood, energy, tune, loud, clock, fall, ring, mouse: [mouse.sx, mouse.sy], glow: [sky.u.uMouse.value.x, sky.u.uMouse.value.y], show: weathers.map((w) => w.u.uShow.value), aspect: camera.aspect, programs: renderer.info.programs.length, gate: shown, posts: shape && [-1, 1].map((s) => (shape.x + s * shape.half) * H / (2 * TAN * CAM) + W / 2), calls: renderer.info.render.calls, ratio: renderer.getPixelRatio(), memory: { ...renderer.info.memory } }),
+    state: () => ({ kind, count: weathers.reduce((n, w) => n + (w.u.uShow.value > 0 ? w.count : 0), 0), running: !!frame, drawn, deep: true, mood, energy, tune, loud, clock, fall, ring, mouse: [mouse.sx, mouse.sy], glow: [sky.u.uMouse.value.x, sky.u.uMouse.value.y], show: weathers.map((w) => w.u.uShow.value), aspect: camera.aspect, programs: renderer.info.programs.length, gate: shown, painted, posts: shape && [-1, 1].map((s) => (shape.x + s * shape.half) * H / (2 * TAN * CAM) + W / 2), calls: renderer.info.render.calls, ratio: renderer.getPixelRatio(), memory: { ...renderer.info.memory } }),
   };
 }

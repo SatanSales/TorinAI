@@ -325,7 +325,7 @@ function applyLook(t) {
   window.particles?.set(LOOKS[t] || ''); if (work) applySide(); welcome(); fit(); window.dispatchEvent(new Event('looked'));
 }
 // the pictures of the other themes are opened as soon as someone reaches for the list, so the first change does not wait for them
-if (work) { let kept = null; const open = () => { if (kept) return; kept = ['winter', 'gilded', 'emerald'].flatMap((n) => ['lake.webp', 'street.webp', 'wordmark.png', 'gate.png'].map((p) => { const i = new Image(); i.src = '../assets/' + n + '-' + p; i.decode().catch(() => {}); return i; })); }; for (const e of ['pointerenter', 'focus']) $('theme').addEventListener(e, open); }
+if (work) { let kept = null; const open = () => { if (kept) return; kept = [...['winter', 'emerald'].flatMap((n) => ['lake.webp', 'street.webp', 'wordmark.png', 'gate.png'].map((p) => n + '-' + p)), 'gilded-wordmark.png', ...['autumn', 'gilded'].flatMap((n) => ['lake', 'audio', 'guide', 'files', 'windows', 'clip'].map((p) => 'scene/' + n + '-' + p + '.webp'))].map((p) => { const i = new Image(); i.src = '../assets/' + p; i.decode().catch(() => {}); return i; }); }; for (const e of ['pointerenter', 'focus']) $('theme').addEventListener(e, open); }
 window.api.on('theme', (t) => {
   const fade = body.dataset.look && body.dataset.look !== t && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!fade) return applyLook(t);
