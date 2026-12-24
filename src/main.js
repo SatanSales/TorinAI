@@ -4,7 +4,7 @@
 // do with buttons: dictate, control the music (nowplaying.js), talk to it on a voice call, and start a Live guide call in which the AI sees one window they picked and can put a mark
 // on the screen (guide.js, marks.js). No web pages are loaded. The only network traffic is gemini.js and guide.js, which talk to the AI service the person has a key for,
 // and updates.js, which fetches new versions of TorinAI.
-const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, Notification, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, Notification, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem, globalShortcut, utilityProcess } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { createStore } = require('./store');
@@ -19,7 +19,7 @@ const { createLocalCall } = require('./localcall');
 const { createSpoken } = require('./spoken');
 const { createSetup } = require('./setup');
 const { createFast } = require('./fast');
-const { createSay } = require('./say');
+const { createSay } = require('./say'), { createLoaded } = require('./loaded');
 const { createUtils, KNOWN } = require('./utils');
 const { createPower } = require('./power');
 const { createFiles } = require('./files');
@@ -119,7 +119,9 @@ function createApp(options = {}) {
   const guide = createGuide({ getKey: () => keys.get(LIVE.id), emit: toBar, socket: options.socket, over: () => { sharing = null; marks.stop(); if (bar && !bar.isDestroyed() && work && !work.isDestroyed() && work.isVisible()) bar.hide(); }, turn: () => marks.clearOld(), point: (p) => { if (of('guide').mark !== false) marks.point(p); } });
   // a call that stays on this PC, used by the phone button once a model and the speech files are here
   const speech = options.speech || createSpeech({ dir: options.speechDir || path.join(options.dataDir || app.getPath('userData'), 'speech') });
-  const voice = options.voice || createSay({ dir: options.speechDir || path.join(options.dataDir || app.getPath('userData'), 'speech') });
+  const speechDir = options.speechDir || path.join(options.dataDir || app.getPath('userData'), 'speech');
+  const loaded = createLoaded({ launch: () => utilityProcess.fork(path.join(__dirname, 'speaker.js'), [], { cwd: path.join(speechDir, 'voice'), serviceName: 'TorinAI voice', stdio: 'ignore' }) });
+  const voice = options.voice || createSay({ dir: speechDir, loaded });
   const localModel = () => (store.get().models || {}).local || '';
   // what was said or typed, as ordered steps, by the model on this PC (steps.js)
   const steps = createSteps({ ask: (system, text, schema, signal) => (localModel() ? chat.shaped({ model: localModel(), system, text, schema, signal }) : null) });
@@ -427,7 +429,7 @@ function createApp(options = {}) {
     },
     setLayout,
     show() { setLayout(store.get().uiMode === 'work' ? 'work' : 'compact'); },
-    stop() { quitting = true; fast.stop(); if (keysOn) globalShortcut.unregister(keysOn); measure.stop(); agent.stop(); store.flush(); chats.flush(); tools.power.stop(); utils.stop(); media.off(); updates.stop(); for (const t of Object.values(tools)) t.stop(); },
+    stop() { quitting = true; fast.stop(); if (voice.stop) voice.stop(); if (keysOn) globalShortcut.unregister(keysOn); measure.stop(); agent.stop(); store.flush(); chats.flush(); tools.power.stop(); utils.stop(); media.off(); updates.stop(); for (const t of Object.values(tools)) t.stop(); },
     get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils, tools, guide, marks, agent,
   };
   return api;

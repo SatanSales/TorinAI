@@ -52,7 +52,7 @@ function createLocalCall({ speech, talk, model, emit, voice = null, opener = nul
       const me = c = { who, history: [{ role: 'user', text: '(The person just called you. Say hello and ask what you can do for them, in one short sentence. You know nothing about their day, so do not mention it.)' }], at: now(), ctl: new AbortController() };
       me.watch = setInterval(() => { if (c === me && now() - me.at > QUIET_END) end('The call ended because nothing happened for 5 minutes.'); }, 10000); if (me.watch.unref) me.watch.unref();
       emit({ state: 'begin', talk: true, local: true });
-      if (opener) opener.warm();
+      if (opener) opener.warm(); if (voice && voice.warm && who) voice.warm();
       // the hello also loads the model and checks the speech files, before the person says anything
       const ctl = me.ctl; speech.check().then(() => { if (c !== me) return; emit({ state: 'live' }); return reply(me, ctl); }).catch((e) => { if (c === me) end(e.message); });
       return { ok: true };

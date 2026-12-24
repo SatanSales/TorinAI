@@ -30,6 +30,7 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | `src/main.js`, `src/preload.js` | `no-capabilities`, `electron` tests, and the part that uses the changed line |
 | `src/copies.js`, `src/vault.js`, `src/store.js`, anything that is saved | `saved` tests, `electron` test "saved data"; `node test/harness/versions.js <unpacked versions>` before a release |
 | `src/say.js`, `src/sounds.js` | `voice`, `spoken`, `localcall` tests; `node test/harness/voice.js` with the real voice |
+| `src/loaded.js`, `src/speaker.js`, a new Electron or voice engine | `loaded` tests, `electron` test "the loaded voice"; `test/harness/loaded.js` from a packed app before a release |
 | `rules`, `atEnd` in `src/gemini.js`, `along` in `src/memory.js` | `memory` tests; `node test/eval/notes.js <older version>` with the real local model |
 | `src/opener.js`, `again` in `src/engine.js`, `stepIn` in `src/main.js` | `opener`, `eval`, `electron` tests; `node test/eval/others.js`. Do not tune on its set "last"; write a new one |
 | Any new file or package | `no-capabilities.test.js` |
@@ -231,3 +232,10 @@ Real local model (Qwen 3.5 4B, RTX 5070). `npm test` with Electron: 297 of 297, 
 - **Real voice, heard by the speech recognition:** 14 of 14 sentences right, 0 words reported as skipped by the engine in 20 sentences, six of them hard on purpose.
 - **Cost:** 0.1 ms a sentence, 25 ms once, about 21 MB.
 - **Not tested:** a person listening. Names are guessed from their spelling and may sound a little off ("Jacques", "Roosevelt"). English only. The speaker Puck was not listened to.
+
+## The voice stays loaded (2026-12-24, branch `prove-upgrades`, not released)
+- **Before:** 1.7 s a sentence (middle of 20). **After, in the real Electron:** 14 sentences, middle 0.30 s, slowest 0.38 s; 1.3 s from the start of a call until the voice is ready. The same from a packed app.
+- **Heard by the speech recognition:** 14 of 14 sentences right, speakers Heart and Puck in turn.
+- **Tried for real:** a stop (about 10 ms), the process ended in the middle of a sentence (the separate program said it, the next sentence started the voice again), release after a quiet time, end with the app, and a sentence asked for by the window.
+- **Memory:** 460 to about 850 MB while loaded; level after 3.5 minutes in a run of 7 minutes without a break (49 minutes of speech).
+- **Not tested:** a weaker PC, the finished installer and its update, Smart App Control with a freshly downloaded installer, a whole spoken call with a microphone, a person listening.

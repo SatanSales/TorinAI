@@ -49,7 +49,12 @@ function createSounds(find) {
   }
   // the words of a text that the engine would leave out, with their sound
   const missing = (text) => { const m = new Map(); for (const w of text.match(/[A-Za-z]+(?:'[A-Za-z]+)*/g) || []) { const low = w.toLowerCase(); if (!m.has(low) && !find(low)) m.set(low, of(w)); } return m; };
-  return { of, missing };
+  // a whole sentence as sounds, for the loaded voice, in pieces it can take at once
+  const speech = (text) => {
+    const all = text.replace(/[A-Za-z]+(?:'[A-Za-z]+)*/g, (w) => of(w).replace(/ /g, '')).replace(/-/g, ' ').replace(/[^\p{L}\p{M}\u02c8\u02cc ,.;:!?]/gu, '').replace(/ +/g, ' ').trim(), out = []; let rest = all;
+    while (rest.length > 400) { const part = rest.slice(0, 400), i = Math.max(part.lastIndexOf('. '), part.lastIndexOf(', ')), at = i > 200 ? i + 1 : part.lastIndexOf(' ') > 0 ? part.lastIndexOf(' ') : 400; out.push(rest.slice(0, at).trim()); rest = rest.slice(at).trim(); } return rest ? [...out, rest] : out;
+  };
+  return { of, missing, speech };
 }
 
 const UNITS = Object.freeze({ 'km/h': 'kilometers per hour', kmh: 'kilometers per hour', mph: 'miles per hour', km: 'kilometers', cm: 'centimeters', mm: 'millimeters', m: 'meters', kg: 'kilograms', mg: 'milligrams', g: 'grams', ml: 'milliliters', lb: 'pounds', lbs: 'pounds', oz: 'ounces', ft: 'feet', tsp: 'teaspoons', tbsp: 'tablespoons', hr: 'hours', hrs: 'hours', min: 'minutes', mins: 'minutes', sec: 'seconds', secs: 'seconds', ms: 'milliseconds', KB: 'kilobytes', MB: 'megabytes', GB: 'gigabytes', TB: 'terabytes', kW: 'kilowatts', kWh: 'kilowatt hours', Hz: 'hertz', GHz: 'gigahertz', '\u00b0C': 'degrees Celsius', '\u00b0F': 'degrees Fahrenheit', '\u00b0': 'degrees' });

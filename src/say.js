@@ -30,9 +30,10 @@ const plain = (s) => String(s).replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\
 // a sentence as the program gets it. Numbers written out make it longer, so only what comes in is limited
 const words = (text) => plain(tidy(spell(plain(signs(String(text).slice(0, 400))))));
 
-function createSay({ dir, about = VOICE, run = spawn }) {
+// loaded: the voice that stays loaded (loaded.js); place: the folder with its engine, which comes with TorinAI
+function createSay({ dir, about = VOICE, run = spawn, loaded = null, place = () => path.dirname(require.resolve('sherpa-onnx-win-x64')) }) {
   const home = path.join(dir, ...about.folder), at = (n) => path.join(home, ...n.split('/'));
-  let checked = false, sounds = null;
+  let checked = false, sounds = null, genuine = null;
   // the word list of the voice, read once
   const known = () => (sounds = sounds || createSounds(lookup(fs.readFileSync(at(about.list)))));
   const print = (f) => new Promise((res, rej) => { const h = crypto.createHash('sha256'), s = fs.createReadStream(f); s.on('data', (d) => h.update(d)); s.on('error', rej); s.on('end', () => res(h.digest('hex'))); });
@@ -41,20 +42,26 @@ function createSay({ dir, about = VOICE, run = spawn }) {
     for (const [n, want] of Object.entries(about.files)) if (await print(at(n)).catch(() => '') !== want) throw new Error('The voice files on this PC are missing or were changed.');
     checked = true;
   }
+  // the engine that would be loaded into a process of ours: only if it is the known one
+  const real = () => (genuine = genuine || (async () => { try { const at = place(); for (const [n, want] of Object.entries(about.loaded)) if (await print(path.join(at, n)) !== want) return false; return true; } catch { return false; } })());
   return {
     check,
+    // a call begins: load it now, so that the first sentence does not have to wait
+    warm() { if (loaded) check().then(real).then((ok) => { if (ok) { known(); return loaded.warm(); } }).catch(() => {}); },
+    stop() { if (loaded) loaded.stop(); },
     ready: () => Object.keys(about.files).every((n) => fs.existsSync(at(n))),
     // gives back the sound as plain samples, 24 000 a second, or nothing if there is nothing to say
     async sound(text, signal, who = 'heart') {
       await check();
-      const line = words(text); if (!/[A-Za-z0-9]/.test(line)) return null;
+      const line = words(text); if (!/[A-Za-z0-9]/.test(line)) return null; const speaker = about.speakers[who === 'puck' ? 'puck' : 'heart'];
+      if (loaded && await real()) try { return await loaded.say(known().speech(line), speaker, signal); } catch (e) { if (signal && signal.aborted) throw e; }
       const id = 'torin-say-' + crypto.randomBytes(8).toString('hex'), name = id + '.wav', extra = id + '.txt', more = about.list ? [...known().missing(line)] : [];
       try {
         if (more.length) fs.writeFileSync(path.join(home, extra), more.map(([w, p]) => w + ' ' + p + '\n').join(''), { flag: 'wx' });
         await new Promise((resolve, reject) => {
           if (signal && signal.aborted) return reject(new Error('Stopped.'));
           let over = false;
-          const p = run(at(about.exe), [...about.args((n) => (n === about.list && more.length ? n + ',' + extra : n), about.speakers[who === 'puck' ? 'puck' : 'heart']), '--output-filename=' + name, line], { cwd: home, windowsHide: true, stdio: 'ignore' });
+          const p = run(at(about.exe), [...about.args((n) => (n === about.list && more.length ? n + ',' + extra : n), speaker), '--output-filename=' + name, line], { cwd: home, windowsHide: true, stdio: 'ignore' });
           const done = (err) => { if (over) return; over = true; clearTimeout(late); if (signal) signal.removeEventListener('abort', stop); if (err) reject(new Error(err)); else resolve(); };
           const stop = () => { try { p.kill(); } catch {} done('Stopped.'); };
           const late = setTimeout(() => { try { p.kill(); } catch {} done('The voice took too long.'); }, 60000);

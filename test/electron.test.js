@@ -25,6 +25,11 @@ test('saved data: a copy before a new version, notices about the limit and about
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'torin-t-')), 'saved.json'); spawnSync(exe, [path.join(__dirname, 'harness', 'saved.js'), out], { timeout: 50000, cwd: path.join(__dirname, '..') });
   const res = JSON.parse(fs.readFileSync(out, 'utf8')); assert.deepStrictEqual(failed(res), []); assert.strictEqual(res.total, 7);
 });
+const speech = path.join(process.env.APPDATA || '', 'TorinAI', 'speech', 'voice', 'model', 'model.onnx');
+test('the loaded voice: every word, quick, stops at once, survives a crash, goes when it is quiet', { skip: (!exe && 'no electron.exe found (run npm install or set ELECTRON_EXE)') || (!fs.existsSync(speech) && 'the natural voice is not set up on this PC'), timeout: 90000 }, () => {
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'torin-t-')), 'loaded.json'); spawnSync(exe, [path.join(__dirname, 'harness', 'loaded.js'), out], { timeout: 80000, cwd: path.join(__dirname, '..') });
+  const res = JSON.parse(fs.readFileSync(out, 'utf8')); assert.deepStrictEqual(failed(res), []); assert.strictEqual(res.total, 13);
+});
 test('when the service cannot answer, the model on this PC does; a refused key is said, and nothing goes online by itself', { skip: !exe && 'no electron.exe found (run npm install or set ELECTRON_EXE)', timeout: 100000 }, () => {
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'torin-t-')), 'fallback.json'); spawnSync(exe, [path.join(__dirname, 'eval', 'openjarvis-window.js'), 'fallback', out], { timeout: 90000, cwd: path.join(__dirname, '..') });
   const res = JSON.parse(fs.readFileSync(out, 'utf8')); assert.deepStrictEqual([res.crash, res.crashes, res.rows.filter((r) => !r.ok).map((r) => r.name + ' :: ' + r.log)], [undefined, [], []]); assert.strictEqual(res.rows.length, 10);

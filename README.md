@@ -33,6 +33,7 @@ To go back to one: quit TorinAI (also in the tray), open that folder, and copy t
 
 ## Layout
 - src/files.js, src/pdf.js, src/hidden.js, src/archive.js the File workshop; src/layouts.js window layouts; src/clips.js the clipboard lab; src/helper.js + native/ fixed Windows scripts; src/recommend.js, src/catalog.js and ui/local.js the models on this PC.
+- src/say.js the natural voice, src/sounds.js how words sound, src/loaded.js and src/speaker.js the voice that stays loaded
 - src/vault.js the encrypted files, src/copies.js the copy before a new version
 - src/start.js entry; src/main.js windows and the only IPC; src/providers.js the AI services; src/gemini.js the chat engine (key in a header, no tools in a chat); src/keystore.js encrypted key (Windows safeStorage); src/store.js settings file; src/utils.js, ui/utilities.js and ui/utils/ the utilities (how to add one: HANDOFF.md); src/agent.js tasks and permissions (map: HANDOFF.md); src/chats.js saved chats; src/memory.js and src/recall.js memories; src/planner.js reminders and planned tasks; src/skills.js skills; src/measure.js the test with fixed tasks; src/nowplaying.js the music panel; src/capture.js the sound for the moving bars; src/guide.js and src/marks.js the Live guide call; src/updates.js new versions; src/preload.js the bridge for TorinAI's own screens
 - ui/ TorinAI's screens (theme.css and assets are the original look; don't redesign)
