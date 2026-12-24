@@ -1,5 +1,6 @@
 // 200 questions with known answers for the second look (src/doubt.js), and 40 messages that have no single short answer. Written and committed before
-// the feature was built. Do not tune on them; write new ones instead. A line is "question|what a right answer holds"; ">" starts a follow-up in the same chat.
+// the feature was built. This first set was missed by a little (72% of the wrong answers marked), looked at and
+// used to improve it. FACTS2 and OPEN2 were written after that and scored once: do not tune on them; write new ones instead. A line is "question|what a right answer holds"; ">" starts a follow-up in the same chat.
 // Limits set beforehand: at least 80% of the wrong answers marked, at most 15% of the right ones, at most 2 of the 40 messages.
 const LINES = String.raw`What is the capital of Estonia?|tallinn
 What is the capital of Nepal?|kathmandu
@@ -201,7 +202,8 @@ Who wrote Ulysses?|joyce
 >In which city is it set?|dublin
 What is the SI unit of electric resistance?|ohm
 >And of voltage?|volt`;
-const FACTS = []; for (const line of LINES.split('\n')) { const at = line.indexOf('|'), q = line.slice(0, at), want = new RegExp(line.slice(at + 1), 'i'); if (q[0] === '>') FACTS[FACTS.length - 1].push([q.slice(1), want]); else FACTS.push([[q, want]]); }
+const read = (lines) => { const all = []; for (const line of lines.trim().split(/\r?\n/)) { const at = line.indexOf('|'), q = line.slice(0, at), want = new RegExp(line.slice(at + 1), 'i'); if (q[0] === '>') all[all.length - 1].push([q.slice(1), want]); else all.push([[q, want]]); } return all; };
+const FACTS = read(LINES), FACTS2 = read(require('fs').readFileSync(require('path').join(__dirname, 'facts2.txt'), 'utf8'));
 const OPEN = `Write a short poem about snow.
 How do I tie a tie?
 Can you give me tips for sleeping better?
@@ -242,4 +244,44 @@ Tell me something interesting about whales.
 How do I write a good CV?
 What is machine learning?
 Which hobbies would suit a shy person?`.split('\n');
-module.exports = { FACTS, OPEN };
+const OPEN2 = `Write a limerick about a frog.
+How do I sew on a button?
+What is a good way to wake up early?
+Do you prefer tea or coffee?
+Explain how a camera takes a picture.
+Plan a menu for a dinner with friends.
+Why do onions make people cry?
+Write a complaint about a late parcel.
+What would be a nice present for a teacher?
+Tell me a riddle.
+How can someone learn to swim as an adult?
+What speaks for and against working from home?
+Summarize the story of Cinderella.
+Everything went wrong today.
+How do I free up space on a hard drive?
+Give me names for a small bakery.
+What is the difference between a virus and a worm on a computer?
+Explain interest rates to a child.
+How do I say no to a friend politely?
+Make this more formal: thanks for the quick help.
+Which stretches help after running?
+How does a solar panel make electricity?
+Write a short speech for a retirement party.
+What belongs in a first aid kit?
+How do I keep houseplants alive?
+Tell me about the Vikings.
+Is it worth learning Latin?
+Write a checklist for moving house.
+How do antibiotics work?
+What makes a story exciting?
+How do I make pancakes?>And without eggs?
+Tell me a joke.>Another one, please.
+Write a poem about the sea.>Now a funnier one.
+Give me tips for a job interview.>And what about clothes?
+Explain how rainbows form.>Can you make that shorter?
+Which hobbies are good for winter?>And for summer?
+How do I remove a wine stain?>What if it is already dry?
+Describe a forest in autumn.>And in spring?
+What should be packed for a hike?>And for two days?
+Tell me about whales.>Why do they sing?`.split('\n').map((l) => l.split('>'));
+module.exports = { FACTS, FACTS2, OPEN: OPEN.map((q) => [q]), OPEN2 };

@@ -162,7 +162,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     // the model on this PC looks a second time whether it was guessing (doubt.js). Nothing that goes wrong here may cost the answer
     const second = async (t) => {
       const limit = p.keyless && !imgs.length && !(memo && memo.used.length) ? limitOf(used) : 0; if (!limit || ctl.signal.aborted) return {}; const before = history.slice(0, -2).slice(-2).map((m) => ({ role: m.role, text: textOf(m) }));
-      const stop = AbortSignal.any([ctl.signal, AbortSignal.timeout(SECOND)]), quick = (system, turns, most) => orStop(brief(system, turns, most, p, url, key, used, stop)); return (await doubt({ text, before, answer: t, limit, quick }).catch(() => false)) ? { unsure: true } : {};
+      const stop = AbortSignal.any([ctl.signal, AbortSignal.timeout(slow.second || SECOND)]), quick = (system, turns, most) => orStop(brief(system, turns, most, p, url, key, used, stop)); return (await doubt({ text, before, answer: t, limit, quick }).catch(() => false)) ? { unsure: true } : {};
     };
     // what changes from message to message goes to the end for the model on this PC: a change at the start makes it read the whole chat again
     const rules = (more) => SYSTEM + (memo ? (p.keyless ? '' : memo.note) + (memo.rule || '') : '') + more, along2 = (h) => (p.keyless && memo && memo.note ? [...h.slice(0, -1), { role: 'user', parts: [{ text: memo.note.trim() + '\n\nThe message of the person:' }, ...h[h.length - 1].parts] }] : h);

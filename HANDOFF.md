@@ -188,6 +188,14 @@ The owner's rule: the person decides what TorinAI may use, after reading what it
 
 - `chain` and `linked` in `opener.js` take a sentence with several requests apart without any model ("open Notepad, search for cats, then write me a poem"). What the PC cannot do is named in `left`, never dropped. "go to", "visit", "run", "show me" and the like count only before the name of something here. `go` reports whether Windows really started it.
 
+## Second look: was the model guessing? (2026-12-24)
+- `src/doubt.js`, only for a model on this PC that has a limit in `catalog.js` (`doubt`, so far Qwen 3.5 4B). After the answer it asks twice more, a few words each: is this a question for one fact, and if so, what is the bare answer? When the least certain word of that is below the limit, or it came to something else than the long answer, the line under the answer says "Not sure: the model seems to be guessing here". It never says "sure" or "checked".
+- The bare answer is asked WITHOUT TorinAI's rules. With them the signal is nearly gone: the model then doubts the wording, not the fact. Do not merge the two requests into the chat.
+- Left out: pictures, messages about the person or TorinAI, answers that used a memory, half answers. It has 4 seconds; whatever goes wrong, the answer stays as it is.
+- A limit belongs to one model. For another one: new questions, `node test/eval/doubt.js <out.json>`, read the answers, then set it. Never tune on `test/eval/facts.js`.
+- When the look-up in Wikipedia (branch `local-models`) comes together with this: one mark under an answer, not two. Its "supported" wins; without a page, `unsure` from here should decide between "Not checked" and "Not sure". Both have a function called `brief` in `gemini.js`; keep the one here, it can do both.
+- For the model on this PC the fitting memories stand at the end of what it reads, before the message (`along2`), not at the start, because a change at the start makes it read the whole chat again. Text from the web should go there too, never among the rules. Online services get them as before.
+
 ## The same task again (2026-12-24)
 - `again` in `engine.js`: the same goal within the saved tasks starts with the reading steps that worked last time (`REPEAT`, never one that changes something), through the gatekeeper, with the same questions and fresh contents. Older than 10 minutes counts as a repeat; sooner counts as "try again" and starts from nothing.
 

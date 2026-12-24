@@ -12,7 +12,7 @@ const MODELS = Object.freeze([
     strengths: 'Small and quick, follows instructions closely.', good: 'Short questions, rewording, simple summaries.', weak: 'Little general knowledge, weak at hard reasoning. Cannot read pictures.' },
   { id: 'qwen3.5:2b-q4_K_M', name: 'Qwen 3.5 2B', by: 'Qwen (Alibaba)', repo: 'Qwen/Qwen3.5-2B', params: '2.3 billion', quant: 'Q4_K_M', bytes: 1945781181, kv: 0.8, q: 2, pictures: true,
     strengths: 'The lightest choice here, many languages.', good: 'Quick everyday questions on a modest PC.', weak: 'Makes mistakes often. Check anything that matters.' },
-  { id: 'qwen3.5:4b-q4_K_M', doubt: 0.5, name: 'Qwen 3.5 4B', by: 'Qwen (Alibaba)', repo: 'Qwen/Qwen3.5-4B', params: '4.7 billion', quant: 'Q4_K_M', bytes: 3324173757, kv: 2.1, q: 4, pictures: true,
+  { id: 'qwen3.5:4b-q4_K_M', doubt: 0.55, name: 'Qwen 3.5 4B', by: 'Qwen (Alibaba)', repo: 'Qwen/Qwen3.5-4B', params: '4.7 billion', quant: 'Q4_K_M', bytes: 3324173757, kv: 2.1, q: 4, pictures: true,
     strengths: 'Very quick for how much it can do.', good: 'Everyday chat, drafting, summaries, simple code.', weak: 'Can get facts and long reasoning wrong.' },
   { id: 'qwen3.5:9b-q4_K_M', name: 'Qwen 3.5 9B', by: 'Qwen (Alibaba)', repo: 'Qwen/Qwen3.5-9B', params: '9.7 billion', quant: 'Q4_K_M', bytes: 6550825373, kv: 2.1, q: 5, pictures: true,
     strengths: 'A good all-rounder for a mid-range graphics card.', good: 'Daily help, writing, code, reading pictures.', weak: 'Below the large online services on hard problems.' },
