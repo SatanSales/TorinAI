@@ -56,7 +56,7 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 
 - When a model on this PC is set up, it steps in by itself while the chosen service is overloaded, out of allowance or cannot be reached (chat and tasks, `stepIn` in `main.js`). Never for a refused key, and never from this PC to an online service. If it fails too, the first reason is shown. The service is tried again after 1 to 60 minutes.
 
-## Answer levels: Fast, Balanced, Deep, Max (not released yet, 2026-12-24)
+## Answer levels: Fast, Balanced, Deep, Max (2026-12-24, released in 2.11.0)
 - The button beside the message box (`ui/level.js`) saves `level`; `src/levels.js` holds what each level says to the model, `effortOf()` in `src/providers.js` which models have an effort setting of their own that is known to work. Those get the setting in one request. Every other model, also all small ones on this PC, gets the level through the way it is asked: Fast briefly, Balanced in steps, Deep answer + check (2 requests), Max two or three attempts until two agree, else one comparing request (2 to 4).
 - Built-in thinking stays off on this PC on purpose: Qwen 3.5 4B thought for 34 s even at "low" and gave no answer, and thinking cut short made answers worse. "think hard" and "step by step" in a message now ask for Deep; before, they switched that endless thinking on.
 - Only the last answer is shown and kept in the chat. If a check fails or is stopped, the first answer is given and the line below it says so. A greeting is not checked. A refused setting is remembered for a day (`ne` in `known`), and the level then comes from the way of asking.
@@ -64,7 +64,7 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 
 - The Speed panel also shows "Tokens used today" (read and written) and "Requests sent today". Both count only the model on this PC, by this PC's own day (`here` in `usage`); the counts for online services still follow the Pacific day of their allowances. Stopped answers count the pieces that arrived, without the question.
 
-## Shutdown timer (a utility, 2026-12-24, not released)
+## Shutdown timer (a utility, 2026-12-24, released in 2.11.0)
 - `src/power.js` + `ui/utils/power.js`: 15, 30, 45, 60 minutes or an own time (1 minute to 24 hours). Windows keeps the timer (`shutdown /s /t`), so it goes on when TorinAI is closed; `/a` cancels. Only the person can start it; there is no tool for the AI. A timed shutdown always force-closes programs, so the page says so, and a notification comes 5 minutes before.
 - Taking the permission back, switching the utility off or deleting its data cancels the shutdown. A planned time is forgotten when the PC was started again since.
 - Tests must never reach the real program: `createApp` with a `dataDir` refuses unless `options.shutdown` is given.

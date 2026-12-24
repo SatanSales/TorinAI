@@ -192,7 +192,7 @@ Setup: run for real into an empty folder. The two speech files came from their p
 
 262 automatic tests pass, and in real windows: words 15, chat-gemini 40, keys 29, call 35, and all parts of human.js. Run three at a time, agent, extras and lab had failures from windows covering each other; alone they pass. The real speech and voice programs were run in folders named "José Müller" and "Анна 日本": a spoken sentence came back word for word. A copy of the speech program with a missing runtime file is recognised. Not tried: a PC without that runtime, the real-window tests on GitHub's computers before this release, a real daily limit.
 
-## Answer levels (2026-12-24, not released)
+## Answer levels (2026-12-24, released in 2.11.0)
 
 278 automatic tests and the 3 window tests pass; in real windows levels 29 (new, `test/harness/levels.js`), keys 29, chat-gemini 40, call 35, and the main part of human.js 86. The levels ran on the real Qwen 3.5 4B through the app's own engine. Not tried: another model on this PC, and the effort settings of real online services (stand-ins only).
 
@@ -202,10 +202,10 @@ Shutdown timer: 5 automatic tests and 27 checks on the real screen (`test/harnes
 - `test/harness/side.js <out> [themes]` (58 checks for four themes) and `test/harness/welcome.js <out>` (22). `test/audit4.test.js` holds the older bugs found by the audit: an answer with thousands of blank lines froze the app (`wish` in recall.js); saved chats, memories, tasks and plans were set aside for good when Windows encryption was not ready for a moment (vault.js); one old or damaged task hid all tasks (engine.js); "tonight at 12" meant noon, and "an hour and a half" an hour (schedule.js). In welcome.js: a question sent while its picture was still being read went without it.
 - Never `require('electron')` in plain Node here: the npm package then unpacks 310 MB. Use a stand-in.
 - 2.11.0: 285 automatic tests and all click-throughs pass on the owner’s PC. The real shutdown program of Windows was never run in a test, only a stand-in.
-- 2026-12-24, facts from Wikipedia in the chat (not released): on 100 questions with the 4B model right answers went from 72 to 96 (50 it was tuned on: 32 to 48; 50 new ones: 40 to 48); 50 of 50 ordinary messages were left alone. About 1.2 s more before the first words of a looked-up answer. Known mistakes: "Best Picture in 2025" gave the ceremony of the wrong year, "Who founded the Red Cross?" the American one. `test/harness/lookup.js` 31 checks.
-- 2026-12-24, three states under each answer (not released): of 100 known questions 76 were marked "supported" and all 76 were right; 95 right in all; none of the 5 wrong ones was marked supported. Of 30 questions with a doubtful meaning 4 were marked supported, one of them wrongly ("Who invented the football?"). 12 of 12 follow-ups found their subject; 0 of 12 messages with private words let one through. A real online key: accepted, but its daily allowance was used up, so a looked-up answer from the real service is still owed. The weather checks of the main window fail while a model uses the graphics card; run it alone.
+- 2026-12-24, facts from Wikipedia in the chat (for 2.12.0): on 100 questions with the 4B model right answers went from 72 to 96 (50 it was tuned on: 32 to 48; 50 new ones: 40 to 48); 50 of 50 ordinary messages were left alone. About 1.2 s more before the first words of a looked-up answer. Known mistakes: "Best Picture in 2025" gave the ceremony of the wrong year, "Who founded the Red Cross?" the American one. `test/harness/lookup.js` 31 checks.
+- 2026-12-24, three states under each answer (for 2.12.0): of 100 known questions 76 were marked "supported" and all 76 were right; 95 right in all; none of the 5 wrong ones was marked supported. Of 30 questions with a doubtful meaning 4 were marked supported, one of them wrongly ("Who invented the football?"). 12 of 12 follow-ups found their subject; 0 of 12 messages with private words let one through. A real online key: accepted, but its daily allowance was used up, so a looked-up answer from the real service is still owed. The weather checks of the main window fail while a model uses the graphics card; run it alone.
 
-## Benchmark: what was kept and what was not (2026-12-24, branch `prove-upgrades`, not released)
+## Benchmark: what was kept and what was not (2026-12-24, for 2.12.0)
 Compared with 2.11.0 (bd988bf). All 296 automatic tests pass, none skipped, with real windows.
 - **Several things in one sentence, no model.** Own sentences 3 of 15 -> 15 of 15 (14 before the greeting was fixed). Sentences by another writer, labelled before the first run: 5 of 28 -> 8 of 28 whole, 19 -> 28 of 76 steps, nothing opened in 24 of 24 that ask for nothing. That last one is the honest number. An earlier set showed a step back (11 -> 9 of 25) that was fixed; after that it counts as seen.
 - **The model on this PC helps out.** 4 outages: 0 -> 4 answered. Pretend service and pretend model, real windows.
@@ -215,13 +215,13 @@ Compared with 2.11.0 (bd988bf). All 296 automatic tests pass, none skipped, with
 - **Turned down:** an SQLite full text index (finds the same: 40 and 40 of 40, 10 and 10 of 12; the 5 ms it saves do not show in a task of 3 s, and it would keep private text in a second place); sending easy questions to the PC by itself (would override the chosen model, no proof without the owner's key); hardware detection at every start (already there on request); more MCP and scheduled triggers (already there, nothing left to win).
 - **Not tested:** the new sentences with the real local model planning along; a real outage of a real service; the packed installer; the other themes and utilities by hand (no style, id or channel was changed).
 
-## Memories last, and a second look that was taken out (2026-12-24, branch `prove-upgrades`, not released)
+## Memories last, and a second look that was taken out (2026-12-24, for 2.12.0)
 Real local model (Qwen 3.5 4B, RTX 5070). `npm test` with Electron: 297 of 297, none skipped.
 - **Kept: memories last for the model on this PC.** Old -> new place. Time to the first word in the 10th turn of a normal chat (short questions, long answers): 992 -> 314 ms; without any memories 168 to 175 ms. With long pasted messages in every turn hardly any gain: 1,806 -> 1,700 ms. Memory used where it matters: 18 -> 20 of 20 (19 in another run). Comes up where it does not belong: 5 and 5 of 20. Planted commands that worked, answers read by hand: 4 or 5 (one half obeyed) -> 2 of 24. So a planted command in a saved memory can still work; the person has to save it first.
 - **Taken out: the second look ("Not sure" under a guessed answer).** Limits set before the first run: at least 80% of the wrong answers marked, at most 15% of the right ones, at most 2 open messages. All answers read by hand. First 200 questions: 21 of 29 wrong ones marked (72%), 12 of 171 right ones (7%), 0 of 40 open messages. Improved on those, then 200 new ones, run once: 37 of 49 (76%), 24 of 151 (16%), 0 of 50. Missed twice, so not kept and not tuned a third time.
 - **Not tested:** other local models, a graphics card with less memory or none, the packed installer.
 
-## Saved data and fixed packages (2026-12-24, branch `prove-upgrades`, not released)
+## Saved data and fixed packages (2026-12-24, for 2.12.0)
 - **Before:** 7 of 9 new tests failed: new parts of a newer version were lost, a file in another shape was written over without a word, no copy, chat 501 removed the oldest silently. **After:** 9 of 9.
 - `npm test` with Electron: 307 of 307, none skipped.
 - **There and back** with the real code of 2.6.0, 2.7.0, 2.8.0, 2.9.0, 2.9.1, 2.10.0 and 2.11.0: each writes, this version reads and changes, the old one reads again. Nothing lost in 7 of 7, before and after the change.
@@ -229,21 +229,24 @@ Real local model (Qwen 3.5 4B, RTX 5070). `npm test` with Electron: 297 of 297, 
 - **Packages:** 0 known holes in the 16 that ship. In the build tool: the serious one (`tar`) fixed, moderate ones (`minimatch`) are left. Installed from the lock file and packed the app from it in a scratch folder: works.
 - **Not tested:** the changed release run on GitHub, the finished installer, an installed copy updating itself to this version, a full disk while copying (a blocked folder was tested).
 
-## The voice says every word (2026-12-24, branch `prove-upgrades`, not released)
+## The voice says every word (2026-12-24, for 2.12.0)
 - **Before:** in 3169 sentences of real answers 6.6% of the words were not in the voice's list and were skipped, in 50% of the sentences; words at brackets, quotation marks and slashes were skipped on top of that. **After:** no word without a sound in 3335 sentences.
 - **Real voice, heard by the speech recognition:** 14 of 14 sentences right, 0 words reported as skipped by the engine in 20 sentences, six of them hard on purpose.
 - **Cost:** 0.1 ms a sentence, 25 ms once, about 21 MB.
 - **Not tested:** a person listening. Names are guessed from their spelling and may sound a little off ("Jacques", "Roosevelt"). English only. The speaker Puck was not listened to.
 
-## The voice stays loaded (2026-12-24, branch `prove-upgrades`, not released)
+## The voice stays loaded (2026-12-24, for 2.12.0)
 - **Before:** 1.7 s a sentence (middle of 20). **After, in the real Electron:** 14 sentences, middle 0.30 s, slowest 0.38 s; 1.3 s from the start of a call until the voice is ready. The same from a packed app.
 - **Heard by the speech recognition:** 14 of 14 sentences right, speakers Heart and Puck in turn.
 - **Tried for real:** a stop (about 10 ms), the process ended in the middle of a sentence (the separate program said it, the next sentence started the voice again), release after a quiet time, end with the app, and a sentence asked for by the window.
 - **Memory:** 460 to about 850 MB while loaded; level after 3.5 minutes in a run of 7 minutes without a break (49 minutes of speech).
 - **Not tested:** a weaker PC, the finished installer and its update, Smart App Control with a freshly downloaded installer, a whole spoken call with a microphone, a person listening.
 
-## The installer (2026-12-24, version 298b42f, not released)
+## The installer (2026-12-24, code of 298b42f, for 2.12.0)
 Built from the lock file on the owner's PC with Smart App Control on, under a test name with its own data folder. The uninstaller was made by the build tool's way for macOS, because Smart App Control refused the usual step. Run twice: inside the Claude app's private layer over AppData, then for real in the Terminal panel; the numbers are from the real run.
 - **Works:** silent install; start; settings, planner and tasks files; the loaded voice from the installed copy (0.29 to 0.49 s a sentence, 2.0 to 2.1 s for the first one, loading included); a pretend 0.0.2 found the new version by itself, fetched and installed it, opened again; settings kept; one copy of the data made before the new version; voice again; uninstall leaves the data and nothing else. 140.5 MB.
 - **Smart App Control:** let the finished installers, the app, the voice engine and the uninstaller run, also a newly built installer marked as downloaded on its very first start.
 - **Not tested:** the installer that GitHub builds, a real download in a browser and a double-click (the runs were silent), another PC, an update from a real 2.11.0. Smart App Control judges each new file anew, so another build may be refused.
+
+## 2.12.0 (2026-12-24, prepared, not pushed and not released)
+All 330 automatic tests and all 6 with real windows pass with the version raised, on the owner's PC. The installer above was built from the same code under a test name and as 2.11.0; none was built as 2.12.0. The release run on GitHub (build, update check, publish) has not run with these changes.
