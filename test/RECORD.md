@@ -241,3 +241,9 @@ Real local model (Qwen 3.5 4B, RTX 5070). `npm test` with Electron: 297 of 297, 
 - **Tried for real:** a stop (about 10 ms), the process ended in the middle of a sentence (the separate program said it, the next sentence started the voice again), release after a quiet time, end with the app, and a sentence asked for by the window.
 - **Memory:** 460 to about 850 MB while loaded; level after 3.5 minutes in a run of 7 minutes without a break (49 minutes of speech).
 - **Not tested:** a weaker PC, the finished installer and its update, Smart App Control with a freshly downloaded installer, a whole spoken call with a microphone, a person listening.
+
+## The installer (2026-12-24, version 298b42f, not released)
+Built from the lock file on the owner's PC with Smart App Control on, under a test name with its own data folder. The uninstaller was made by the build tool's way for macOS, because Smart App Control refused the usual step. Run twice: inside the Claude app's private layer over AppData, then for real in the Terminal panel; the numbers are from the real run.
+- **Works:** silent install; start; settings, planner and tasks files; the loaded voice from the installed copy (0.29 to 0.49 s a sentence, 2.0 to 2.1 s for the first one, loading included); a pretend 0.0.2 found the new version by itself, fetched and installed it, opened again; settings kept; one copy of the data made before the new version; voice again; uninstall leaves the data and nothing else. 140.5 MB.
+- **Smart App Control:** let the finished installers, the app, the voice engine and the uninstaller run, also a newly built installer marked as downloaded on its very first start.
+- **Not tested:** the installer that GitHub builds, a real download in a browser and a double-click (the runs were silent), another PC, an update from a real 2.11.0. Smart App Control judges each new file anew, so another build may be refused.
