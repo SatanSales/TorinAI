@@ -54,6 +54,8 @@ It began as a large agent app, moved to a Bing bridge, then a Gemini-only app, a
 - Not settled: in 5 of 5 side by side tries Electron's `net.fetch` heard nothing for 25 s while Node's `fetch` got 503 or 429 within a second; in later tries `net.fetch` did receive 503. It may be the service or the connection. The 15 s limit covers both. To look again, use few requests: the free limit seen was 20 a day for each full model.
 - Never for 429 (a limit is respected), a wrong key, a closed country, paid services or a model on this PC.
 
+- When a model on this PC is set up, it steps in by itself while the chosen service is overloaded, out of allowance or cannot be reached (chat and tasks, `stepIn` in `main.js`). Never for a refused key, and never from this PC to an online service. If it fails too, the first reason is shown. The service is tried again after 1 to 60 minutes.
+
 ## Answer levels: Fast, Balanced, Deep, Max (not released yet, 2026-12-24)
 - The button beside the message box (`ui/level.js`) saves `level`; `src/levels.js` holds what each level says to the model, `effortOf()` in `src/providers.js` which models have an effort setting of their own that is known to work. Those get the setting in one request. Every other model, also all small ones on this PC, gets the level through the way it is asked: Fast briefly, Balanced in steps, Deep answer + check (2 requests), Max two or three attempts until two agree, else one comparing request (2 to 4).
 - Built-in thinking stays off on this PC on purpose: Qwen 3.5 4B thought for 34 s even at "low" and gave no answer, and thinking cut short made answers worse. "think hard" and "step by step" in a message now ask for Deep; before, they switched that endless thinking on.
@@ -183,6 +185,14 @@ The owner's rule: the person decides what TorinAI may use, after reading what it
 
 ## Steps in one sentence (2026-12-23)
 - `src/steps.js`: the model on this PC lists `{step, tool: open|search|reply, args}` from the person's words only (`chat.shaped`, local address, JSON schema). `check` holds every name and query to words that were said; if the call fails the matcher in `opener.js` is used. `opener.voice` runs them in order and waits for a new window (3 s at most) between them.
+
+- `chain` and `linked` in `opener.js` take a sentence with several requests apart without any model ("open Notepad, search for cats, then write me a poem"). What the PC cannot do is named in `left`, never dropped. "go to", "visit", "run", "show me" and the like count only before the name of something here. `go` reports whether Windows really started it.
+
+## The same task again (2026-12-24)
+- `again` in `engine.js`: the same goal within the saved tasks starts with the reading steps that worked last time (`REPEAT`, never one that changes something), through the gatekeeper, with the same questions and fresh contents. Older than 10 minutes counts as a repeat; sooner counts as "try again" and starts from nothing.
+
+## Benchmark (2026-12-24)
+- `node test/eval/openjarvis-bench.js [--live] [--only A,B,D]`, `test/eval/others.js [folder of another version]` and, with Electron, `test/eval/openjarvis-window.js fallback|boot`. Rule of the owner: a change is kept only when it beats the version before it here. Results and what was turned down: `test/RECORD.md`.
 
 ## Security limits enforced by `test/no-capabilities.test.js` (do not weaken)
 Apart from the `command` and `mcp` tools, which need the person's yes to each exact request, nothing the AI writes can reach a program, the content of an existing file, the keyboard or the screen (a task may create new text files after a click, small programs run only in the sealed box, and names suggested by the sorter are used only for files the person ticked). Child processes only in the music helper, the Windows helpers, `command.js` and `mcp.js`, nothing that takes a picture of the screen, files only in the modules the test names, microphone but never camera, only for the app's own screens; the only network code is `net.js` (web research), `gemini.js`, each key goes only to its own service; no web page is loaded; exactly two windows; IPC accepts only the app's own page; only electron as a package; strict CSP; answers built from text only (no HTML, links are not clickable). The test also lists every source file, so add new files to it.

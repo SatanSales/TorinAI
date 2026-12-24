@@ -28,6 +28,7 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | `src/guide.js`, `marks.js`, `capture.js`, `ui/call.js` | `guide.test.js`; `harness/call.js` |
 | `src/updates.js`, the build | `updates.test.js`; the update check on GitHub |
 | `src/main.js`, `src/preload.js` | `no-capabilities`, `electron` tests, and the part that uses the changed line |
+| `src/opener.js`, `again` in `src/engine.js`, `stepIn` in `src/main.js` | `opener`, `eval`, `electron` tests; `node test/eval/others.js`. Do not tune on its set "last"; write a new one |
 | Any new file or package | `no-capabilities.test.js` |
 | Words only (README, HANDOFF) | nothing |
 
@@ -36,6 +37,7 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | What | Since | When |
 | - | - | - |
 | The 23 fixed tasks (Settings, Your AI key, "Test how well this model works") with a real key; which models handle tools | Stage 1 | Needs the owner's yes (uses their free allowance) |
+| The model on this PC stepping in for a real service that is really down or used up (only a stand-in service was used) | Benchmark | When it happens, or with the owner |
 | Research with a real AI service: does it pick good pages, quote exactly and notice disagreements | Stage 2 | Together with the fixed tasks |
 | Memories with a real AI service: does it use them well, and does it suggest too often or too rarely | Stage 3 | Together with the fixed tasks |
 | A real calendar link, and a real Windows notification from the installed app | Stage 5 | With the owner |
@@ -196,3 +198,13 @@ Shutdown timer: 5 automatic tests and 27 checks on the real screen (`test/harnes
 - `test/harness/side.js <out> [themes]` (58 checks for four themes) and `test/harness/welcome.js <out>` (22). `test/audit4.test.js` holds the older bugs found by the audit: an answer with thousands of blank lines froze the app (`wish` in recall.js); saved chats, memories, tasks and plans were set aside for good when Windows encryption was not ready for a moment (vault.js); one old or damaged task hid all tasks (engine.js); "tonight at 12" meant noon, and "an hour and a half" an hour (schedule.js). In welcome.js: a question sent while its picture was still being read went without it.
 - Never `require('electron')` in plain Node here: the npm package then unpacks 310 MB. Use a stand-in.
 - 2.11.0: 285 automatic tests and all click-throughs pass on the owner’s PC. The real shutdown program of Windows was never run in a test, only a stand-in.
+
+## Benchmark: what was kept and what was not (2026-12-24, branch `prove-upgrades`, not released)
+Compared with 2.11.0 (bd988bf). All 296 automatic tests pass, none skipped, with real windows.
+- **Several things in one sentence, no model.** Own sentences 3 of 15 -> 15 of 15 (14 before the greeting was fixed). Sentences by another writer, labelled before the first run: 5 of 28 -> 8 of 28 whole, 19 -> 28 of 76 steps, nothing opened in 24 of 24 that ask for nothing. That last one is the honest number. An earlier set showed a step back (11 -> 9 of 25) that was fixed; after that it counts as seen.
+- **The model on this PC helps out.** 4 outages: 0 -> 4 answered. Pretend service and pretend model, real windows.
+- **Tolerant tool arguments.** Real local model, 20 questions: refused or failed steps 12 of 112 -> 1 of 103, right 19 -> 20 (chance is possible), 3.8 -> 3.3 s. `papers.test.js` was changed for it: `find` with `number` was refused before, now it searches that document.
+- **The same task again.** Pretend AI: 26 -> 6 requests. Real local model, 20 repeats: 5.7 -> 2.3 requests, 14,133 -> 7,079 tokens, 6.1 -> 4.1 s, right 13 -> 16. One of the flows fails with this model before and after.
+- **Start, memory, processor.** No change beyond the noise in six runs each: bar 377 -> 379 ms, full window 508 -> 527 ms (ranges 503-538 and 473-552), 255 -> 254 MB and 596 -> 598 MB, no crashes.
+- **Turned down:** an SQLite full text index (finds the same: 40 and 40 of 40, 10 and 10 of 12; the 5 ms it saves do not show in a task of 3 s, and it would keep private text in a second place); sending easy questions to the PC by itself (would override the chosen model, no proof without the owner's key); hardware detection at every start (already there on request); more MCP and scheduled triggers (already there, nothing left to win).
+- **Not tested:** the new sentences with the real local model planning along; a real outage of a real service; the packed installer; the other themes and utilities by hand (no style, id or channel was changed).
