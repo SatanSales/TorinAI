@@ -59,7 +59,7 @@ const SPEECH = Object.freeze({ folder: ['whisper', 'Release'], exe: 'whisper-cli
 
 // the natural voice of a call (say.js): the free engine sherpa-onnx v2.0.4 and the Kokoro v1.0 voices, with two speakers the owner picked: Heart and Puck.
 // The archives matched their published fingerprints on 2026-12-23.
-const VOICE = Object.freeze({ folder: ['voice'], exe: 'bin/sherpa-onnx-offline-tts.exe',
+const VOICE = Object.freeze({ folder: ['voice'], exe: 'bin/sherpa-onnx-offline-tts.exe', list: 'model/lexicon-us-en.txt',
   files: Object.freeze({ 'bin/sherpa-onnx-offline-tts.exe': '770e67723b4e3c9fa60eeb93966db47d53f81adeef52d2e307925f00148a1b4c', 'bin/onnxruntime.dll': '7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25', 'bin/onnxruntime_providers_shared.dll': '551d0e1fe4c227d8542314ba718d52f4379e0c7bfe729a37c59833a884e27b4d',
     'model/model.onnx': 'b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11', 'model/voices.bin': '1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29', 'model/tokens.txt': '6ebb6bb288f20f3ae8d004d3c2ca27697da27c037d75e81a60e2a6a663f95425', 'model/lexicon-us-en.txt': '7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14' }),
   speakers: Object.freeze({ heart: 3, puck: 18 }),

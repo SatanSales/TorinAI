@@ -29,6 +29,7 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | `src/updates.js`, the build | `updates.test.js`; the update check on GitHub |
 | `src/main.js`, `src/preload.js` | `no-capabilities`, `electron` tests, and the part that uses the changed line |
 | `src/copies.js`, `src/vault.js`, `src/store.js`, anything that is saved | `saved` tests, `electron` test "saved data"; `node test/harness/versions.js <unpacked versions>` before a release |
+| `src/say.js`, `src/sounds.js` | `voice`, `spoken`, `localcall` tests; `node test/harness/voice.js` with the real voice |
 | `rules`, `atEnd` in `src/gemini.js`, `along` in `src/memory.js` | `memory` tests; `node test/eval/notes.js <older version>` with the real local model |
 | `src/opener.js`, `again` in `src/engine.js`, `stepIn` in `src/main.js` | `opener`, `eval`, `electron` tests; `node test/eval/others.js`. Do not tune on its set "last"; write a new one |
 | Any new file or package | `no-capabilities.test.js` |
@@ -224,3 +225,9 @@ Real local model (Qwen 3.5 4B, RTX 5070). `npm test` with Electron: 297 of 297, 
 - **Real window, real Windows encryption:** copy equal to the original, no key in it, both notices shown, deleted chats gone from the copy. With 485 short chats the start up to the windows took 9 ms, copy included.
 - **Packages:** 0 known holes in the 16 that ship. In the build tool: the serious one (`tar`) fixed, moderate ones (`minimatch`) are left. Installed from the lock file and packed the app from it in a scratch folder: works.
 - **Not tested:** the changed release run on GitHub, the finished installer, an installed copy updating itself to this version, a full disk while copying (a blocked folder was tested).
+
+## The voice says every word (2026-12-24, branch `prove-upgrades`, not released)
+- **Before:** in 3169 sentences of real answers 6.6% of the words were not in the voice's list and were skipped, in 50% of the sentences; words at brackets, quotation marks and slashes were skipped on top of that. **After:** no word without a sound in 3335 sentences.
+- **Real voice, heard by the speech recognition:** 14 of 14 sentences right, 0 words reported as skipped by the engine in 20 sentences, six of them hard on purpose.
+- **Cost:** 0.1 ms a sentence, 25 ms once, about 21 MB.
+- **Not tested:** a person listening. Names are guessed from their spelling and may sound a little off ("Jacques", "Roosevelt"). English only. The speaker Puck was not listened to.
