@@ -14,10 +14,10 @@ const SITES = Object.freeze({ youtube: 'youtube.com', google: 'google.com', gmai
 // Spotify so we can write". A sentence that says not to, or asks how, is left alone. Which words are names is settled by what is on this PC.
 const OPEN = /\b(open|launch|start|pull up|bring up|fire up|load up|boot up)\b(?:\s+up\b)?\s+/i;
 const NOT = /(\b(don'?t|do not|never|not|stop|without|how|why|whether|should|if|when|did|was|were|is|are)\b)[^.!?,]{0,30}$/i;
-const PLEASE = '(?:(?:hey|hi|ok|okay|yo|so|um|uh|alright|torin|torinai|please|now|also|then|just|can you|could you|would you|will you|help me|let\'?s|i want you to|i want to|i\'?d like you to|i need you to|go ahead and|go and)\\b[\\s,]*)*';
-const LOOK = new RegExp('^' + PLEASE + '(?:(?:search(?: (?:the web|the internet|online|google))?(?: up)?(?: for)?|look up|google(?! (?:chrome|drive|docs|maps)\\b))\\s+(.+?)|(?:look for|find|look)\\s+(.+?)\\s+(?:on the web|on the internet|online|on google))(?:[\\s,]+(?:on the web|on the internet|online|on google|for me|please|now))*[\\s.!?]*$', 'i');
+const PLEASE = '(?:(?:hey|hi|hello|after that|ok|okay|yo|so|um|uh|alright|torin|torinai|please|now|also|then|just|can you|could you|would you|will you|help me|let\'?s|i want you to|i want to|i\'?d like you to|i need you to|go ahead and|go and)\\b[\\s,]*)*';
+const LOOK = new RegExp('^' + PLEASE + '(?:(?:search(?: (?:the web|web|the internet|online|google))?(?: up)?(?: for| about)?|look up|google(?! (?:chrome|drive|docs|maps)\\b))\\s+(.+?)|(?:look for|find|look)\\s+(.+?)\\s+(?:on the web|on the internet|online|on google))(?:[\\s,]+(?:on the web|on the internet|online|on google|for me|please|now))*[\\s.!?]*$', 'i');
 const LEAD = new RegExp('^' + PLEASE + '$', 'i');
-const tidy = (s) => s.replace(/(?:[\s,]+(?:for me|please|now|real quick|thanks|thank you|on the web|on the internet|online|on google))+$/i, '').replace(/^(?:(?:my|the|a|an|up)\s+)+/i, '').trim();
+const tidy = (s) => s.replace(/(?:[\s,]+(?:for me|please|now|here|apps|can you|could you|will you|would you|real quick|thanks|thank you|on the web|on the internet|online|on google))+$/i, '').replace(/^(?:(?:my|the|a|an|up)\s+)+/i, '').trim();
 // Is it asked for? The verb has to start what is being asked ("open ...", "can you ...", "..., then ...", "so ..."), so that telling about it
 // ("my friend told me to open Discord") does nothing. "find" counts only with online or the web.
 const asked = (verbs) => new RegExp('(?:^|[.!?,;]|\\b(?:and|then|so|also|after that)\\b)\\s*' + PLEASE + '(?:' + verbs + ')\\b', 'i');
@@ -40,11 +40,12 @@ function others(text, names) {
 // Several things in one sentence, as an ordered list: "open Notepad, then search for haiku, then write me one" → open, search, ask. Only a sentence that
 // itself starts with such a request is taken apart; everything else is left to heard(). A part without a verb of its own (kind '') belongs to the
 // one before it, or is a name, or is left for the AI: that is settled in linked(), by what is on this PC.
-const DO = '(?:open|launch|start|pull up|bring up|fire up|load up|boot up|search|google|look up|look for)\\b';
+const GO = 'go to|head to|switch to|visit|access|browse|run|enter|show me'; // these count only before the exact name of something here: "go to YouTube", not "go to bed"
+const DO = '(?:open|launch|start|pull up|bring up|fire up|load up|boot up|' + GO + '|search|google|look up|look for)\\b';
 const CUT = new RegExp('(?:[,;!?]+|\\.(?=\\s|$))\\s*(?:(?:and|but|or)\\s+)?(?:(then|after that|afterwards|next|finally)\\b[\\s,]*|also\\b[\\s,]*)?|\\s+(?:and\\s+)?(then|after that|afterwards)\\b[\\s,]*|\\s+and\\s+(?:also\\s+)?(?=(?:please\\s+)?' + DO + ')|\\s+but\\s+', 'gi');
-const VERB = new RegExp('^' + PLEASE + '(open|launch|start(?! with\\b)|pull up|bring up|fire up|load up|boot up)\\s+(?:up\\s+)?(.+)$', 'i'), REFUSES = new RegExp('^' + PLEASE + '(?:don\'?t|do not|never|not|without|no need)\\b', 'i');
-const ASKS = new RegExp('^' + PLEASE + '(?:tell|write|give|show|make|explain|say|help|play|remind|list|translate|summari[sz]e|describe|calculate|compare|read|create|draft|find|look|check|set|turn|close|type|send|save|add|what|how|why|who|whose|when|where|which|is|are|was|does|do|did|can|could|should|would|will)\\b', 'i'), REASON = /^(so|because|since|for|to|we|i|i'm|that way|thanks|thank you|please)\b/i;
-const HELLO = /^(?:(?:hey|hi|hello|ok|okay|yo|alright|please)\b[\s,]*)*(?:torin(?:ai)?\b[\s,]*)?/i; // "hey Torin, ..." is not a part of its own
+const VERB = new RegExp('^' + PLEASE + '(open|launch|start(?! with\\b)|pull up|bring up|fire up|load up|boot up|' + GO + ')\\s+(?:up\\s+)?(.+)$', 'i'), REFUSES = new RegExp('^' + PLEASE + '(?:don\'?t|do not|never|not|without|no need)\\b', 'i');
+const ASKS = new RegExp('^' + PLEASE + '(?:tell|write|give|show|make|explain|say|help|play|remind|list|translate|summari[sz]e|describe|calculate|compare|read|create|draft|find|look|check|set|turn|close|type|send|save|add|join|buy|order|book|watch|listen|download|install|update|change|plan|track|draft|post|debug|fix|edit|call|message|reply|research|what|how|why|who|whose|when|where|which|is|are|was|does|do|did|can|could|should|would|will)\\b', 'i'), REASON = /^(so|because|since|for|to|we|i|i'm|that way|thanks|thank you|please)\b/i;
+const HELLO = /^(?:(?:hey|hi|hello|ok|okay|yo|alright|please|then|next|after that)\b[\s,]*)*(?:torin(?:ai)?\b[\s,]*)?/i; // "hey Torin, ..." is not a part of its own
 function chain(text) {
   const t = String(text).trim().replace(/[\s.!?]+$/, '').replace(HELLO, ''), list = []; if (t.length > 400) return null; let from = 0, strong = false, gap = '';
   const put = (end) => { const words = t.slice(from, end).trim(); if (!words) return; const look = LOOK.exec(words), open = look ? null : VERB.exec(words); list.push({ kind: REFUSES.test(words) ? 'not' : look ? 'search' : open ? 'open' : '', what: look ? (look[1] || look[2]).trim() : open ? open[2].trim() : words, verb: open ? open[1].toLowerCase() : '', words, strong, gap }); };
@@ -167,7 +168,9 @@ function createOpener({ run = spawn, roots = [process.env.USERPROFILE, process.e
       if (c.kind === 'not') { mode = 'not'; continue; }
       if (c.kind === 'search') { jobs.push({ name: c.what, item: web(c.what, c.words) }); mode = 'search'; continue; }
       if (c.kind === 'open') {
-        mode = 'open'; for (const part of parts(c.what)) { const x = await pick(part, c.verb !== 'start'); if (x) add(x); else if (/^(open|launch|fire up|load up|boot up)$/.test(c.verb) && part.split(/\s+/).length <= 4) jobs.push({ name: part, item: null, find: () => find(part) }); else if (!REASON.test(part)) left.push(part); }
+        mode = 'open'; const sure = new RegExp('^(start|' + GO + ')$').test(c.verb);
+        if (c.verb === 'show me') { const hits = []; for (const part of parts(c.what)) hits.push(await find(part, true)); if (hits.length && hits.every(Boolean)) hits.forEach(add); else { mode = ''; left.push(c.words); } continue; } // "show me Word", not "show me word games"
+        for (const part of parts(c.what)) { const x = await pick(part, !sure); if (x) add(x); else if (/^(open|launch|fire up|load up|boot up)$/.test(c.verb) && part.split(/\s+/).length <= 4) jobs.push({ name: part, item: null, find: () => find(part) }); else if (!REASON.test(part)) left.push(sure && c.verb !== 'start' ? c.verb + ' ' + part : part); }
         continue;
       }
       if (REASON.test(c.words) || mode === 'not') continue; if (ASKS.test(c.words)) { left.push(c.words); continue; }

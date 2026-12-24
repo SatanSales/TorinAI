@@ -8,7 +8,7 @@ const { toolOf } = require('./capabilities');
 const { fresh } = require('./web');
 const { check, complain } = require('./report');
 const LIMITS = Object.freeze({ steps: 12, requests: 20, minutes: 10, read: 120000 }), KEEP = 50, MANY = 8;
-const REPEAT = ['calculator', 'clock', 'chats', 'documents', 'memory', 'calendar', 'planner'], AGAIN = 10 * 60000, EMPTY = /^(No passage has these words|No saved chat has these words|No memory has these words)/;
+const REPEAT = ['calculator', 'clock', 'chats', 'documents', 'memory', 'calendar'], AGAIN = 10 * 60000, EMPTY = /^(No passage has these words|No saved chat has these words|No memory has these words)/;
 const PLAN = { name: 'set_plan', description: 'Tells the person your plan, before the first tool. Two to six short steps in plain words.', parameters: { type: 'object', properties: { steps: { type: 'array', items: { type: 'string' }, description: 'The steps, in order' } }, required: ['steps'] } };
 const SYSTEM = 'You are TorinAI, working on one task for the person who uses this Windows app. Your name is TorinAI; do not name the company or model behind you. '
   + 'Work step by step with the tools you are given. First call set_plan once with two to six short steps. Then do the steps, and use a tool only when it helps. You have at most ' + LIMITS.steps + ' tool uses, so do not waste them. '
