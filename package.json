@@ -1,11 +1,16 @@
 {
   "name": "torinai",
   "productName": "TorinAI",
-  "version": "2.9.0",
+  "version": "2.9.1",
   "description": "TorinAI: a Windows desktop chat window that uses your own AI key. In a chat the AI can only chat. In a task it may use a few fixed tools that you switch on yourself.",
   "main": "src/start.js",
   "dependencies": {
     "electron-updater": "6.8.11"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "7.8.6"
+    }
   },
   "devDependencies": {
     "electron": "^45.0.0"
