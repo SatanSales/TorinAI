@@ -21,3 +21,7 @@ test('nothing a person writes gets lost: first question, drafts, long texts, oth
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'torin-t-')), 'words.json'); spawnSync(exe, [path.join(__dirname, 'harness', 'words.js'), out], { timeout: 90000, cwd: path.join(__dirname, '..') });
   const res = JSON.parse(fs.readFileSync(out, 'utf8')); assert.deepStrictEqual(failed(res), []); assert.ok(res.total >= 15);
 });
+test('when the service cannot answer, the model on this PC does; a refused key is said, and nothing goes online by itself', { skip: !exe && 'no electron.exe found (run npm install or set ELECTRON_EXE)', timeout: 100000 }, () => {
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'torin-t-')), 'fallback.json'); spawnSync(exe, [path.join(__dirname, 'eval', 'openjarvis-window.js'), 'fallback', out], { timeout: 90000, cwd: path.join(__dirname, '..') });
+  const res = JSON.parse(fs.readFileSync(out, 'utf8')); assert.deepStrictEqual([res.crash, res.crashes, res.rows.filter((r) => !r.ok).map((r) => r.name + ' :: ' + r.log)], [undefined, [], []]); assert.strictEqual(res.rows.length, 10);
+});

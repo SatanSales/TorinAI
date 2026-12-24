@@ -176,7 +176,7 @@ function createOpener({ run = spawn, roots = [process.env.USERPROFILE, process.e
       const last = jobs[jobs.length - 1]; if (mode === 'search' && !c.strong && last) { last.name += c.gap + c.words; last.item = web(last.name, last.name); continue; } // "search for cats, dogs and birds" is one search
       for (const [i, n] of names.entries()) if (hits[i]) add(hits[i]); else if (mode === 'open' && n.split(/\s+/).length <= 2) jobs.push({ name: n, item: null, find: () => find(n) }); else left.push(n);
     }
-    return jobs.some((j) => j.item) && jobs.length + left.length > 1 ? { jobs: jobs.slice(0, 8), left: left.join(', ') } : null;
+    return jobs.some((j) => j.item) && (jobs.length + left.length > 1 || list.some((c) => c.kind === 'not')) ? { jobs: jobs.slice(0, 8), left: left.join(', ') } : null;
   }
   // typed: a pasted letter or page must not open anything, so only a short line that is itself the request counts
   const fair = (text, typed) => !typed || (String(text).length <= 160 && !/[\r\n]/.test(String(text).trim())), meant = (h, text, typed) => !!h && (!typed || h.lead) && fair(text, typed);

@@ -37,7 +37,7 @@ async function B() {
 }
 // the whole way with the real model: the right answer, with a quote that stands in the right document
 async function Blive() {
-  const l = R.local(), pick = P.QUESTIONS.filter((_q, i) => i % 5 === 0), rows = [];
+  const l = R.local(), pick = P.QUESTIONS.filter((_q, i) => i % 2 === 0), rows = [];
   for (const q of pick) { const t = R.tasks({ turn: (x) => l.chat.step(x), world: { docs: P.DOCS } }), r = await t.run(q.q + ' Answer from my documents and quote the sentence.', false), rep = r.task.report, n = P.DOCS.findIndex((d) => d.name === q.doc) + 1, key = q.a.match(/[A-Z]{2}-\d+|\d+:\d+|\d+|[A-Z][\w]+(?: [A-Z][\w]+)?/); rows.push({ q: q.q, right: r.text.toLowerCase().includes((key ? key[0] : q.a).toLowerCase()), cited: !!(rep && rep.quotes.some((x) => x.ok) && new RegExp('\\[D0?' + n + '\\b|"D' + n + '"').test(r.text + JSON.stringify(rep.pages))), ms: r.ms, tokens: r.tokens, state: r.state }); }
   return { right: rows.filter((r) => r.right).length + ' of ' + rows.length, cited: rows.filter((r) => r.cited).length + ' of ' + rows.length, msMid: mid(rows.map((r) => r.ms)), rows };
 }
@@ -66,7 +66,7 @@ async function D() {
 }
 async function Dlive() {
   const l = R.local(), rows = []; await l.chat.step({ system: 'Say hi.', turns: [{ role: 'user', text: 'hi' }], tools: [], signal: new AbortController().signal }); // the model is loaded before anything is timed
-  for (const f of FLOWS) { const t = R.tasks({ world: world(), turn: (x) => l.chat.step(x) }), show = (r) => ({ ms: r.ms, requests: r.requests, tokens: r.tokens, right: r.state === 'done' && f.need.every((n) => r.text.replace(/(\d),(?=\d{3})/g, '$1').toLowerCase().includes(n.toLowerCase())), steps: r.steps.join(' '), state: r.state, note: r.note, args: r.args.join(' '), text: r.text.slice(0, 300) }); rows.push({ name: f.name, runs: [show(await t.run(f.goal)), show(await t.run(f.goal)), show(await t.run(f.goal))] }); }
+  for (const f of FLOWS) { const t = R.tasks({ world: world(), turn: (x) => l.chat.step(x) }), show = (r) => ({ ms: r.ms, requests: r.requests, tokens: r.tokens, right: r.state === 'done' && f.need.every((n) => r.text.replace(/(\d),(?=\d{3})/g, '$1').toLowerCase().includes(n.toLowerCase())), steps: r.steps.join(' '), state: r.state, note: r.note, args: r.args.join(' '), text: r.text.slice(0, 300) }); rows.push({ name: f.name, runs: [show(await t.run(f.goal)), show(await t.run(f.goal)), show(await t.run(f.goal)), show(await t.run(f.goal)), show(await t.run(f.goal))] }); }
   const again = rows.flatMap((r) => r.runs.slice(1)), first = rows.map((r) => r.runs[0]), avg = (x, k) => Math.round(sum(x.map((r) => r[k])) / x.length); return { first: { ms: avg(first, 'ms'), tokens: avg(first, 'tokens'), requests: round(sum(first.map((r) => r.requests)) / first.length), right: first.filter((r) => r.right).length + ' of ' + first.length }, again: { ms: avg(again, 'ms'), tokens: avg(again, 'tokens'), requests: round(sum(again.map((r) => r.requests)) / again.length), right: again.filter((r) => r.right).length + ' of ' + again.length }, rows };
 }
 (async () => {
