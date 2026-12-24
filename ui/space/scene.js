@@ -65,12 +65,14 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
   // ---------- where the gate stands: always centred on the message box, wherever that is; its posts beside the welcome card, its foot behind the box ----------
   const rect = (id) => { const e = document.getElementById(id); return e ? e.getBoundingClientRect() : null; };
   function look() {
-    const chat = body.dataset.view === 'chat' && !body.classList.contains('low'), open = chat && body.classList.contains('welcoming'), v = rect('view'), a = rect('welcome'), box = rect('row');
+    const chat = body.dataset.view === 'chat', open = chat && body.classList.contains('welcoming'), v = rect('view'), a = rect('welcome'), box = rect('row');
     goal = { on: open ? 1 : chat ? .55 : 0, back: open ? 0 : 1, at: shape };
     if (!chat || !v || !box || !v.width) return; if (v.height < 260) { goal.on = 0; return; } // no room for a gate in a very small window
-    const w = open && a.width ? a.width : Math.min(584, v.width - 32), top = open && a.height ? a.top : v.top + v.height * .3, t = Math.max(16, Math.min(38, w * .058)), unit = (2 * TAN * CAM) / H;
+    // the numbers come from gatefit.js, which also makes the card for the opening; without room for that the gate stands around the card
+    const fit = window.gateRoom && (!open || body.classList.contains('ingate')) ? window.gateRoom(v, box) : null;
+    const w = open && a.width ? a.width : Math.min(584, v.width - 32), top = open && a.height ? a.top : v.top + v.height * .3, t = fit ? 40 * fit.k : Math.max(16, Math.min(38, w * .058)), unit = (2 * TAN * CAM) / H;
     // room: from the middle of the box to the nearest side. When it is narrow the posts stay inside, and only the tips of the roof may pass behind the menu
-    const mid = (box.left + box.right) / 2, room = Math.min(mid - v.left, v.right - mid), half = Math.min(w / 2 + t * 1.25, v.width / 2 - t * 3.1, room - t * .9), head = Math.max(v.top + 6, top - t * 5.2), foot = box.top + t * .3;
+    const mid = (box.left + box.right) / 2, room = Math.min(mid - v.left, v.right - mid), half = fit ? fit.half : Math.min(w / 2 + t * 1.25, v.width / 2 - t * 3.1, room - t * .9), foot = box.top + t * .3, head = fit ? fit.top - 55 * fit.k - t * 4.61 : Math.max(v.top + 6, top - t * 5.2);
     goal.at = { x: (mid - W / 2) * unit, y: (H / 2 - foot) * unit, half: Math.max(t * 2, half) * unit, high: (foot - head) * unit, t: t * unit };
     // the painted gate keeps its proportions: k is one of its pixels. In a low window it stands deeper in the water, so the beams stay in sight
     const k = Math.max(t * 2, half) / 650 * 2, ideal = box.top - 803 * k, up = Math.max(ideal, v.top + 44 - 150 * k), r = renderer.getPixelRatio();

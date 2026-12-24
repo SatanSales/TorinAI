@@ -185,3 +185,14 @@ Setup: run for real into an empty folder. The two speech files came from their p
 ## 2.10.0 (2026-12-24)
 
 262 automatic tests pass, and in real windows: words 15, chat-gemini 40, keys 29, call 35, and all parts of human.js. Run three at a time, agent, extras and lab had failures from windows covering each other; alone they pass. The real speech and voice programs were run in folders named "José Müller" and "Анна 日本": a spoken sentence came back word for word. A copy of the speech program with a missing runtime file is recognised. Not tried: a PC without that runtime, the real-window tests on GitHub's computers before this release, a real daily limit.
+
+## Answer levels (2026-12-24, not released)
+
+278 automatic tests and the 3 window tests pass; in real windows levels 29 (new, `test/harness/levels.js`), keys 29, chat-gemini 40, call 35, and the main part of human.js 86. The levels ran on the real Qwen 3.5 4B through the app's own engine. Not tried: another model on this PC, and the effort settings of real online services (stand-ins only).
+
+Shutdown timer: 5 automatic tests and 27 checks on the real screen (`test/harness/power.js`), always with a stand-in; the real Windows program was not started. Utils 11 and planner 31 checks pass after Utilities and Planner changed places.
+
+## Side bar, welcome card and audit (2026-12-24)
+- `test/harness/side.js <out> [themes]` (58 checks for four themes) and `test/harness/welcome.js <out>` (22). `test/audit4.test.js` holds the older bugs found by the audit: an answer with thousands of blank lines froze the app (`wish` in recall.js); saved chats, memories, tasks and plans were set aside for good when Windows encryption was not ready for a moment (vault.js); one old or damaged task hid all tasks (engine.js); "tonight at 12" meant noon, and "an hour and a half" an hour (schedule.js). In welcome.js: a question sent while its picture was still being read went without it.
+- Never `require('electron')` in plain Node here: the npm package then unpacks 310 MB. Use a stand-in.
+- 2.11.0: 285 automatic tests and all click-throughs pass on the owner’s PC. The real shutdown program of Windows was never run in a test, only a stand-in.

@@ -1,5 +1,6 @@
 // One encrypted file: Windows protects it for this user account. Used for saved chats and for what the utilities keep.
-// Without Windows encryption nothing is written. A file that cannot be read is set aside, never written over.
+// Without Windows encryption nothing is written. A damaged file is set aside, never written over. A file that only cannot be opened right now (Windows
+// encryption not ready, another program holding it) stays where it is, and nothing is saved until the next start, so it is there again then.
 const fs = require('fs');
 const path = require('path');
 
@@ -15,7 +16,8 @@ function createVault({ dir, name, safe, now = Date.now }) {
   return {
     read() {
       if (!fs.existsSync(file)) return null;
-      try { return JSON.parse(safe.decryptString(fs.readFileSync(file))); }
+      let raw; try { if (!can()) throw new Error('not now'); raw = fs.readFileSync(file); } catch { blocked = true; return null; }
+      try { return JSON.parse(safe.decryptString(raw)); }
       catch { try { fs.renameSync(file, path.join(dir, name + '-unreadable-' + now() + '.bin')); } catch { blocked = true; } return null; }
     },
     later(get) { source = get; clearTimeout(timer); timer = setTimeout(write, 400); },

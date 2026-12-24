@@ -20,6 +20,7 @@ const { createSetup } = require('./setup');
 const { createFast } = require('./fast');
 const { createSay } = require('./say');
 const { createUtils, KNOWN } = require('./utils');
+const { createPower } = require('./power');
 const { createFiles } = require('./files');
 const { createLayouts } = require('./layouts');
 const { createClips, createBoard } = require('./clips');
@@ -104,6 +105,8 @@ function createApp(options = {}) {
     files: createFiles({ choose: pickFiles, chooseFolder: pickFolder, helper: options.paper || createHelper('paper'), picture: nativeImage, showInFolder: options.showInFolder || ((p) => shell.showItemInFolder(p)), where: () => of('files').where }),
     windows: createLayouts({ helper: options.windowHelper || createHelper('windows') }),
     clip: createClips({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, board: options.board || createBoard({ clipboard, ClipboardItem }), picture: nativeImage, on: () => utils.can('clip', 'clipboard'), setting: (k) => of('clip')[k], changed: () => send('utility', utils.brief('clip')) }),
+    // a copy with a folder of its own is a test: it never reaches the real shutdown program
+    power: createPower({ run: options.shutdown || (options.dataDir ? async () => -1 : undefined), load: () => utils.all().power.data, save: (d) => utils.set('power', { data: d }), changed: () => send('utility', utils.brief('power')), warn: (at) => tell({ title: 'This PC shuts down in 5 minutes', body: 'At ' + new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Save your work now. You can cancel it under Utilities.', view: 'utils' }) }),
   };
   // ---------- the Live guide: a call that sees one window the person picked (guide.js), with marks on the screen (marks.js) ----------
   let offered = [], sharing = null; // the windows in the last list, and the one picked, handed out once
@@ -181,7 +184,7 @@ function createApp(options = {}) {
   const setModel = (id, m) => { if (id === 'gemini') store.set({ model: m }); else if (okModel(m)) store.set({ models: { ...(store.get().models || {}), [id]: m } }); facts.keep(id, modelOf(id)); };
   const facts = createModels({ store }), looking = new Set(); // what a model can do is asked once in each run, together with its list
   const learn = () => { const id = active(); if (looking.has(id) || facts.looked(id) || !keys.has(id)) return; looking.add(id); chat.listModels(keys.get(id), id, store.get().customUrl).then(() => send('key', status())).catch(() => {}); };
-  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(chosen()), can: facts.of(chosen(), modelOf(chosen())), backup: store.get().backup, most: chat.longest(), chosen: chosen(), locked: keys.locked().map((id) => byId(id).name), voice: !!voiceService(savedIds(), active()), search: keys.has(SEARCH.id), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
+  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(chosen()), can: facts.of(chosen(), modelOf(chosen())), backup: store.get().backup, most: chat.longest(), level: { now: store.get().level, ...chat.way() }, chosen: chosen(), locked: keys.locked().map((id) => byId(id).name), voice: !!voiceService(savedIds(), active()), search: keys.has(SEARCH.id), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
 
   // ---------- the two TorinAI windows (same interface file, two layouts) ----------
   const uiPrefs = { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, webSecurity: true, webviewTag: false, spellcheck: false };
@@ -246,7 +249,7 @@ function createApp(options = {}) {
   const fast = createFast({ dir: path.join(options.dataDir || app.getPath('userData'), 'fast'), on: () => store.get().fast, trash, emit: (x) => send('setup', x), ...options.fast });
   chat = createGemini({
     route: fast.route, slow: options.slow,
-    usage: counted, facts, onSpeed: (x) => send('speed', x),
+    usage: counted, facts, onSpeed: (x) => send('speed', x), getLevel: () => store.get().level,
     getKey: (id) => keys.get(id), getModel: () => store.get().model, getService: () => ({ id: active(), url: store.get().customUrl, model: modelOf(active()) }), onModel: (id, m) => { setModel(id, m); send('key', status()); }, emit: fromChat,
     along: (text) => (quiet ? null : agent.memory.along(text)), fetchImpl: options.fetchImpl, base: options.testBase, testBase: !!options.testBase,
   });
@@ -305,7 +308,7 @@ function createApp(options = {}) {
       on('chats-clear', () => { chats.clear(); chat.newChat(); });
       handle('chats-get', () => chatList());
       handle('utilities-get', () => Object.fromEntries(Object.entries(utils.all()).map(([id, u]) => [id, { ...utils.brief(id), data: u.data }])));
-      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (p.patch.allow) for (const [k, v] of Object.entries(p.patch.allow)) agent.note((v === true ? 'You allowed ' : 'You took back ') + k + ' for the utility ' + p.id); if (!utils.can('audio', 'media')) media.off(); if (!guide.talking() && !utils.can('guide', 'call')) guide.stop(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
+      handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (p.patch.allow) for (const [k, v] of Object.entries(p.patch.allow)) agent.note((v === true ? 'You allowed ' : 'You took back ') + k + ' for the utility ' + p.id); if (!utils.can('audio', 'media')) media.off(); if (!guide.talking() && !utils.can('guide', 'call')) guide.stop(); if (p.id === 'power' && !utils.can('power', 'shutdown')) tools.power.drop(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
       handle('utility-run', async (p) => { const id = p && Object.prototype.hasOwnProperty.call(tools, p.id) ? p.id : ''; if (!id || !utils.can(id, KNOWN[id][0])) return { error: 'This is not allowed yet. Allow it in the settings of this utility.' }; return tools[id].run(String(p.op), p.args); });
       handle('agent', (p) => agent.run(p && String(p.op), p && p.args));
       // memories: what the person presses on the Memory page and on the questions in a chat. The AI has no way in here
@@ -359,11 +362,11 @@ function createApp(options = {}) {
       // the services' own key pages are the only web addresses TorinAI can open, from a fixed list, only after the person clicks the button for it
       on('open-keypage', (id) => { const page = linkOf(id) || (id === SEARCH.id ? SEARCH : byId(id) || byId('gemini')).page; if (!page) return; if (options.onOpenKeyPage) options.onOpenKeyPage(page); else shell.openExternal(page).catch(() => {}); });
       handle('settings-get', () => ({ theme: store.get().theme, version: require('../package.json').version, myLimit: store.get().myLimit, saveChats: store.get().saveChats, calls: store.get().calls || store.get().localCalls === true, shortcut: store.get().shortcut !== false, keys: keysOn, atStart: atStart(), services: PROVIDERS.filter((p) => !p.keyless).map((p) => ({ id: p.id, name: p.name, cost: p.cost, page: !!p.page })), ...status() }));
-      handle('settings-set', (p) => { if (p && typeof p.atStart === 'boolean' && !options.dataDir) app.setLoginItemSettings({ openAtLogin: p.atStart, ...LOGIN() }); if (p && typeof p.shortcut === 'boolean') { store.set({ shortcut: p.shortcut }); setKeys(); } store.set({ theme: p && p.theme, myLimit: p && p.myLimit, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls, backup: p && p.backup, localCalls: p && p.calls === false ? false : undefined }); if (p && p.backup) { parked.clear(); send('key', status()); } if (p && typeof p.calls === 'boolean') { send('guide', { state: 'allowed', on: p.calls }); if (!p.calls) { own.stop(); if (guide.talking()) guide.stop(); } } if (p && typeof p.saveChats === 'boolean') send('chats', chatList()); if (p && p.model) { setModel(chosen(), String(p.model).trim()); send('key', status()); } if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); tried = []; parked.clear(); send('key', status()); } sendTheme(); send('usage', usage.snapshot()); return { theme: store.get().theme, model: modelOf(chosen()), myLimit: store.get().myLimit }; });
+      handle('settings-set', (p) => { if (p && typeof p.atStart === 'boolean' && !options.dataDir) app.setLoginItemSettings({ openAtLogin: p.atStart, ...LOGIN() }); if (p && typeof p.shortcut === 'boolean') { store.set({ shortcut: p.shortcut }); setKeys(); } store.set({ theme: p && p.theme, myLimit: p && p.myLimit, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls, backup: p && p.backup, level: p && p.level, localCalls: p && p.calls === false ? false : undefined }); if (p && p.backup) { parked.clear(); send('key', status()); } if (p && p.level) send('key', status()); if (p && typeof p.calls === 'boolean') { send('guide', { state: 'allowed', on: p.calls }); if (!p.calls) { own.stop(); if (guide.talking()) guide.stop(); } } if (p && typeof p.saveChats === 'boolean') send('chats', chatList()); if (p && p.model) { setModel(chosen(), String(p.model).trim()); send('key', status()); } if (p && p.service && keys.has(p.service)) { store.set({ service: p.service }); tried = []; parked.clear(); send('key', status()); } sendTheme(); send('usage', gauges()); return { theme: store.get().theme, model: modelOf(chosen()), myLimit: store.get().myLimit }; });
       handle('models-get', async () => { const id = chosen(), l = await chat.listModels(keys.get(id), id, store.get().customUrl); facts.keep(id, modelOf(id)); return { list: l, can: facts.of(id, modelOf(id)) }; });
       handle('update-get', () => ({ ...updates.get(), auto: store.get().autoUpdate }));
       on('update-do', (what) => { if (what === 'install') updates.install(); else updates.check(); });
-      updates.start();
+      updates.start(); tools.power.begin();
       handle('usage-get', () => gauges());
       handle('usage-services', () => Object.entries(usage.services()).map(([id, x]) => ({ name: byId(id).name, cost: byId(id).cost, ...x })));
       handle('key-save', async (p) => {
@@ -418,7 +421,7 @@ function createApp(options = {}) {
     },
     setLayout,
     show() { setLayout(store.get().uiMode === 'work' ? 'work' : 'compact'); },
-    stop() { quitting = true; fast.stop(); if (keysOn) globalShortcut.unregister(keysOn); measure.stop(); agent.stop(); store.flush(); chats.flush(); utils.stop(); media.off(); updates.stop(); for (const t of Object.values(tools)) t.stop(); },
+    stop() { quitting = true; fast.stop(); if (keysOn) globalShortcut.unregister(keysOn); measure.stop(); agent.stop(); store.flush(); chats.flush(); tools.power.stop(); utils.stop(); media.off(); updates.stop(); for (const t of Object.values(tools)) t.stop(); },
     get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils, tools, guide, marks, agent,
   };
   return api;

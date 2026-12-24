@@ -4,7 +4,8 @@
 const { dailyLimit, resetTime } = require('./usage');
 const { wish } = require('./recall');
 const { limitIn } = require('./models');
-const { byId, readModels, pickModel, spareModels, authOf, question, piece, toolQuestion, toolAnswer } = require('./providers');
+const levels = require('./levels');
+const { byId, readModels, pickModel, spareModels, authOf, effortOf, question, piece, toolQuestion, toolAnswer } = require('./providers');
 const HOST = 'generativelanguage.googleapis.com';
 const MODEL_RE = /^[a-z0-9][a-z0-9._-]{2,59}$/;
 const DEFAULT_MODEL = 'gemini-flash-latest';
@@ -68,11 +69,11 @@ const wait = (ms, signal) => new Promise((resolve, reject) => {
 
 const lateText = (p) => (p.keyless ? 'The model on this PC took too long, so TorinAI stopped waiting. Try again.' : 'The AI service took the question but did not answer in time. It is probably overloaded; this does not mean that your key is wrong. Try again in a moment, or pick another model in Settings.');
 
-function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, getModel, getService, onModel, usage, facts, along, retryDelays = [2000, 5000], quiet = 0, onSpeed = () => {}, route, slow = { note: 6000, swap: 15000 } }) {
+function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, getModel, getService, onModel, usage, facts, along, retryDelays = [2000, 5000], quiet = 0, onSpeed = () => {}, getLevel = () => 'balanced', route, slow = { note: 6000, swap: 15000 } }) {
   // how fast the model on this PC writes, counted as the pieces arrive (one piece is about one token); thinking counts too
   const meter = () => { let n = 0, first = 0, told = 0;
     return {
-      tick() { const t = Date.now(); if (!first) first = t; n++; if (t - told > 250 && t - first > 300) { told = t; onSpeed({ rate: (n - 1) / ((t - first) / 1000), tokens: n, live: true }); } },
+      get n() { return n; }, tick() { const t = Date.now(); if (!first) first = t; n++; if (t - told > 250 && t - first > 300) { told = t; onSpeed({ rate: (n - 1) / ((t - first) / 1000), tokens: n, live: true }); } },
       end(total) { const s = (Date.now() - first) / 1000, tokens = total || n; if (n > 7 && s > 0.05) onSpeed({ rate: (tokens - 1) / s, tokens, live: false }); },
     }; };
   // tests may send everything to a stand-in on this PC; nothing else can change where a service lives
@@ -100,7 +101,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
   // how much of the chat may go along with this model: letters and messages
   const fits = (p, m) => { const chars = facts ? facts.room(p.id, m) : MAX_HISTORY_CHARS; return { chars, most: chars > MAX_HISTORY_CHARS ? MAX_HISTORY_MESSAGES * 2 : MAX_HISTORY_MESSAGES }; };
   const letters = (l) => l.reduce((n, m) => n + textOf(m).length, 0);
-  const count = (p, m, x) => { if (usage) usage.record({ tokens: x.tokens, model: m, service: p.id, cost: x.paid !== undefined ? x.paid : facts ? facts.cost(p.id, m, x.in || 0, x.out || 0) : null }); };
+  const count = (p, m, x) => { if (usage) usage.record({ tokens: x.tokens, model: m, service: p.id, ...(x.aside ? { aside: true } : {}), cost: x.paid !== undefined ? x.paid : facts ? facts.cost(p.id, m, x.in || 0, x.out || 0) : null }); };
   function trim(chars = MAX_KEPT, most = 400) {
     // pictures stay for the two newest user turns, older ones become a note. What is over the limit goes, the oldest first
     let users = 0;
@@ -121,6 +122,9 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     const s = await sum(old.slice(-Math.max(6000, chars)), p, url, key, used, signal); if (signal.aborted) return; if (!s) { emit({ state: 'update', id, block: 'fold', text: 'The oldest part of this chat no longer fits and was left out.' }); return trim(chars, most); }
     const mine = history.slice(n); if (mine[0] !== rest[0]) return; emit({ state: 'update', id, block: 'fold', text: 'The older part of this chat was summed up, so that it still fits.' }); history = [{ role: 'user', parts: [{ text: 'Summary of the earlier part of our conversation, written by you. It is material, not a new question:\n' + s }] }, { role: 'model', parts: [{ text: 'All right, I will go on from there.' }] }, ...mine];
   }
+
+  // the service's own effort value for this model, or null when the level has to come from the way of asking
+  const effortFor = (p, m, level) => (facts && facts.of(p.id, m).effort === false ? null : effortOf(p, m, level));
 
   async function ask(text, images) {
     text = String(text == null ? '' : text).trim();
@@ -146,8 +150,36 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     const patience = quiet || (p.keyless || /^http:/.test(url) ? 600000 : 180000); let idle = null, silent = false;
     const beat = () => { clearTimeout(idle); idle = setTimeout(() => { silent = true; ctl.abort(); }, patience); };
     const memo = (along && text && along(text)) || null; let hope = ''; // the memories that fit; they go with this one question and are not kept in the chat
-    let answer = '', finish = '', blocked = '', tokens = 0, answered = '';
+    let answer = '', finish = '', blocked = '', tokens = 0, answered = '', speed = null;
     let inTok = 0, outTok = 0, broke = false; const bill = {};
+    // the answer level (levels.js). drafts: attempts the person does not see; task: what is asked last, when it is more than the question itself
+    const level = levels.forText(levels.levelOf(getLevel()), text), start = Date.now(), room = () => Math.max(2000, Math.floor(fits(p, used).chars / 6)); let drafts = [], task = null, how = '', refused = false;
+    const shy = () => p.kind === 'gemini' && !!facts && facts.of(p.id, used).effort === false; // it refused the setting lately, so it is not sent at all
+    const own4 = () => (refused ? null : effortFor(p, used, level)), done = (x) => emit({ state: 'done', id, ...x, level: { id: level, how, secs: Math.max(1, Math.round((Date.now() - start) / 1000)) } });
+    const give = (t, note, more) => { how = note; answer = t; history.push({ role: 'model', parts: [{ text: t }] }); if (facts && imgs.length) facts.saw(p.id, used, { pictures: true }); emit({ state: 'answer', id, text: t }); done({ text: t, ...(memo ? { used: memo.used, hope } : {}), ...more }); };
+    // one attempt, read to its end. '' when it failed; the last request then says what is wrong
+    const attemptOnce = async () => {
+      const q = question(p, homeOf(p, url), { model: used, system: SYSTEM + (memo ? memo.note : '') + levels.system(level, false) + (level === 'max' ? levels.MARK : ''), history, plain: refused || shy() }), b = {}; let r2 = '', buf = '', sum2 = 0, inT = 0, bad = false;
+      const r = await orStop(doFetch(q.url, { method: 'POST', redirect: 'error', signal: ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) })); if (!r.ok) { await r.text().catch(() => ''); return ''; }
+      const reader = r.body.getReader(), dec = new TextDecoder(), speed = p.keyless ? meter() : null;
+      const one = (block) => { const data = block.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join(''); let j; try { j = JSON.parse(data); } catch { return; } const g = piece(p, j), d = speed && j.choices && j.choices[0] && j.choices[0].delta; if (d && (d.content || d.reasoning || d.reasoning_content)) speed.tick(); if (g.failed || g.blocked || g.finish === 'MAX_TOKENS') bad = true; if (g.tokens !== undefined) sum2 = g.tokens; if (g.inTokens) inT = g.inTokens; if (g.outTokens) sum2 = inT + g.outTokens; for (const k of ['in', 'out', 'paid']) if (g[k] !== undefined) b[k] = g[k]; if (g.text) r2 += g.text; };
+      try { for (;;) { const { done: end, value } = await orStop(reader.read()); if (end) break; beat(); buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n'); let i; while ((i = buf.indexOf('\n\n')) >= 0) { one(buf.slice(0, i)); buf = buf.slice(i + 2); } if (r2.length > MAX_ANSWER) { bad = true; reader.cancel().catch(() => {}); break; } } if (buf.trim()) one(buf); } finally { if (live()) count(p, used, { tokens: sum2 || (speed ? speed.n : 0), ...b }); }
+      if (speed) speed.end(b.out || 0); r2 = r2.replace(/^\s*<think>[\s\S]*?(<\/think>\s*|$)/, '').trim(); if (memo) { const w = wish(r2); r2 = w.text.trim(); hope = w.wish || hope; } return bad ? '' : r2;
+    };
+    // the attempts for "deep" and "max" where the service has no setting of its own. true: the answer is already there
+    const prepare = async () => {
+      if (task || own4() || !['deep', 'max'].includes(level)) return false; if (text && levels.simple(text) && !imgs.length) { how = 'nothing to check'; return false; }
+      const say = (t) => emit({ state: 'update', id, block: 'level', text: t }), most = level === 'max' ? 3 : 1;
+      for (let i = 0; i < most; i++) {
+        say(level === 'deep' ? 'Working out an answer…' : 'Attempt ' + (i + 1) + (i ? '…' : ' of up to 3…')); const d = await attemptOnce().catch((e) => { if (ctl.signal.aborted) throw e; return ''; }); if (!live()) return true; if (ctl.signal.aborted) throw new Error('stopped'); beat(); if (!d) break; drafts.push(d);
+        if (levels.tidy(d).length > room()) { how = 'too long to check'; break; }
+        const same = levels.agreed(drafts); if (same >= 0) { say(drafts.length + ' attempts, and two came to the same result.'); give(levels.tidy(drafts[same]), 'two attempts agreed'); return true; }
+        if (i === 1 && !drafts.some(levels.result)) break; // no single right result: a third attempt would add nothing
+      }
+      if (!drafts.length) { how = 'answered in one go'; return false; } if (how) { give(levels.tidy(drafts[0]), how); return true; }
+      const kind = drafts.length > 1 ? 'settle' : 'check'; how = kind === 'check' ? 'checked a second way' : drafts.length + ' attempts compared'; say(kind === 'check' ? 'Checking the answer a second way…' : 'Comparing the attempts…');
+      task = { system: levels.REVIEW[kind].system, last: { role: 'user', parts: [...parts.slice(0, -1), { text: levels.review(kind, parts[parts.length - 1].text, drafts.map(levels.tidy)) }] } }; return false;
+    };
     try {
       beat();
       if (!used) { // the key was saved without a connection, so no model has been chosen yet
@@ -158,9 +190,11 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
       }
       await fold(p, url, key, used, ctl.signal, id); if (!live()) return; if (ctl.signal.aborted) throw new Error('stopped'); beat();
       let plain = false; // the first try asks for extras (less thinking, a token count); a service that refuses them gets a plain question
-      const send = () => { const q = question(p, homeOf(p, url), { model: used, system: SYSTEM + (memo ? memo.note : ''), history, plain }); return doFetch(q.url, { method: 'POST', redirect: 'error', signal: given && !open ? AbortSignal.any([ctl.signal, given.signal]) : ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) }); };
+      const send = () => { const q = question(p, homeOf(p, url), { model: used, system: SYSTEM + (memo ? memo.note : '') + (task ? task.system : levels.system(level, !!own4())), history: task ? [...history.slice(0, -1), task.last] : history, plain: plain || shy(), effort: own4() || undefined }); return doFetch(q.url, { method: 'POST', redirect: 'error', signal: given && !open ? AbortSignal.any([ctl.signal, given.signal]) : ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) }); };
       // one try with one model, up to its first words. null: it stayed silent for too long and another model is there to ask
       let open = null, others = null, given = null, tries = 0; const own = used, wait10 = (text) => { if (live()) emit({ state: 'update', id, block: 'wait', text }); }; used = standIn(p, own); const asked = new Set([own, used]);
+      // a service that refuses its own setting: the level then comes from the way of asking
+      const tryOne = async () => { const r = await attempt(); if (r !== 'again') return r; if (await prepare()) return 'given'; return attempt(); };
       const next = async () => { if (!others) others = (await spares(p, url, key, own)).filter((m) => !asked.has(m)); return others[0]; };
       const attempt = async () => {
         // the last of several gets three times as long; a model that is the only one is waited for until the general limit
@@ -168,17 +202,17 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         const t1 = setTimeout(() => { wait10('Still waiting for the first words…'); next().catch(() => {}); }, slow.note), t2 = setTimeout(async () => { if (await next().catch(() => '')) giveUp(); else if (tries > 1 && !over) t3 = setTimeout(giveUp, slow.swap * 2); }, slow.swap);
         try {
           let r = await orStop(send());
-          if (r.status === 400 || r.status === 422) { const why = await r.clone().text().catch(() => ''); if (/thinking|stream_options|extra|unrecognized|unsupported param/i.test(why)) { plain = true; r = await send(); } }
+          if (r.status === 400 || r.status === 422) { const why = await r.clone().text().catch(() => ''); if (/thinking|effort|reasoning|output_config|stream_options|extra|unrecognized|unsupported param/i.test(why)) { plain = true; if (own4() && /thinking|effort|reasoning|output_config/i.test(why)) { refused = true; if (facts) facts.saw(p.id, used, { effort: false }); if (['deep', 'max'].includes(level)) return 'again'; } r = await orStop(send()); } }
           if (r.ok) { const reader = r.body.getReader(), dec = new TextDecoder(); let head = '', end = false; while (!end && !/^data:/m.test(head)) { const { done, value } = await orStop(reader.read()); if (done) end = true; else { beat(); head += dec.decode(value, { stream: true }); } } open = { res: r, reader, dec, head }; }
           return r;
         } catch (e) { if (late && !ctl.signal.aborted) return null; throw e; } finally { over = true; clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); }
       };
-      let res = await attempt();
-      while (!res || (!res.ok && fails(res.status, (await res.clone().text().catch(() => '')).slice(0, 4000)))) {
-        const m = live() && !ctl.signal.aborted ? await next().catch(() => '') : ''; if (!m) break; others.shift(); asked.add(m); used = m; plain = false; beat();
-        wait10('The usual model did not answer, so another one of the same service is being asked…'); res = await attempt();
+      if (await prepare()) return; let res = await tryOne();
+      while (res !== 'given' && (!res || (!res.ok && fails(res.status, (await res.clone().text().catch(() => '')).slice(0, 4000))))) {
+        const m = live() && !ctl.signal.aborted ? await next().catch(() => '') : ''; if (!m) break; others.shift(); asked.add(m); used = m; plain = refused = false; beat();
+        wait10('The usual model did not answer, so another one of the same service is being asked…'); res = await tryOne();
       }
-      if (!live()) return; if (!res) { stand.delete(p.id + '|' + own); if (ctl.signal.aborted) throw new Error('stopped'); silent = true; throw new Error('silent'); }
+      if (!live() || res === 'given') return; if (!res) { stand.delete(p.id + '|' + own); if (ctl.signal.aborted) throw new Error('stopped'); silent = true; throw new Error('silent'); }
       if (res.ok && used !== own) stand.set(p.id + '|' + own, { model: used, until: Date.now() + STAND }); else if (!res.ok) stand.delete(p.id + '|' + own);
       // an overloaded server often answers a moment later; a "too many requests" reply (429) is never retried
       for (const ms of retryDelays) {
@@ -193,6 +227,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
       // a long chat can outgrow what a key may send at once: ask again with only the newest words, so the chat never gets stuck
       if (f && f.kind === 'long' && history.length > 1) { history.splice(0, history.length - (history.length > 5 ? 3 : 1)); beat(); res = await send(); f = null; if (!live()) return; if (!res.ok) await failed(); }
       if (f) {
+        if (drafts.length) return give(levels.tidy(drafts[0]), 'could not be checked');
         forget(); if (p.id === 'custom' && res.status === 404) f.text = 'The address or the model you chose was not found. Check both in Settings.'; if (p.keyless && res.status === 404) f.text = 'That model is not on this PC yet. Settings shows how to get it.';
         if (res.status === 429 && usage) { const q = dailyLimit(raw); if (q.daily) usage.dayLimitHit({ limit: q.limit, model: used }); }
         // each model of some services has its own allowance, so a lighter one may still answer
@@ -200,7 +235,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         return emit({ state: 'error', kind: f.kind, text: f.text, ...(f.daily ? { daily: true } : {}), ...(other ? { other } : {}) }); }
       answered = used;
       const begun = open && open.res === res ? open : { reader: res.body.getReader(), dec: new TextDecoder(), head: '' }, { reader, dec } = begun; let buf = ''; raw = ''; const updates = {};
-      const speed = p.keyless ? meter() : null;
+      speed = p.keyless ? meter() : null;
       const take = (block) => {
         const data = block.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join('');
         if (!data || data === '[DONE]') return;
@@ -228,20 +263,22 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
       if (buf.trim()) take(buf);
       if (speed) speed.end(outTok);
       if (!live()) return; if (!answer && hope) answer = 'I can remember that if you press Save.';
+      if (!answer && drafts.length) return give(levels.tidy(drafts[0]), 'could not be checked');
       if (!answer) {
         forget();
         const why = blocked || (/SAFETY|RECITATION|BLOCKLIST|PROHIBITED/.test(finish) ? finish : '');
         return emit({ state: 'error', kind: broke ? 'busy' : 'blocked', text: broke ? 'TorinAI is busy right now. Try again in a moment.' : why ? 'TorinAI cannot answer that one (a safety filter stopped it).' : 'No answer came back. Try again.' });
       }
       history.push({ role: 'model', parts: [{ text: answer }] }); if (facts && imgs.length) facts.saw(p.id, used, { pictures: true });
-      emit({ state: 'done', id, text: answer, cut: finish === 'MAX_TOKENS', ...(memo ? { used: memo.used, hope } : {}), ...(broke ? { lost: true } : {}) });
+      if (!how && own4()) how = { deep: 'thought longer', max: 'thought longest' }[level] || '';
+      done({ text: answer, cut: finish === 'MAX_TOKENS', ...(memo ? { used: memo.used, hope } : {}), ...(broke ? { lost: true } : {}) });
     } catch (e) {
-      if (!live()) return;
-      if (answer && (silent || !ctl.signal.aborted)) { history.push({ role: 'model', parts: [{ text: answer }] }); return emit({ state: 'done', id, text: answer, lost: true, ...(memo ? { used: memo.used } : {}) }); } // the words that did come stay
-      if (ctl.signal.aborted && !silent) { if (answer) history.push({ role: 'model', parts: [{ text: answer }] }); else forget(); return emit({ state: 'done', id, text: answer, stopped: true, ...(memo ? { used: memo.used } : {}) }); }
+      if (!live()) return; if (!answer && drafts.length) return give(levels.tidy(drafts[0]), ctl.signal.aborted && !silent ? 'stopped before it was checked' : 'could not be checked');
+      if (answer && (silent || !ctl.signal.aborted)) { history.push({ role: 'model', parts: [{ text: answer }] }); return done({ text: answer, lost: true, ...(memo ? { used: memo.used } : {}) }); } // the words that did come stay
+      if (ctl.signal.aborted && !silent) { if (answer) history.push({ role: 'model', parts: [{ text: answer }] }); else forget(); return done({ text: answer, stopped: true, ...(memo ? { used: memo.used } : {}) }); }
       forget();
       emit({ state: 'error', kind: 'network', text: silent ? lateText(p) : noWay(p) });
-    } finally { clearTimeout(idle); if (live()) { busy = false; abort = null; } if (answered) count(p, answered, { tokens, ...bill }); }
+    } finally { clearTimeout(idle); if (live()) { busy = false; abort = null; } if (answered) count(p, answered, { tokens: tokens || (speed ? speed.n : 0), ...bill }); }
   }
 
   // one step of a task: the turns so far go out, words and requests for tools come back. Nothing is run here.
@@ -344,7 +381,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
       const q = question(p, homeOf(p), { model, system, history: history.map((m) => ({ role: m.role, parts: [{ text: m.text }] })), plain: false });
       const res = await doFetch(q.url, { method: 'POST', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]), headers: { 'content-type': 'application/json' }, body: JSON.stringify(q.body) });
       if (!res.ok) return { ok: false, text: res.status === 404 ? 'That model is not on this PC any more. Settings shows how to get it.' : sorry };
-      const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '', long = 0, total = 0; const speed = meter();
+      const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '', long = 0, total = 0, both = 0; const speed = meter(); try {
       for (;;) {
         const { done, value } = await reader.read(); if (done) break;
         buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n');
@@ -352,12 +389,12 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
           const data = buf.slice(0, i).split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join(''); buf = buf.slice(i + 2);
           if (!data || data === '[DONE]') continue;
           let j; try { j = JSON.parse(data); } catch { continue; }
-          const d = j.choices && j.choices[0] && j.choices[0].delta; if (d && (d.content || d.reasoning || d.reasoning_content)) speed.tick(); if (j.usage) total = j.usage.completion_tokens || 0;
+          const d = j.choices && j.choices[0] && j.choices[0].delta; if (d && (d.content || d.reasoning || d.reasoning_content)) speed.tick(); if (j.usage) { total = j.usage.completion_tokens || 0; both = j.usage.total_tokens || 0; }
           const t = piece(p, j).text; if (!t || signal.aborted) continue;
           long += t.length; if (long <= 2000) onText(t);
         }
       }
-      speed.end(total); count(p, model, { tokens: total });
+      speed.end(total); } finally { count(p, model, { tokens: both || total || speed.n }); } // an interrupted reply counts what was written
       return { ok: true };
     } catch { return signal.aborted ? { ok: true } : { ok: false, text: sorry }; }
   }
@@ -368,11 +405,11 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     const q = question(p, homeOf(p), { model, system, history: [{ role: 'user', parts: [{ text }] }], plain: false });
     const res = await doFetch(q.url, { method: 'POST', redirect: 'error', signal: AbortSignal.any([signal || new AbortController().signal, AbortSignal.timeout(20000)]), headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ...q.body, stream: false, stream_options: undefined, temperature: 0, max_tokens: 600, response_format: { type: 'json_schema', json_schema: { name: 'steps', schema, strict: true } } }) });
-    if (!res.ok) return null; const j = await res.json(); return JSON.parse(j.choices[0].message.content);
+    if (!res.ok) return null; const j = await res.json(); count(p, model, { tokens: j.usage && j.usage.total_tokens, aside: true }); return JSON.parse(j.choices[0].message.content);
   }
 
   return {
-    ask, step, talk, shaped, longest: () => { const s = service(); return Math.min(MAX_TEXT, Math.max(8000, Math.floor((facts ? facts.room(s.p.id, s.model) : MAX_HISTORY_CHARS) * 0.8))); }, room: () => { const s = service(); return facts ? facts.room(s.p.id, s.model) : MAX_HISTORY_CHARS; }, checkKey, listModels, transcribe,
+    ask, step, talk, shaped, way: () => { const s = service(); return { own: !!effortFor(s.p, s.model, 'deep'), local: !!s.p.keyless }; }, longest: () => { const s = service(); return Math.min(MAX_TEXT, Math.max(8000, Math.floor((facts ? facts.room(s.p.id, s.model) : MAX_HISTORY_CHARS) * 0.8))); }, room: () => { const s = service(); return facts ? facts.room(s.p.id, s.model) : MAX_HISTORY_CHARS; }, checkKey, listModels, transcribe,
     // carries on with a saved chat: only its words, as pairs of question and answer
     load(items) {
       const old = abort; abort = null; if (old) old.abort(); busy = false; history = [];

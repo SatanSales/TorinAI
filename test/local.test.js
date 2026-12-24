@@ -77,9 +77,9 @@ test('a model on this PC costs nothing, and the chat is kept within its context'
   const q = question(byId('groq'), 'https://x', { model: 'm', system: 's', history: [] }); assert.ok(!('reasoning_effort' in q.body), 'online services are asked as before');
 });
 
-test('on this PC the model thinks for tasks, and in chat only when asked to', () => {
+test('on this PC the model thinks for tasks, never in chat, where the answer levels do that work', () => {
   const { question, toolQuestion, byId } = require('../src/providers'), p = byId('local');
   const ask = (text) => question(p, 'http://127.0.0.1:11434/v1', { model: 'm', system: 's', history: [{ role: 'user', parts: [{ text }] }] }).body.reasoning_effort;
-  assert.strictEqual(ask('give me a dinner idea'), 'none'); assert.strictEqual(ask('think hard: give me a dinner idea'), undefined);
+  assert.strictEqual(ask('give me a dinner idea'), 'none'); assert.strictEqual(ask('think hard: give me a dinner idea'), 'none');
   assert.ok(!('reasoning_effort' in toolQuestion(p, 'http://127.0.0.1:11434/v1', { model: 'm', system: 's', turns: [{ role: 'user', text: 't' }], tools: [] }).body));
 });

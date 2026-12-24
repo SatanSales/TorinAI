@@ -16,6 +16,7 @@
     clipboard: ['Keep what you copy', 'While TorinAI is open, also in the tray, it looks once a second for something new you copied, in any program. The history is forgotten when TorinAI closes. Only what you pin or put in a collection is saved, encrypted. Nothing is sent unless you put it in a message and press Send.'],
   });
   PERMS.call = ['Listen to you and see one window during a call', 'Only while a call is running, and only the window you pick each time. Your voice and pictures of that window go to the AI service your Google key is from. An orange edge shows what is shared, and you can pause or end it at any moment. TorinAI keeps no recording and cannot click for you.'];
+  PERMS.shutdown = ['Shut down this PC', 'Only at a time you set yourself on the page of this utility, and you can cancel it there. Windows then closes every program, and work that is not saved is lost. The AI cannot use it.'];
   const get = (id) => state[id] || { on: false, pinned: false, settings: {}, allow: {}, needs: [], data: null };
   const can = (id, p) => get(id).on && get(id).allow[p] === true;
   async function set(id, patch) {

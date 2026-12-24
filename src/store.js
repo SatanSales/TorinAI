@@ -3,10 +3,11 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = Object.freeze({ theme: 'desk', autoUpdate: true, uiMode: 'compact', workBounds: null, barAnchor: null, model: 'gemini-flash-latest', keyEnc: '', usage: null, myLimit: 0, service: 'gemini', keyring: null, models: null, customUrl: '', saveChats: true, shortcut: true, fast: false, offered: false, calls: false, known: null, backup: 'ask' });
+const DEFAULTS = Object.freeze({ theme: 'desk', autoUpdate: true, uiMode: 'compact', workBounds: null, barAnchor: null, model: 'gemini-flash-latest', keyEnc: '', usage: null, myLimit: 0, service: 'gemini', keyring: null, models: null, customUrl: '', saveChats: true, shortcut: true, fast: false, offered: false, calls: false, known: null, backup: 'ask', level: 'balanced' });
 const { byId, SEARCH, okModel, cleanUrl } = require('./providers');
 const { clean: cleanFacts } = require('./models');
-const { lines } = require('./usage');
+const { lines, ownDay } = require('./usage');
+const { LEVELS } = require('./levels');
 const ENC = /^[A-Za-z0-9+/=]{1,4000}$/;
 const perService = (v, ok, also) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([id, x]) => (byId(id) || id === also) && id !== 'gemini' && typeof x === 'string' && ok(x))) : undefined);
 const num = (n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 100000;
@@ -17,8 +18,9 @@ const CLEAN = {
   workBounds: (v) => (v && num(v.x) && num(v.y) && num(v.width) && num(v.height) && v.width >= 300 && v.height >= 300 ? { x: Math.round(v.x), y: Math.round(v.y), width: Math.round(v.width), height: Math.round(v.height) } : undefined),
   model: (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9._-]{2,59}$/.test(v.trim()) ? v.trim() : undefined),
   keyEnc: (v) => (v === '' || (typeof v === 'string' && v.length < 4000 && /^[A-Za-z0-9+/=]+$/.test(v)) ? v : undefined),
+  level: (v) => (LEVELS.includes(v) ? v : undefined),
   myLimit: (v) => (Number.isInteger(v) && v >= 0 && v <= 10000000 ? v : undefined),
-  usage: (v) => (v && typeof v === 'object' && /^\d{4}-\d\d-\d\d$/.test(v.day) ? { day: v.day, requests: whole(v.requests), tokens: whole(v.tokens), reported: whole(v.reported), spent: v.spent === true, model: v.model && okModel(v.model) ? v.model : '', by: lines(v.by, byId), past: (Array.isArray(v.past) ? v.past : []).filter((d) => d && /^\d{4}-\d\d-\d\d$/.test(d.day)).slice(-30).map((d) => ({ day: d.day, by: lines(d.by, byId) })) } : undefined),
+  usage: (v) => (v && typeof v === 'object' && /^\d{4}-\d\d-\d\d$/.test(v.day) ? { day: v.day, requests: whole(v.requests), tokens: whole(v.tokens), reported: whole(v.reported), spent: v.spent === true, model: v.model && okModel(v.model) ? v.model : '', by: lines(v.by, byId), ...(ownDay(v.here) ? { here: ownDay(v.here) } : {}), past: (Array.isArray(v.past) ? v.past : []).filter((d) => d && /^\d{4}-\d\d-\d\d$/.test(d.day)).slice(-30).map((d) => ({ day: d.day, by: lines(d.by, byId) })) } : undefined),
   known: (v) => cleanFacts(v), // what the models in use can do (models.js)
   backup: (v) => (['ask', 'free', 'any'].includes(v) ? v : undefined), // may another saved key step in by itself
   saveChats: (v) => (typeof v === 'boolean' ? v : undefined),

@@ -18,7 +18,7 @@ function addMsg(text, kind, pics) {
   if (pics && pics.length) { const box = document.createElement('div'); box.className = 'pics'; for (const p of pics) { const im = document.createElement('img'); im.alt = 'picture you sent'; im.src = p.url; box.appendChild(im); } el.appendChild(box); }
   if (el.classList.contains('bot')) setAnswer(el, String(text ?? '')); else el.appendChild(document.createTextNode(String(text ?? '')));
   log.appendChild(el); while (log.children.length > 200) log.firstChild.remove();
-  if (kind === 'user') stick = true; else if (kind === 'err') raise();
+  if (kind === 'user') stick = true; 
   log.style.display = 'flex'; welcome(); follow(); fit(); return el;
 }
 // an answer: its words are kept as they came (for Copy) and shown neatly
@@ -78,11 +78,13 @@ function welcome() {
   const show = ready && ![...log.children].some((m) => !m.classList.contains('fresh')) && (!work || body.dataset.view === 'chat');
   w.hidden = !show; body.classList.toggle('welcoming', show); if (!show) return;
   const h = document.createElement('h2'), p = document.createElement('p'); w.append(h, p);
-  const title = (t) => { if (work && window.pixels && body.classList.contains('desk')) window.pixels(h, t, { size: 14, scale: 3, lines: 2, center: true, weight: 600 }); else h.textContent = t; };
+  // size and scale of the letters: the biggest that fit on one line (a letter is 8, 7 or 6 pixels wide, times the scale)
+  const title = (t) => { const draw = (w) => { if (!work || !window.pixels || !body.classList.contains('desk')) return void (h.textContent = t); const [size, scale] = [[14, 3, 8], [12, 3, 7], [14, 2, 8], [12, 2, 7]].find(([, s, n]) => t.length * n * s <= w) || [11, 2]; window.pixels(h, t, { size, scale, lines: 2, center: true, weight: 600 }); }; window.welcomeTitle = draw; draw(h.clientWidth || 504); };
   const add = (label, run, cls, pic) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pic) b.prepend(picture(pic)); if (cls) b.className = cls; b.onclick = run; w.appendChild(b); };
-  if (!hasKey) { title('Welcome'); p.textContent = 'TorinAI needs a free key before it can answer (about a minute), or a model that runs on this PC (more private, but a large download). Which one?'; add('Free online key', goKeys, 'on'); add('Run on this PC', () => { window.openLocal?.(); goSettings(); }); return; }
+  if (!hasKey) { title('Welcome'); p.textContent = 'TorinAI needs a free key before it can answer (about a minute), or a model that runs on this PC (more private, but a large download). Which one?'; add('Free online key', goKeys, 'on'); add('Run on this PC', () => { window.openLocal?.(); goSettings(); }); window.fitWelcome?.(true); return; }
   title('What can I help with?'); p.textContent = work ? 'Type below, or start with one of these.' : 'Type above, or start with one of these.';
   for (const [label, start, pic] of canOpen() ? [OPENS, ...EXAMPLES.slice(1)] : EXAMPLES) add(label, () => startWith(start), '', pic);
+  window.fitWelcome?.(true);
 }
 function needKey() {
   pending?.remove(); pending = null; setBusy(false); setStatus('approval');
@@ -95,7 +97,7 @@ window.api.on('chat', (m) => {
     settled(); outbox = null;
     const pics = (Array.isArray(m.images) ? m.images : []).filter((i) => /^[A-Za-z0-9+/]+={0,2}$/.test(i.data)).map((i) => asPicture(i.data));
     lastSent = { text: pics.length && m.text === '(picture)' ? '' : m.text, pics: m.images || [] };
-    raise(); addMsg(m.text, 'user', pics); pending = addMsg('Thinking…', 'bot pending'); setBusy(true);
+    addMsg(m.text, 'user', pics); pending = addMsg('Thinking…', 'bot pending'); setBusy(true);
   } else if (m.state === 'history') { clearLog(); setBusy(false); for (const h of m.items || []) { const el = addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (h.kind !== 'user') answerButtons(el); } if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); }
     const l = (m.items || []).at(-1); if (l && l.kind === 'user') { lastSent = { text: l.text === '(picture)' ? '' : l.text, pics: [] }; if (!m.busy) unanswered(addMsg('-', 'update')); } }
   else if (m.state === 'refused') { // it was not sent: back into the box with it, whole
@@ -109,7 +111,7 @@ window.api.on('chat', (m) => {
   else if (m.state === 'done') {
     if (pending && m.text) { pending.className = 'msg bot'; setAnswer(pending, m.text + (m.cut ? '\n\n[The answer was cut short at the length limit.]' : m.lost ? '\n\n[The connection was lost before the answer was finished. Say "go on" to get the rest.]' : '')); }
     else if (pending) { pending.remove(); addMsg(m.stopped ? 'Stopped.' : 'No answer came back. Try again.', 'err'); }
-    if (pending && m.text) { answerButtons(pending); if (!/^o\d/.test(String(m.id)) && !(Array.isArray(m.used) && m.used.length)) { const n = document.createElement('small'); n.className = 'srcnote'; n.textContent = 'From the model’s own knowledge, not looked up'; pending.append(n); } if (Array.isArray(m.used) && m.used.length) window.usedLine(pending, m.used); }
+    if (pending && m.text) { answerButtons(pending); if (m.level) window.levelLine(pending, m.level); if (!/^o\d/.test(String(m.id)) && !(Array.isArray(m.used) && m.used.length)) { const n = document.createElement('small'); n.className = 'srcnote'; n.textContent = 'From the model’s own knowledge, not looked up'; pending.append(n); } if (Array.isArray(m.used) && m.used.length) window.usedLine(pending, m.used); }
     pending = null; setBusy(false); follow();
   } else if (m.state === 'error') {
     pending?.remove(); pending = null; const el = addMsg(m.text || 'Something went wrong.', 'err'); setBusy(false);
@@ -138,14 +140,14 @@ function renderThumbs() {
   });
   thumbs.classList.toggle('on', attached.length > 0); syncSend(); fit();
 }
-let reading = 0;
+let reading = 0, sendSoon = false; const wasRead = () => { reading--; if (!reading && sendSoon) { sendSoon = false; setTimeout(submit, 0); } };
 function addFiles(files) {
   for (const f of files) {
     if (attached.length + reading >= 4) { addMsg('You can send up to 4 pictures at a time.', 'err'); break; }
     if (!f.type.startsWith('image/') || f.type === 'image/svg+xml') { addMsg('Only PNG, JPEG, WebP and GIF pictures can be sent.', 'err'); continue; }
     reading++;
-    readPicture(f).then((p) => { reading--; if (attached.length < 4) { attached.push(p); renderThumbs(); } })
-      .catch(() => { reading--; addMsg('That picture could not be opened. Try a PNG or JPEG.', 'err'); });
+    readPicture(f).then((p) => { if (attached.length < 4) { attached.push(p); renderThumbs(); } wasRead(); })
+      .catch(() => { sendSoon = false; reading--; addMsg('That picture could not be opened. Try a PNG or JPEG.', 'err'); });
   }
 }
 const asUrl = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
@@ -182,6 +184,7 @@ window.api.on('draft', (d) => {
   if (!cmd.value.trim() && !attached.length) return; window.api.draft(cmd.value, attached); cmd.value = ''; attached = []; renderThumbs(); cmd.dispatchEvent(new Event('input'));
 });
 function submit() {
+  if (reading && !busy) { sendSoon = true; return; } // a picture is still being read: the question goes off together with it
   const v = cmd.value.trim(); if ((!v && !attached.length) || busy) return;
   if (current.most && v.length > current.most) return void addMsg('That is ' + v.length.toLocaleString('en-US') + ' letters, and one message to this model can hold ' + current.most.toLocaleString('en-US') + '. Nothing was sent. Shorten it, or send it in parts.', 'err');
   const sent = attached; outbox = { text: v, pics: sent }; attached = []; cmd.value = ''; renderThumbs(); syncSend();
@@ -204,6 +207,7 @@ function fit() {
     else window.api.size({ w: 906, h: body.classList.contains('desk') ? 410 : Math.ceil(card.getBoundingClientRect().height) + 8 }); // the plain looks are only as tall as they need to be
   });
 }
+window.refit = (h) => { if (work) return; if (h) window.api.size({ w: 906, h: Math.min(900, Math.max(h, window.innerHeight)) }); else fit(); };
 function setMini(on) { miniOn = on; body.classList.toggle('mini', on); logoTitle(); fit(); }
 const logoTitle = () => { $('logo').title = miniOn ? 'Click to open TorinAI' : 'TorinAI'; };
 let moved = false; // a drag of the small logo must not count as a click
@@ -226,7 +230,7 @@ const goLayout = (name) => window.api.layout(name);
 $('expand').onclick = () => goLayout('work');
 $('gear').onclick = goSettings;
 $('stop').onclick = () => { window.api.cancel(); cmd.focus(); };
-let setView = () => {}, toggleSide = () => {}, applySide = () => {}, raise = () => {};
+let setView = () => {}, shutDrawer = () => {}, toggleSide = () => {}, applySide = () => {};
 document.addEventListener('keydown', (e) => {
   if (!e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
@@ -246,40 +250,49 @@ if (work) {
   card.append($('side'), main, rail);
   const TITLES = { chat: 'Conversation', settings: 'Settings', utils: 'Utilities', tasks: 'Tasks', security: 'Security and Permissions', memory: 'Memory', planner: 'Planner', skills: 'Skills' };
   setView = (name) => {
-    body.dataset.view = name; applySide();
+    body.dataset.view = name; shutDrawer(); applySide();
     $('head').querySelector('h1').textContent = TITLES[name] || 'Conversation';
     document.querySelectorAll('#side [data-view]').forEach((b) => (b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-    if ($('morenavs').querySelector('[data-view="' + name + '"]')) $('morebtn').setAttribute('aria-current', 'page'); else $('morebtn').removeAttribute('aria-current');
+    // folded, the page is marked on More; open, its own line shows under More even while the rest is closed
+    $('morebtn').classList.toggle('here', !!$('morenavs').querySelector('[data-view="' + name + '"]'));
     settings.style.display = name === 'settings' ? 'flex' : 'none';
     welcome(); if (name === 'chat') log.scrollTop = log.scrollHeight; else if (name === 'settings') loadModels();
     if (window.drawUtilities) window.drawUtilities(); if (window.drawAgent) window.drawAgent(); if (window.drawMemory) window.drawMemory(); if (window.drawPlanner) window.drawPlanner(); if (window.drawSkills) window.drawSkills();
   };
   document.querySelectorAll('#side [data-view]').forEach((b) => (b.onclick = () => { if (b.dataset.view === 'utils') window.drawUtilities(true); setView(b.dataset.view); }));
-  // ---------- the side bar shows the five places used most; the rest is under More, so that there is less to choose from at once ----------
-  const more = $('morebtn'), menu = document.createElement('div'); menu.id = 'moremenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'More'); menu.hidden = true; card.append(menu);
+  // ---------- the side bar: the pages used most, the others under More, which opens in place and stays as it was left. Folded, it is a slim
+  // strip of icons in the same place and order, and the conversation gets the room. There, and in a narrow window, More opens a small menu ----------
+  const kept = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } }, keepIt = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch {} };
+  const more = $('morebtn'), extra = $('morenavs'), menu = document.createElement('div'); menu.id = 'moremenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'More'); menu.hidden = true; card.append(menu);
+  let collapsed = kept('torin-side'), spread = kept('torin-more'), drawer = false;
   const closeMore = (back) => { if (menu.hidden) return; menu.hidden = true; more.setAttribute('aria-expanded', 'false'); if (back) more.focus(); };
+  const folded2 = () => body.classList.contains('collapsed');
   more.onclick = () => {
+    if (!folded2()) { spread = !spread; keepIt('torin-more', spread); return applySide(); }
     if (!menu.hidden) return closeMore(true); menu.textContent = '';
-    for (const from of $('morenavs').children) {
-      if (from.style.display === 'none' || (from.id === 'audiobtn' && window.innerWidth < 860)) continue; const b = document.createElement('button'), pressed = window.innerWidth >= 860 && from.getAttribute('aria-pressed'); b.type = 'button'; b.dataset.go = from.dataset.view || from.id; b.setAttribute('role', pressed ? 'menuitemcheckbox' : 'menuitem'); if (pressed) b.setAttribute('aria-checked', pressed); b.append(from.querySelector('svg').cloneNode(true), from.querySelector('.t').textContent);
+    for (const from of extra.querySelectorAll('button')) {
+      if (from.style.display === 'none' || from.hidden || (from.id === 'audiobtn' && window.innerWidth < 860)) continue; const b = document.createElement('button'), pressed = window.innerWidth >= 860 && from.getAttribute('aria-pressed'); b.type = 'button'; b.dataset.go = from.dataset.view || from.id; b.setAttribute('role', pressed ? 'menuitemcheckbox' : 'menuitem'); if (pressed) b.setAttribute('aria-checked', pressed); b.append(from.querySelector('svg').cloneNode(true), from.querySelector('.t').textContent);
       if (from.getAttribute('aria-current')) b.setAttribute('aria-current', 'page'); b.onclick = () => { closeMore(); from.click(); }; menu.append(b);
     }
-    const at = more.getBoundingClientRect(), low = window.innerWidth < 760; menu.style.left = low ? '' : at.left + 'px'; menu.style.right = low ? '' : 'auto'; menu.style.bottom = low ? '' : window.innerHeight - at.top + 8 + 'px';
-    menu.hidden = false; more.setAttribute('aria-expanded', 'true'); menu.firstChild.focus();
+    const low = window.innerWidth < 760, at = more.getBoundingClientRect(); if (low && saved.list.length) { const b = document.createElement('button'); b.type = 'button'; b.dataset.go = 'chats'; b.setAttribute('role', 'menuitem'); b.append(document.querySelector('#side [data-view="chat"] svg').cloneNode(true), 'Earlier chats'); b.onclick = () => { closeMore(); toggleSide(); }; menu.prepend(b); } menu.style.right = low ? '' : 'auto'; menu.style.left = low ? '' : at.right + 12 + 'px'; menu.style.bottom = low ? '' : 'auto'; menu.hidden = false; menu.style.top = low ? '' : Math.max(8, Math.min(at.top - 8, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+    more.setAttribute('aria-expanded', 'true'); menu.firstChild.focus();
   };
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#moremenu, #morebtn')) closeMore(); });
   document.addEventListener('keydown', (e) => {
     if (menu.hidden) return; if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return closeMore(true); }
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!step) return; e.preventDefault(); const l = [...menu.children]; l[(l.indexOf(document.activeElement) + step + l.length) % l.length].focus();
   }, true);
-  let collapsed = false; try { collapsed = localStorage.getItem('torin-side') === '1'; } catch {}
-  // the three lines fold the menu and the conversation down, so the picture is free; only the conversation's name and the message box stay.
-  // Settings and Utilities stay open while the menu is folded, and so does a conversation that still needs a key. A question or a problem brings everything back up.
-  applySide = () => { const c = collapsed || window.innerWidth < 760; body.classList.toggle('collapsed', c); body.classList.toggle('narrow', window.innerWidth < 760); closeMore(); body.classList.toggle('low', collapsed && window.innerWidth >= 760 && body.classList.contains('desk') && body.dataset.view === 'chat' && !(ready && !hasKey)); $('sidetoggle').setAttribute('aria-expanded', String(!c)); };
-  raise = () => { if (body.classList.contains('low')) toggleSide(); };
-  $('main').addEventListener('transitionend', (e) => { if (e.target === $('main') && e.propertyName === 'height') follow(); });
-  toggleSide = () => { collapsed = !body.classList.contains('collapsed'); try { localStorage.setItem('torin-side', collapsed ? '1' : '0'); } catch {} if (!collapsed && window.innerWidth < 760) body.classList.remove('collapsed'); else applySide(); };
-  $('sidetoggle').onclick = toggleSide; window.addEventListener('resize', applySide); applySide();
+  applySide = () => {
+    const small = window.innerWidth < 760; if (!small) drawer = false; const narrow = small && !drawer, c = narrow || (collapsed && !small), open = spread && !c; closeMore(); body.classList.toggle('drawer', drawer);
+    body.classList.toggle('collapsed', c); body.classList.toggle('narrow', narrow);
+    extra.classList.toggle('open', open); more.setAttribute('aria-expanded', String(open)); for (const b of [$('sidetoggle'), $('tburger')]) if (b) b.setAttribute('aria-expanded', String(!c));
+  };
+  // a narrow window has no room beside the conversation: there the whole bar, with the chats, slides over it until something is chosen
+  shutDrawer = () => { if (!drawer) return false; drawer = false; applySide(); return true; };
+  document.addEventListener('pointerdown', (e) => { if (drawer && !e.target.closest('#side, #tburger')) shutDrawer(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer) { e.preventDefault(); e.stopImmediatePropagation(); shutDrawer(); cmd.focus(); } }, true);
+  toggleSide = () => { if (window.innerWidth < 760) { drawer = !drawer; applySide(); if (drawer) ($('chatlist').querySelector('.copen') || $('newconv')).focus(); return; } collapsed = !collapsed; keepIt('torin-side', collapsed); applySide(); };
+  $('sidetoggle').onclick = toggleSide; window.addEventListener('resize', applySide); window.addEventListener('looked', applySide); applySide();
   $('newconv').onclick = () => { window.api.newChat(); setView('chat'); cmd.focus(); };
   // ---------- saved chats ----------
   const box = $('convs'), find = document.createElement('input'), items = document.createElement('div'); find.type = 'search'; find.id = 'findchat'; find.placeholder = 'Find a chat'; find.setAttribute('aria-label', 'Find a chat'); items.id = 'chatlist'; box.append(find, items);
@@ -287,7 +300,7 @@ if (work) {
   const when = (t) => { const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? 'This week' : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
   function drawChats() {
     const q = find.value.trim().toLowerCase(), hits = saved.list.filter((c) => !q || c.title.toLowerCase().includes(q) || c.find.includes(q)); let day = '';
-    box.hidden = !saved.list.length; items.textContent = '';
+    box.hidden = !saved.list.length; find.hidden = saved.list.length < 2 && !q; items.textContent = '';
     for (const c of hits) {
       const w = when(c.at); if (w !== day) { day = w; const h = document.createElement('h5'); h.textContent = w; items.appendChild(h); }
       const r = document.createElement('div'), b = document.createElement('button'), s = document.createElement('span'), x = document.createElement('button'); r.className = 'chatrow'; b.type = x.type = 'button'; b.className = 'copen'; s.textContent = c.title; b.title = c.title; b.appendChild(s);
@@ -384,7 +397,7 @@ let sureAll = false;
 $('clearchats').onclick = () => { const b = $('clearchats'), back = () => { sureAll = false; b.textContent = 'Delete all saved chats'; }; if (!sureAll) { sureAll = true; b.textContent = 'Click again to delete them all for good'; setTimeout(back, 5000); return; } back(); window.api.clearChats(); };
 $('mylimit').onchange = async () => { const r = await window.api.setSettings({ myLimit: Math.max(0, Math.floor(Number($('mylimit').value) || 0)) }); $('mylimit').value = r.myLimit || ''; };
 window.api.on('key', showKey);
-window.api.on('view', (v) => { if (work && v === 'guide') { const go = () => window.utils.open('guide'); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); } if (work && (v === 'settings' || v === 'keys')) { if (v === 'keys') $('keygrp').open = true; setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
+window.api.on('view', (v) => { if (work && (v === 'guide' || v === 'utils')) { const go = () => window.utils.open(v === 'guide' ? 'guide' : 'power'); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); } if (work && (v === 'settings' || v === 'keys')) { if (v === 'keys') $('keygrp').open = true; setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
 $('quit').onclick = () => window.api.quit();
 window.api.getSettings().then((s) => { $('theme').value = s.theme; $('callson').checked = s.calls === true; $('savechats').checked = s.saveChats && s.encrypted; if (!s.encrypted) { $('savechats').disabled = true; $('chatnote').textContent = 'Chats cannot be saved, because Windows encryption is not available for this account.'; } window.appVersion = s.version; services = s.services || []; for (const x of services) option($('service'), x.id, x.name + (x.cost ? ' (' + (x.cost === 'free' ? 'has a free plan' : 'paid') + ')' : '')); showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey && body.dataset.view !== 'utils') setView('settings'); }).catch(() => {});
 // the look: html[data-theme] drives every colour, body.desk says it is one of the four pixel themes. A change fades over; the first one does not

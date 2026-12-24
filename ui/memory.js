@@ -17,7 +17,7 @@
   // ---------- in a chat ----------
   const cards = new Map(); const end = (id, text) => { const c = cards.get(id); if (!c) return; cards.delete(id); c.textContent = text; c.classList.remove('mcard'); if (!isOn() && /^Saved/.test(text)) actions(c, [['Switch memories on', switchOn]]); fit(); };
   window.api.on('memory', (m) => {
-    if (m.ask) { raise(); const c = addMsg('', 'waits mcard'); if (m.ask.error) { c.classList.remove('mcard'); c.textContent = m.ask.error + (m.ask.secret ? ' It was still part of the message you sent.' : ''); } else { cards.set(m.ask.offer.id, c); question(c, m.ask.offer, () => {}); } follow(); fit(); return; }
+    if (m.ask) { const c = addMsg('', 'waits mcard'); if (m.ask.error) { c.classList.remove('mcard'); c.textContent = m.ask.error + (m.ask.secret ? ' It was still part of the message you sent.' : ''); } else { cards.set(m.ask.offer.id, c); question(c, m.ask.offer, () => {}); } follow(); fit(); return; }
     if (m.closed) { end(m.closed, m.error || (m.saved ? 'Saved to your memories.' : 'Not saved.')); return; }
     now = { chat: m.chat, count: m.count }; tell();
   });

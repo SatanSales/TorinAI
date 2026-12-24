@@ -14,7 +14,7 @@ function facts(id, m) {
   if (each) { const i = price(cost.prompt ?? cost.input), o = price(cost.completion ?? cost.output); if (i !== undefined && o !== undefined) { f.i = i * 1e6 / each; f.o = o * 1e6 / each; } }
   return f;
 }
-const clean = (v) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => { const [id, ...m] = k.split('|'); return byId(id) && okModel(m.join('|')) && x && typeof x === 'object'; }).slice(-MOST).map(([k, x]) => [k, { ...(size(x.c) ? { c: size(x.c) } : {}), ...(size(x.l) ? { l: size(x.l), la: +x.la || 0 } : {}), ...(typeof x.t === 'boolean' ? { t: x.t } : {}), ...(typeof x.p === 'boolean' ? { p: x.p } : {}), ...(price(x.i) !== undefined && price(x.o) !== undefined ? { i: price(x.i), o: price(x.o) } : {}), ...(x.nt ? { nt: +x.nt || 0 } : {}), ...(x.np ? { np: +x.np || 0 } : {}) }])) : undefined);
+const clean = (v) => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => { const [id, ...m] = k.split('|'); return byId(id) && okModel(m.join('|')) && x && typeof x === 'object'; }).slice(-MOST).map(([k, x]) => [k, { ...(size(x.c) ? { c: size(x.c) } : {}), ...(size(x.l) ? { l: size(x.l), la: +x.la || 0 } : {}), ...(typeof x.t === 'boolean' ? { t: x.t } : {}), ...(typeof x.p === 'boolean' ? { p: x.p } : {}), ...(price(x.i) !== undefined && price(x.o) !== undefined ? { i: price(x.i), o: price(x.o) } : {}), ...(x.nt ? { nt: +x.nt || 0 } : {}), ...(x.np ? { np: +x.np || 0 } : {}), ...(x.ne ? { ne: +x.ne || 0 } : {}) }])) : undefined);
 
 function createModels({ store, now = Date.now }) {
   const lists = new Map(), key = (id, m) => id + '|' + m, saved = () => store.get().known || {};
@@ -24,11 +24,11 @@ function createModels({ store, now = Date.now }) {
     list(id, json, used) { const l = Array.isArray(json) ? json : (json && (json.data || json.models)) || []; const m = new Map(); for (const x of l.slice(0, 3000)) if (x && (x.id || x.name)) m.set(String(x.id || x.name).replace(/^models\//, ''), facts(id, x)); lists.set(id, m); this.keep(id, used); },
     keep(id, m) { const f = lists.has(id) && lists.get(id).get(m); if (f && Object.keys(f).length) put(id, m, f); },
     looked: (id) => lists.has(id),
-    // something that happened: { tools, pictures: true or false, limit: tokens }. A "no" is believed for a day, a limit for a week, so a mistake does not stay
-    saw(id, m, e) { const f = saved()[key(id, m)] || {}; if (e.tools === true && (f.t !== true || f.nt)) put(id, m, { t: true, nt: undefined }); if (e.tools === false) put(id, m, { nt: now() }); if (e.pictures === true && (f.p !== true || f.np)) put(id, m, { p: true, np: undefined }); if (e.pictures === false) put(id, m, { np: now() }); if (size(e.limit)) put(id, m, { l: size(e.limit), la: now() }); },
+    // something that happened: { tools, pictures: true or false, effort: false, limit: tokens }. A "no" is believed for a day, a limit for a week, so a mistake does not stay
+    saw(id, m, e) { const f = saved()[key(id, m)] || {}; if (e.tools === true && (f.t !== true || f.nt)) put(id, m, { t: true, nt: undefined }); if (e.tools === false) put(id, m, { nt: now() }); if (e.pictures === true && (f.p !== true || f.np)) put(id, m, { p: true, np: undefined }); if (e.pictures === false) put(id, m, { np: now() }); if (e.effort === false) put(id, m, { ne: now() }); if (size(e.limit)) put(id, m, { l: size(e.limit), la: now() }); },
     of(id, m) {
       const f = saved()[key(id, m)] || {}, l = f.l && now() - f.la < 7 * DAY ? f.l : 0, p = byId(id) || {}, free = p.cost === 'free';
-      return { size: l && f.c ? Math.min(l, f.c) : l || f.c || p.ctx || 0, tools: f.nt && now() - f.nt < DAY ? false : f.t, pictures: f.np && now() - f.np < DAY ? false : f.p, in: p.keyless ? 0 : f.i, out: p.keyless ? 0 : f.o, free };
+      return { size: l && f.c ? Math.min(l, f.c) : l || f.c || p.ctx || 0, tools: f.nt && now() - f.nt < DAY ? false : f.t, pictures: f.np && now() - f.np < DAY ? false : f.p, ...(f.ne && now() - f.ne < DAY ? { effort: false } : {}), in: p.keyless ? 0 : f.i, out: p.keyless ? 0 : f.o, free };
     },
     // how many letters of a conversation go along. About three letters are one token; room for the answer is left free. Free plans count requests,
     // so there more may go along; where every token costs money it stays at the old limit

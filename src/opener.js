@@ -38,7 +38,7 @@ function others(text, names) {
   return String(text).split(/\s*(?:[,.!?]+|\b(?:and then|after that|and also|then|and|also)\b)\s*/i).filter((c) => c && c.split(/\s+/).length > 1 && !has.some((n) => c.toLowerCase().includes(n)) && !/^(open|launch|start|search|google|look up|so|because)\b/i.test(c)).join(', ');
 }
 // the parts of "Notepad and Spotify, then Discord"
-const parts = (what) => what.split(/\s*(?:,|\.\s|\band\b|\bthen\b|\balso\b|\bplus\b)\s*/i).map((p) => tidy(p.replace(/^(?:open|launch|start)\s+/i, ''))).filter(Boolean).slice(0, 6);
+const parts = (what) => what.replace(/\s+/g, ' ').split(/\s*(?:,|\.\s|\band\b|\bthen\b|\balso\b|\bplus\b)\s*/i).map((p) => tidy(p.replace(/^(?:open|launch|start)\s+/i, ''))).filter(Boolean).slice(0, 6);
 const key = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
 const words = (s) => String(s).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 // the closest name: the same, then one that starts so, then one that holds every word said; the shortest of those

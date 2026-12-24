@@ -4,7 +4,7 @@
   const row = (label, value) => { const r = el('div', 'urow'); r.append(el('span', '', label), el('b', '', value)); box.appendChild(r); };
   const num = (n) => n.toLocaleString(), left = () => (data.spent ? 'Used up' : data.limit ? data.left + '% left' : 'Not known');
   function lines() {
-    box.textContent = ''; row('Requests sent', num(data.requests)); row('Tokens', num(data.tokens));
+    box.textContent = ''; if (data.local) { row('Requests sent today', num(data.here.requests)); row('Tokens used today', num(data.here.tokens)); return; } row('Requests sent', num(data.requests)); row('Tokens', num(data.tokens));
     row('Daily limit' + (data.limit ? ' (' + num(data.limit) + (data.from === 'typed' ? ', yours' : '') + ')' : ''), left().toLowerCase());
   }
   // ---------- the gauges (full window) ----------
@@ -30,7 +30,7 @@
       const graph = el('div', 'sgraph'), top = Math.max(1, ...trace); graph.setAttribute('role', 'img'); graph.setAttribute('aria-label', 'Speed over the last replies');
       for (let i = 0; i < 40; i++) { const b = el('i'); b.style.setProperty('--h', Math.round(((trace[trace.length - 40 + i] || 0) / top) * 100) + '%'); graph.append(b); }
       inner.append(graph, el('div', 'snote', now ? 'Writing now, ' + num(now.tokens) + ' tokens' : last ? 'Last reply, ' + num(last.tokens) + ' tokens' : 'Waiting for a reply'));
-      const sent = el('div', 'gtop'); sent.append(el('span', '', 'Requests sent today'), el('b', '', num(data.requests))); inner.append(sent);
+      for (const [label, n, why] of [['Tokens used today', data.here.tokens, 'What the model on this PC read and wrote since midnight. A token is about three quarters of a word.'], ['Requests sent today', data.here.requests, 'Sent to the model on this PC since midnight']]) { const r = el('div', 'gtop'); r.title = why; r.append(el('span', '', label), el('b', '', num(n))); inner.append(r); }
     };
     window.api.on('speed', (x) => { if (!x || !Number.isFinite(x.rate)) return; trace.push(x.rate); if (trace.length > 40) trace.shift(); now = x.live ? x : null; if (!x.live) last = x; if (data && data.local) speeds(); });
     gauges = () => {

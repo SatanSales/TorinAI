@@ -53,8 +53,8 @@ function heard(text) {
 }
 // the answer of the AI may end with one wish to remember something, in this fixed form. It is taken off the answer and only shown as a question
 function wish(answer) {
-  const m = /\n*\s*\[\[\s*remember:\s*([^\]\n]{3,400})\]\]\s*$/i.exec(answer); if (m) return { text: answer.slice(0, m.index), wish: m[1].trim() };
-  const at = answer.lastIndexOf('[['), tail = at < 0 ? '' : answer.slice(at).toLowerCase().replace(/^\[\[\s*/, '[['); return { text: at >= 0 && ('[[remember:'.startsWith(tail) || /^\[\[remember:[^\n]*$/.test(tail)) ? answer.slice(0, at).trimEnd() : answer, wish: '' };
+  // only the end of the answer is looked at: a pattern that starts with "any blank lines" takes seconds on a long run of them and freezes the app
+  const at = answer.lastIndexOf('[['), m = at < 0 ? null : /^\[\[\s*remember:\s*([^\]\n]{3,400})\]\]$/i.exec(answer.slice(at).trimEnd()); if (m) return { text: answer.slice(0, at).trimEnd(), wish: m[1].trim() }; const tail = at < 0 ? '' : answer.slice(at).toLowerCase().replace(/^\[\[\s*/, '[['); return { text: at >= 0 && ('[[remember:'.startsWith(tail) || /^\[\[remember:[^\n]*$/.test(tail)) ? answer.slice(0, at).trimEnd() : answer, wish: '' };
 }
 // a wish counts only when it says what the person typed themselves in that message: not a picture, not something made up
 function own(words, typed) { const w = [...terms(words).keys()], t = [...terms(typed).keys()]; return w.length > 0 && w.every((s) => !/\d/.test(s) || t.includes(s)) && w.filter((s) => t.some((x) => near(s, x))).length >= 0.7 * w.length; }

@@ -8,6 +8,10 @@ Open "Releases" on this page, download the newest `TorinAi-<version>.exe` and do
 ## Or run a model on your own PC
 Settings, "Run a model on this PC (no key)": TorinAI looks at the processor, memory, graphics card and free disk space, and suggests up to three models (fastest, best balance, most capable). Running one needs the free program Ollama and a download of several GB; "Set up TorinAI" shows the size first, then downloads the model and the speech files after your yes; it installs no programs. Speeds and memory use are estimates.
 
+## Speed or care, and the shutdown timer
+Next to the message box you choose how much care an answer gets: Fast, Balanced, Deep or Max. Deep and Max think or check first, so they take longer.
+Utilities has a Shutdown timer: 15, 30, 45 or 60 minutes, or a time you type. Only you can start it; Windows closes every program when the time is up, so save your work first.
+
 ## Commands and MCP
 In a task (not in a chat) TorinAI can run a Windows command or use an MCP server you added, if you switch that on under Security & Permissions. It shows you the exact request and waits for your yes every time.
 

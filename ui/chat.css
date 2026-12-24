@@ -163,3 +163,7 @@ body.work #row #call { order: 6; } body.desk:not(.work):not(.vert):not(.mini) #r
 /* a call on this PC: the button that is held to talk */
 .cbtns .chold { flex: 1.8; font-weight: 600; touch-action: none; user-select: none; }
 .cbtns .chold[aria-pressed="true"] { background: var(--accent, #f4763b); color: #1a1210; }
+
+/* the shutdown timer */
+.pwnow { display: flex; align-items: baseline; gap: 10px; margin-bottom: 16px; font-size: 18px; } .pwnow[data-on="true"] b { color: var(--accent-primary, var(--accent)); } .pwnow span { font-variant-numeric: tabular-nums; }
+.pwrow { max-width: 560px; flex-wrap: wrap; } .pwrow select { width: 150px; flex: none; } .pwrow input { min-width: 130px !important; } .pwhint { min-height: 18px; } .pwwarn { margin-top: 18px !important; max-width: 60ch; font-size: 13px; line-height: 1.5; }

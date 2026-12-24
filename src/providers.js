@@ -72,22 +72,32 @@ function spareModels(p, ids, used) {
   return [...new Set(l)].filter((m) => m && m !== used).slice(0, 4);
 }
 
+// which value a service's own setting gets, or null where there is no setting that is known to work
+const CLAUDE = /^claude-(?:(?:fable|mythos)-|(?:opus|sonnet|haiku)-5|opus-4-[5-8]|sonnet-4-6)/, OPENAI = /(?:^|\/)(?:gpt-oss|gpt-[5-9]|o[1-9])(?![a-z])/;
+function effortOf(p, model, level) {
+  const i = ['fast', 'balanced', 'deep', 'max'].indexOf(level); if (i < 0) return null;
+  if (p.kind === 'gemini') return /^gemma/.test(model) ? null : ['low', 'low', 'medium', 'high'][i];
+  if (p.kind === 'anthropic') return CLAUDE.test(model) ? ['low', 'medium', 'high', /^claude-opus-4-5/.test(model) ? 'high' : /-4-6/.test(model) ? 'max' : 'xhigh'][i] : null;
+  return OPENAI.test(model) ? ['low', 'medium', 'high', 'high'][i] : null;
+}
+
 // ---- the three ways of asking. The conversation is kept in one shape and translated here ----
 const textOf = (m) => m.parts.map((p) => p.text || '').filter(Boolean).join('\n');
 const authOf = (p, key) => (p.kind === 'gemini' ? { 'x-goog-api-key': key } : p.kind === 'anthropic' ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' } : { authorization: 'Bearer ' + key });
 // these models write short progress updates while they work (thinking they do anyway, so asking for the updates costs nothing extra)
 const UPDATES = /^claude-(fable-5|mythos-5-[1-9]|(opus|sonnet)-5-[5-9])/, UPDATES_BETA = 'thinking-display-updates-2026-08-18';
-function question(p, base, { model, system, history, plain }) {
+// effort: the value of the service's own setting (levels.js); without one nothing about it is sent, except that thinking is off on this PC
+function question(p, base, { model, system, history, plain, effort }) {
+  const deep = !plain && ['medium', 'high', 'xhigh', 'max'].indexOf(effort); // thinking counts as part of the answer, so more of it needs more room
   if (p.kind === 'gemini') return { url: `${base}/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-    body: { systemInstruction: { parts: [{ text: system }] }, contents: history, generationConfig: { maxOutputTokens: 8192, thinkingConfig: plain || model.includes('lite') ? undefined : { thinkingLevel: 'low' } } } };
+    body: { systemInstruction: { parts: [{ text: system }] }, contents: history, generationConfig: { maxOutputTokens: deep > 0 ? 32768 : deep === 0 ? 16384 : 8192, thinkingConfig: plain || (model.includes('lite') && !(deep >= 0)) ? undefined : { thinkingLevel: effort || 'low' } } } };
   const updates = p.kind === 'anthropic' && !plain && UPDATES.test(model);
-  if (p.kind === 'anthropic') return { url: base + '/messages', headers: updates ? { 'anthropic-beta': UPDATES_BETA } : {}, body: { model, system, max_tokens: 8192, stream: true, ...(updates ? { thinking: { type: 'adaptive', display: 'updates' } } : {}),
+  if (p.kind === 'anthropic') return { url: base + '/messages', headers: updates ? { 'anthropic-beta': UPDATES_BETA } : {}, body: { model, system, max_tokens: deep > 1 ? 64000 : deep === 1 ? 32000 : deep === 0 ? 16000 : 8192, stream: true, ...(effort && !plain ? { output_config: { effort } } : {}), ...(updates ? { thinking: { type: 'adaptive', display: 'updates' } } : {}),
     messages: history.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.parts.map((x) => (x.inlineData ? { type: 'image', source: { type: 'base64', media_type: x.inlineData.mimeType, data: x.inlineData.data } } : { type: 'text', text: x.text })) })) } };
   const messages = [{ role: 'system', content: system }, ...history.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user',
     content: m.parts.some((x) => x.inlineData) ? m.parts.map((x) => (x.inlineData ? { type: 'image_url', image_url: { url: `data:${x.inlineData.mimeType};base64,${x.inlineData.data}` } } : { type: 'text', text: x.text })) : textOf(m) }))];
-  // on this PC long thinking is off, so that the first words come soon; asking for it ("think hard", "step by step") switches it on for that message
-  const last = history.length && history[history.length - 1].role !== 'model' ? textOf(history[history.length - 1]) : '', hard = /\bthink (hard|harder|carefully|deeply|it through)\b|\bstep by step\b/i.test(last.slice(0, 500));
-  return { url: base + '/chat/completions', body: { model, messages, stream: true, ...(plain ? {} : { stream_options: { include_usage: true }, ...(p.keyless && !hard ? { reasoning_effort: 'none' } : {}) }) } };
+  // on this PC long thinking is off, so that the first words come soon; the answer levels do the work there instead
+  return { url: base + '/chat/completions', body: { model, messages, stream: true, ...(plain ? {} : { stream_options: { include_usage: true }, ...(effort ? (p.id === 'openrouter' ? { reasoning: { effort } } : { reasoning_effort: effort }) : p.keyless ? { reasoning_effort: 'none' } : {}) }) } };
 }
 // the tokens that went in and came out, and the price where the service says it itself; only what is really there
 function spent(p, j) {
@@ -147,4 +157,4 @@ function toolAnswer(p, j) {
 // live voice calls that can also see: only this service offers them free, and they use the same key
 const LIVE = Object.freeze({ id: 'gemini', url: 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent', models: ['gemini-4-live', 'gemini-live-1'] });
 
-module.exports = { LIVE, PROVIDERS, SEARCH, byId, detect, tidyKey, cleanUrl, okModel, readModels, pickModel, spareModels, voiceService, backupFor, authOf, question, piece, toolQuestion, toolAnswer };
+module.exports = { LIVE, PROVIDERS, SEARCH, byId, detect, tidyKey, cleanUrl, okModel, readModels, pickModel, spareModels, voiceService, backupFor, authOf, effortOf, question, piece, toolQuestion, toolAnswer };
