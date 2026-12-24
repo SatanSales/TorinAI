@@ -57,10 +57,13 @@ function createSetup({ dir, speech, voice, reply = async () => true, emit = () =
         if (await free() < p.bytes * 1.3 + 2e9) return { error: 'There is not enough free space on this drive.' };
         const more = (n) => { done += n; if (Date.now() - last > 250) { last = Date.now(); emit({ text: 'Downloading', done, total: p.bytes }); } };
         emit({ text: 'Downloading', done, total: p.bytes });
-        for (const x of p.need) { if (x.what === 'model') await pull(p.id, signal, more); else await fetchPart(x.what, signal, more); if (signal.aborted) throw new Error('Stopped.'); }
-        emit({ text: 'Testing', done: p.bytes, total: p.bytes }); await speech.check(); if (!(await voice.sound('Ready.', signal))) throw new Error('The voice did not work.'); if (!(await reply(p.id, signal))) throw new Error('The model did not answer.');
+        // the small parts come first and are really run once, so that a PC they do not work on finds out before the big download
+        for (const x of p.need) if (x.what !== 'model') { await fetchPart(x.what, signal, more); if (signal.aborted) throw new Error('Stopped.'); }
+        await speech.check(); await speech.test(signal); if (!(await voice.sound('Ready.', signal))) throw new Error('The voice did not work.');
+        if (p.need.some((x) => x.what === 'model')) await pull(p.id, signal, more); if (signal.aborted) throw new Error('Stopped.');
+        emit({ text: 'Testing', done: p.bytes, total: p.bytes }); if (!(await reply(p.id, signal))) throw new Error('The model did not answer.');
         return { ok: true, id: p.id };
-      } catch (e) { return signal.aborted ? { stopped: true, error: 'Stopped. Finished parts are kept.' } : { error: /^(The|A|There) /.test(e.message) ? e.message : 'The download broke off. Check your connection and try again.' }; } finally { going = null; }
+      } catch (e) { return signal.aborted ? { stopped: true, error: 'Stopped. Finished parts are kept.' } : { ...(e.runtime ? { runtime: true } : {}), error: /^(The|A|There) /.test(e.message) ? e.message : 'The download broke off. Check your connection and try again.' }; } finally { going = null; }
     },
   };
 }

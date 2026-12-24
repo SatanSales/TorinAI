@@ -2,8 +2,8 @@
 // the one exception is "custom", where the person types the address. Three ways of talking cover all of them: gemini, openai (the
 // common format most services copy) and anthropic. These names are shown only in the key section of Settings.
 const PROVIDERS = [
-  { id: 'gemini', name: 'Google AI Studio (Gemini)', cost: 'free', kind: 'gemini', base: 'https://generativelanguage.googleapis.com', page: 'https://aistudio.google.com/apikey', key: /^(AIza[0-9A-Za-z_-]{30,60}|AQ\.[0-9A-Za-z_.-]{20,250})$/, model: 'gemini-flash-latest', prefer: [/^gemini-flash-latest$/, /flash/], voice: 'gemini-flash-latest' },
-  { id: 'groq', name: 'Groq', cost: 'free', kind: 'openai', base: 'https://api.groq.com/openai/v1', page: 'https://console.groq.com/keys', key: /^gsk_/, prefer: [/gpt-oss-120b/, /versatile/], voice: 'whisper-large-v3-turbo' },
+  { id: 'gemini', name: 'Google AI Studio (Gemini)', cost: 'free', apart: true, kind: 'gemini', base: 'https://generativelanguage.googleapis.com', page: 'https://aistudio.google.com/apikey', key: /^(AIza[0-9A-Za-z_-]{30,60}|AQ\.[0-9A-Za-z_.-]{20,250})$/, model: 'gemini-flash-latest', prefer: [/^gemini-flash-latest$/, /flash/], voice: 'gemini-flash-latest' },
+  { id: 'groq', name: 'Groq', cost: 'free', apart: true, kind: 'openai', base: 'https://api.groq.com/openai/v1', page: 'https://console.groq.com/keys', key: /^gsk_/, prefer: [/gpt-oss-120b/, /versatile/], voice: 'whisper-large-v3-turbo' },
   { id: 'openrouter', name: 'OpenRouter', cost: 'free', priced: 1, kind: 'openai', base: 'https://openrouter.ai/api/v1', check: 'https://openrouter.ai/api/v1/key', page: 'https://openrouter.ai/settings/keys', key: /^sk-or-/, model: 'openrouter/free', prefer: [/^openrouter\/free$/, /:free$/] },
   { id: 'nvidia', name: 'NVIDIA', cost: 'free', kind: 'openai', base: 'https://integrate.api.nvidia.com/v1', checkByAsking: true, page: 'https://build.nvidia.com', key: /^nvapi-/, prefer: [/nemotron.*super/, /nemotron.*ultra/, /nemotron/] },
   { id: 'cohere', name: 'Cohere', cost: 'free', kind: 'openai', base: 'https://api.cohere.ai/compatibility/v1', check: 'https://api.cohere.com/v1/models?page_size=1', list: 'https://api.cohere.com/v1/models?endpoint=chat&page_size=200', page: 'https://dashboard.cohere.com/api-keys', key: null, prefer: [/^command-a/, /^command/] },
@@ -60,6 +60,16 @@ const backupFor = (ids, tried) => { const left = PROVIDERS.filter((p) => ids.inc
 function pickModel(p, ids) {
   for (const re of p.prefer) { const hit = ids.find((m) => re.test(m)); if (hit) return hit; }
   return p.model || ids[0] || '';
+}
+
+// other models of the same free service, for when the chosen one is overloaded, silent or closed to this key. A "latest" name is the newest model
+// under another name, so the newest is left out then. Paid services keep the model the person chose: another one could cost more
+function spareModels(p, ids, used) {
+  if (p.cost !== 'free' || p.keyless) return [];
+  const v = (m) => Number((/-(\d+(?:\.\d+)?)-/.exec(m) || [0, 0])[1]), newest = (re) => ids.filter((m) => re.test(m)).sort((a, b) => v(b) - v(a)); let l;
+  if (p.kind === 'gemini') { const full = newest(/^gemini-[\d.]+-flash$/), lite = [...ids.filter((m) => m === 'gemini-flash-lite-latest'), ...newest(/^gemini-[\d.]+-flash-lite$/)]; if (/latest$/.test(used)) full.shift(); l = []; for (let i = 0; i < Math.max(full.length, lite.length); i++) l.push(full[i], lite[i]); }
+  else l = p.prefer.flatMap((re) => ids.filter((m) => re.test(m)));
+  return [...new Set(l)].filter((m) => m && m !== used).slice(0, 4);
 }
 
 // ---- the three ways of asking. The conversation is kept in one shape and translated here ----
@@ -137,4 +147,4 @@ function toolAnswer(p, j) {
 // live voice calls that can also see: only this service offers them free, and they use the same key
 const LIVE = Object.freeze({ id: 'gemini', url: 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent', models: ['gemini-4-live', 'gemini-live-1'] });
 
-module.exports = { LIVE, PROVIDERS, SEARCH, byId, detect, tidyKey, cleanUrl, okModel, readModels, pickModel, voiceService, backupFor, authOf, question, piece, toolQuestion, toolAnswer };
+module.exports = { LIVE, PROVIDERS, SEARCH, byId, detect, tidyKey, cleanUrl, okModel, readModels, pickModel, spareModels, voiceService, backupFor, authOf, question, piece, toolQuestion, toolAnswer };

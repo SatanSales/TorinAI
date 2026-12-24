@@ -18,7 +18,7 @@ test('an error in the middle of an answer is not passed off as a complete answer
 });
 test('a server that goes silent does not leave "Thinking" on the screen for ever', async () => {
   let b = bot((_u, o) => new Promise((_r, no) => o.signal.addEventListener('abort', () => no(new Error('aborted')))), { quiet: 60 }); await b.g.ask('q');
-  assert.strictEqual(b.last().kind, 'network'); assert.match(b.last().text, /too long/); assert.strictEqual(b.g.isBusy(), false); assert.strictEqual(b.g.historyLength(), 0);
+  assert.strictEqual(b.last().kind, 'network'); assert.match(b.last().text, /did not answer in time/); assert.strictEqual(b.g.isBusy(), false); assert.strictEqual(b.g.historyLength(), 0);
   b = bot(half('silent'), { quiet: 60 }); await b.g.ask('q'); assert.strictEqual(b.last().lost, true); assert.ok(!b.last().stopped);
 });
 test('a slow answer that keeps moving is never cut off', async () => {

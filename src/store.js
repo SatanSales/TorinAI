@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = Object.freeze({ theme: 'desk', autoUpdate: true, uiMode: 'compact', workBounds: null, barAnchor: null, model: 'gemini-flash-latest', keyEnc: '', usage: null, myLimit: 0, service: 'gemini', keyring: null, models: null, customUrl: '', saveChats: true, shortcut: true, offered: false, calls: false, known: null, backup: 'ask' });
+const DEFAULTS = Object.freeze({ theme: 'desk', autoUpdate: true, uiMode: 'compact', workBounds: null, barAnchor: null, model: 'gemini-flash-latest', keyEnc: '', usage: null, myLimit: 0, service: 'gemini', keyring: null, models: null, customUrl: '', saveChats: true, shortcut: true, fast: false, offered: false, calls: false, known: null, backup: 'ask' });
 const { byId, SEARCH, okModel, cleanUrl } = require('./providers');
 const { clean: cleanFacts } = require('./models');
 const { lines } = require('./usage');
@@ -24,6 +24,7 @@ const CLEAN = {
   saveChats: (v) => (typeof v === 'boolean' ? v : undefined),
   calls: (v) => (typeof v === 'boolean' ? v : undefined), // may the microphone be used for a call with TorinAI
   shortcut: (v) => (typeof v === 'boolean' ? v : undefined), // the keys that start talking from anywhere
+  fast: (v) => (typeof v === 'boolean' ? v : undefined), // faster writing by the model on this PC (fast.js)
   offered: (v) => (typeof v === 'boolean' ? v : undefined), // starting with Windows was offered once
   localCalls: (v) => (typeof v === 'boolean' ? v : undefined), // the same for a call that stays on this PC
   autoUpdate: (v) => (typeof v === 'boolean' ? v : undefined),

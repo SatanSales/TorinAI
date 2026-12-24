@@ -15,3 +15,7 @@ test('the sealed box: programs that attack it reach no internet, no files, no ap
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'torin-t-')), 'box.json'); spawnSync(exe, [path.join(__dirname, 'harness', 'box.js'), out], { timeout: 80000, cwd: path.join(__dirname, '..') });
   const res = JSON.parse(fs.readFileSync(out, 'utf8')); assert.deepStrictEqual(res.results.filter((x) => !x.ok).map((x) => x.name + ' :: ' + x.detail), []); assert.ok(res.total >= 30);
 });
+test('nothing a person writes gets lost: first question, drafts, long texts, other chats, limits', { skip: !exe && 'no electron.exe found (run npm install or set ELECTRON_EXE)', timeout: 100000 }, () => {
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'torin-t-')), 'words.json'); spawnSync(exe, [path.join(__dirname, 'harness', 'words.js'), out], { timeout: 90000, cwd: path.join(__dirname, '..') });
+  const res = JSON.parse(fs.readFileSync(out, 'utf8')); assert.deepStrictEqual(res.results.filter((x) => !x.ok).map((x) => x.name + ' :: ' + x.detail), []); assert.ok(res.total >= 15);
+});

@@ -51,13 +51,11 @@ body.work:is([data-view="tasks"], [data-view="security"], [data-view="memory"], 
 body.work:not([data-view="chat"]) #side #newconv#newconv { background: var(--bg-raised, var(--surface)); border: 1px solid var(--border-hairline, var(--line)); box-shadow: none; color: var(--text-primary, var(--text)); }
 body.work:not([data-view="chat"]) #side #newconv#newconv:hover { background: var(--bg-raised-2, var(--surface2)); filter: none; }
 
-/* a narrow window: five buttons with their names, the rest under More */
-#morebtn, #moremenu[hidden] { display: none; }
+/* the places used less are in the menu under More; in a narrow window the rest is five buttons with their names */
+#side#side #morenavs, #moremenu[hidden] { display: none !important; } #morebtn svg path { stroke-width: 3; stroke-linecap: round; } #moremenu [aria-checked="true"]::after { content: ''; margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-primary, var(--accent)); }
 body.work.narrow.collapsed #side { height: 64px; align-items: stretch; }
 body.work.narrow.collapsed #side#side :is(#newconv, #morebtn, .navs button) { display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; height: 48px; min-width: 0; padding: 0; }
-body.work.narrow.collapsed #side#side :is([data-view="memory"], [data-view="skills"], [data-view="security"], [data-view="settings"], #audiobtn, #usagebtn) { display: none !important; }
 body.work.narrow.collapsed #side#side button > .t { display: block !important; font-size: 12px; line-height: 14px; font-weight: 500; white-space: nowrap; } body.work.narrow.collapsed #side .long { display: none; }
-#side #morebtn { border: 1px solid transparent; border-radius: 11px; background: none; box-shadow: none; color: var(--text-muted, var(--text)); } #morebtn path { stroke-width: 3; stroke-linecap: round; }
 #moremenu { position: fixed; right: 14px; bottom: 86px; z-index: 30; display: grid; gap: 2px; min-width: 220px; padding: 8px; border: 1px solid var(--border-hairline, var(--line2)); border-radius: 14px; background: var(--k-140c0ef7, var(--surface)); box-shadow: 0 12px 32px -8px #000c; }
 body:not(.desk) #moremenu { background: var(--surface); }
 #moremenu button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: none; box-shadow: none; color: var(--text); font-size: 14px; }
@@ -71,3 +69,7 @@ body:not(.desk) #moremenu { background: var(--surface); }
 #setupbox .rowb, #setupbox:not(:empty) { margin: 8px 0; }
 /* a short window has no room for both */
 @media (max-height: 900px) { #rail:has(> #jobs:not([hidden])) #audiop { display: none; } }
+
+/* no key yet: a picture, voice typing and calls cannot work, so they are not shown */
+body.nokey :is(#row #attach, #row #mic, #row #call, #sammic, #samcall) { display: none !important; }
+#security .agroup { margin-top: 10px; } #security .agroup > summary .dim { margin-left: auto; font-weight: 400; } #security .agroup section { margin-top: 18px; } #security .agroup section:first-child { margin-top: 0; }

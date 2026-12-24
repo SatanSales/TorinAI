@@ -181,3 +181,7 @@ Real windows, separate profile, the model on this PC, and a file spoken by the n
 Click-through after all changes: chat 86 of 86, skills 18 of 18, memory 44 of 44. The earlier failures were the script: it looked for pages that a narrow window now keeps under More, and it did not wait for the leaves, which now pause after an answer.
 
 Setup: run for real into an empty folder. The two speech files came from their publishers, the two voice archives from copies already on the PC; all fingerprints matched, and the voice and the model answered, in 35 s. Saving the context length was tried on a temporary model name. Not tried: a PC without the model program, the model download itself, the voice archives over the internet, a real voice and microphone, interrupting by talking, the shortcut pressed by hand, starting with Windows.
+
+## 2.10.0 (2026-12-24)
+
+262 automatic tests pass, and in real windows: words 15, chat-gemini 40, keys 29, call 35, and all parts of human.js. Run three at a time, agent, extras and lab had failures from windows covering each other; alone they pass. The real speech and voice programs were run in folders named "José Müller" and "Анна 日本": a spoken sentence came back word for word. A copy of the speech program with a missing runtime file is recognised. Not tried: a PC without that runtime, the real-window tests on GitHub's computers before this release, a real daily limit.

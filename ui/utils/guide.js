@@ -7,7 +7,7 @@ utility({ id: 'guide', name: 'Live guide', about: 'A call that walks you through
     let picked = null, off = false; const goal = me.el('input', 'ggoal'), tiles = me.el('div', 'gtiles'), note = me.el('div', 'fnote'), row = me.el('div', 'chips'); note.setAttribute('role', 'status');
     goal.type = 'text'; goal.maxLength = 300; goal.placeholder = 'What do you want to do? You can also just say it on the call.'; goal.setAttribute('aria-label', 'What do you want to do?');
     const go = me.button('Start call', async () => { if (!picked) return; go.disabled = true; note.textContent = 'Starting the call…'; const r = await me.run('start', { id: picked, goal: goal.value }); if (off) return; if (r && r.error) fail(r); else note.textContent = 'The call is running in the small strip.'; go.disabled = !picked; }, 'on'); go.disabled = true;
-    const fail = (r) => { note.textContent = r.error + ' '; if (r.setup) note.appendChild(me.button('Open Settings', () => setView('settings'))); };
+    const fail = (r) => { note.textContent = r.error + ' '; if (r.setup) note.appendChild(me.button('Open Settings', goKeys)); };
     const find = me.button('Choose a window', async () => {
       note.textContent = 'Looking for open windows…'; const r = await me.run('windows'); if (off) return; if (!r || r.error) return fail(r || { error: 'That did not work.' });
       find.textContent = 'Look again'; tiles.textContent = ''; picked = null; go.disabled = true; note.textContent = r.windows.length ? 'Click the window TorinAI should see. It sees only that one.' : 'No other window is open. Open the one you need help with, then look again.';

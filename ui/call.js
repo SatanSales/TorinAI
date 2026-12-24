@@ -13,12 +13,12 @@
       // a call that stays on this PC asks its own question, and its yes does not count for the other kind
       if (r && r.ask && r.local) { if (!(await window.utils.question('TorinAI', MINE, 'in Settings, Chats and voice', () => true))) return; r = await window.api.call(true, who); }
       else if (r && r.ask) { if (!(await window.utils.question('TorinAI', ASK, 'in Settings, Chats and voice', () => window.api.setSettings({ calls: true })))) return; r = await window.api.call(false, who); }
-      if (r && r.error) { const e = addMsg(r.error, 'err'); if (r.setup) actions(e, [['Open Settings', goSettings]]); }
+      if (r && r.error) { const e = addMsg(r.error, 'err'); if (r.setup) actions(e, [['Open Settings', goKeys]]); }
     } catch { addMsg('The call could not start. Try again.', 'err'); } finally { dialing = false; }
   }; phone.onclick = dial;
   // two choices about calls that live on this screen only
   const kept = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1'; } catch { return d; } }; for (const [id, k, d] of [['cueson', 'torin-cues', true], ['bargeon', 'torin-barge', false]]) { $(id).checked = kept(k, d); $(id).onchange = () => { try { localStorage.setItem(k, $(id).checked ? '1' : '0'); } catch {} }; }
-  window.api.getSettings().then((s) => { $('keyson').checked = s.shortcut !== false; if (s.keys) $('keysname').textContent = s.keys.replace('Control', 'Ctrl').replace(/\+/g, ' + ') + ' starts talking, from any program (calls on this PC)'; $('winon').checked = s.atStart === true; }).catch(() => {}); $('keyson').onchange = () => window.api.setSettings({ shortcut: $('keyson').checked }); $('winon').onchange = () => window.api.setSettings({ atStart: $('winon').checked });
+  window.api.getSettings().then((s) => { $('keyson').checked = s.shortcut !== false; if (s.keys) $('keysname').textContent = s.keys.replace('Control', 'Ctrl').replace(/\+/g, ' + ') + ' starts a call from any program, while TorinAI runs (also hidden in the tray)'; $('winon').checked = s.atStart === true; }).catch(() => {}); $('keyson').onchange = () => window.api.setSettings({ shortcut: $('keyson').checked }); $('winon').onchange = () => window.api.setSettings({ atStart: $('winon').checked });
   const time = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   show(false); window.api.on('guide', (m) => { if (m && m.state === 'allowed') $('callson').checked = m.on === true; });
   if (work) { window.api.on('guide', (m) => { if (!m) return; if (m.state === 'begin') show(true); else if (m.state === 'end') { show(false); if (m.text) addMsg(m.text, 'err'); } }); return; }

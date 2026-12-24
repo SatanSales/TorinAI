@@ -40,17 +40,25 @@ function createUsage({ store, now = () => new Date() }) {
   };
 }
 
-// reads a "too many requests" reply: was it the DAILY request limit, and did it say how big that limit is?
+// when the free allowance of the service that counts in Pacific time starts again, as this PC's clock shows it
+function resetTime(now = new Date()) {
+  const day = DAY.format(now); let t = Math.ceil(now.getTime() / 900000) * 900000; while (DAY.format(new Date(t)) === day) t += 900000;
+  const d = new Date(t); return 'at ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + (d.toDateString() === now.toDateString() ? ' today' : ' tomorrow');
+}
+// reads a "too many requests" reply: was it the DAILY request limit, and did it say how big that limit is? minute: it names a limit for a minute
 function dailyLimit(body) {
   try {
     for (const d of JSON.parse(body).error.details || []) {
       for (const v of d.violations || []) {
         const id = String(v.quotaId || '');
-        if (/PerDay/i.test(id) && /Request/i.test(id)) return { daily: true, limit: count(Number(v.quotaValue)) };
+        if (/PerDay/i.test(id) && /Request/i.test(id)) return { daily: true, limit: count(Number(v.quotaValue)), pacific: true };
       }
     }
   } catch {}
-  return { daily: false, limit: 0 };
+  // the other services say it in words: "on requests per day (RPD): Limit 1000, Used 1000"
+  const s = String(body), day = /\b(requests|tokens) per day\b|\b[RT]PD\b|per-day\b/i.exec(s);
+  if (day) { const n = /^(requests|RPD)/i.test(day[0]) && /\bLimit:? (\d+)/i.exec(s); return { daily: true, limit: n ? count(Number(n[1])) : 0 }; }
+  return { daily: false, limit: 0, ...(/per ?minute|\b[RT]PM\b/i.test(s) ? { minute: true } : {}) };
 }
 
-module.exports = { createUsage, dailyLimit, lines };
+module.exports = { createUsage, dailyLimit, resetTime, lines };

@@ -35,7 +35,7 @@ function setStatus(s) {
   statusEl.dataset.s = s; statusEl.textContent = word;
 }
 const syncSend = () => { $('send').disabled = busy || (!cmd.value.trim() && !attached.length); };
-function clearLog() { log.textContent = ''; stick = true; if (!work) log.style.display = 'none'; pending = null; welcome(); fit(); }
+function clearLog() { log.textContent = ''; stick = true; if (!work) log.style.display = 'none'; pending = null; settled(); welcome(); fit(); }
 // small buttons under a message
 function actions(el, list) {
   const act = document.createElement('span'); act.className = 'act';
@@ -49,9 +49,17 @@ function copyPlain(text, b) {
 }
 const answerButtons = (el) => actions(el, [['Copy', (b) => copyPlain(el.raw, b), 'Copy this answer'], ['Read aloud', (b) => window.readAloud(el.md.innerText.replace(/^Copy$/gm, ''), b), 'Read this answer aloud']]);
 const goSettings = () => { if (work) setView('settings'); else window.api.layout('work', 'settings'); };
+// Settings opens with its sections closed; from a message about a key, that one is open
+const goKeys = () => { if (work) { $('keygrp').open = true; setView('settings'); } else window.api.layout('work', 'keys'); };
 let lastSent = null; // so "Try again" can send the same thing
-function retry(b) { if (busy || !lastSent) return; b?.closest('.act').remove(); setBusy(true); window.api.ask(lastSent.text, lastSent.pics, true); }
+function retry(b) { if (busy || !lastSent) return; b?.closest('.act')?.remove(); setBusy(true); window.api.ask(lastSent.text, lastSent.pics, true); }
 function otherKey(b) { if (busy || !lastSent) return; window.api.useBackup(); retry(b); }
+function lighter(b) { if (busy || !lastSent) return; window.api.useBackup('model'); retry(b); }
+// a question that has no answer yet: it can be sent as it is, or, without a key, after one is added
+let waiting = null;
+function unanswered(el) { waiting = el; el.querySelector('.act')?.remove(); el.firstChild.textContent = hasKey ? 'Your question is still here, without an answer.' : 'TorinAI needs your API key before it can answer. Add it once in Settings. Your question stays here.'; actions(el, [hasKey ? ['Send it now', retry] : ['Add my key', goKeys]]); }
+function settled() { waiting?.remove(); waiting = null; $('startchat').textContent = START; }
+const START = $('startchat').textContent;
 
 // ---------- the first thing you see: how to start ----------
 const EXAMPLES = [
@@ -72,22 +80,26 @@ function welcome() {
   const h = document.createElement('h2'), p = document.createElement('p'); w.append(h, p);
   const title = (t) => { if (work && window.pixels && body.classList.contains('desk')) window.pixels(h, t, { size: 14, scale: 3, lines: 2, center: true, weight: 600 }); else h.textContent = t; };
   const add = (label, run, cls, pic) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pic) b.prepend(picture(pic)); if (cls) b.className = cls; b.onclick = run; w.appendChild(b); };
-  if (!hasKey) { title('Welcome'); p.textContent = 'TorinAI needs a free key before it can answer. It takes about a minute. Or it can run a model on this PC.'; add('Set it up', goSettings, 'on'); add('Use this PC', () => { window.openLocal?.(); goSettings(); }); return; }
+  if (!hasKey) { title('Welcome'); p.textContent = 'TorinAI needs a free key before it can answer (about a minute), or a model that runs on this PC (more private, but a large download). Which one?'; add('Free online key', goKeys, 'on'); add('Run on this PC', () => { window.openLocal?.(); goSettings(); }); return; }
   title('What can I help with?'); p.textContent = work ? 'Type below, or start with one of these.' : 'Type above, or start with one of these.';
   for (const [label, start, pic] of canOpen() ? [OPENS, ...EXAMPLES.slice(1)] : EXAMPLES) add(label, () => startWith(start), '', pic);
 }
 function needKey() {
   pending?.remove(); pending = null; setBusy(false); setStatus('approval');
-  const el = addMsg('TorinAI needs your API key before it can answer. Add it once in Settings.', 'err');
-  actions(el, [['Add my key', goSettings]]);
+  unanswered(addMsg('-', 'err'));
 }
 window.api.on('chat', (m) => {
   if (!m || typeof m !== 'object') return;
+  if (!['update', 'busy', 'user'].includes(m.state)) for (const el of log.querySelectorAll('.msg.update')) if (/-wait$/.test(el.dataset.at)) el.remove(); // a note about waiting ends with the waiting
   if (m.state === 'user') {
-    const pics = (Array.isArray(m.images) ? m.images : []).filter((i) => /^[A-Za-z0-9+/]+={0,2}$/.test(i.data)).map((i) => ({ url: 'data:image/' + (i.data.startsWith('/9j/') ? 'jpeg' : i.data.startsWith('R0lG') ? 'gif' : i.data.startsWith('UklG') ? 'webp' : 'png') + ';base64,' + i.data }));
+    settled(); outbox = null;
+    const pics = (Array.isArray(m.images) ? m.images : []).filter((i) => /^[A-Za-z0-9+/]+={0,2}$/.test(i.data)).map((i) => asPicture(i.data));
     lastSent = { text: pics.length && m.text === '(picture)' ? '' : m.text, pics: m.images || [] };
     raise(); addMsg(m.text, 'user', pics); pending = addMsg('Thinking…', 'bot pending'); setBusy(true);
-  } else if (m.state === 'history') { clearLog(); setBusy(false); for (const h of m.items || []) { const el = addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (h.kind !== 'user') answerButtons(el); } if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); } }
+  } else if (m.state === 'history') { clearLog(); setBusy(false); for (const h of m.items || []) { const el = addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (h.kind !== 'user') answerButtons(el); } if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); }
+    const l = (m.items || []).at(-1); if (l && l.kind === 'user') { lastSent = { text: l.text === '(picture)' ? '' : l.text, pics: [] }; if (!m.busy) unanswered(addMsg('-', 'update')); } }
+  else if (m.state === 'refused') { // it was not sent: back into the box with it, whole
+    if (outbox) { putBack(outbox); outbox = null; } addMsg(m.text, 'err'); if (m.most) current.most = m.most; if (m.idle) setBusy(false); }
   else if (m.state === 'busy') { setBusy(true); }
   else if (m.state === 'update') { // a short note on what is being done, above the answer; it is not kept with the chat
     const at = m.id + '-' + m.block; let el = [...log.querySelectorAll('.msg.update')].find((x) => x.dataset.at === at);
@@ -102,7 +114,8 @@ window.api.on('chat', (m) => {
   } else if (m.state === 'error') {
     pending?.remove(); pending = null; const el = addMsg(m.text || 'Something went wrong.', 'err'); setBusy(false);
     const fix = ['key', 'credit', 'model'].includes(m.kind);
-    const list = fix ? [['Open Settings', goSettings]] : lastSent && m.kind && m.kind !== 'bad' ? [['Try again', retry]] : [];
+    const list = fix ? [['Open Settings', goKeys]] : lastSent && m.kind && m.kind !== 'bad' && !m.daily ? [['Try again', retry]] : [];
+    if (m.lighter && lastSent) list.unshift(['Try a lighter model', lighter, 'Send this again with another model of the same service, and keep using that one. You can change it back in Settings.']);
     if (m.backup && lastSent) list.unshift([m.backup === 'paid' ? 'Use my other key (paid)' : 'Use my other key', otherKey, 'Send this again with your other saved key, and keep using that one']);
     if (list.length) actions(el, list);
     if (m.kind === 'key') setStatus('approval');
@@ -148,14 +161,30 @@ async function readPicture(f) {
 }
 $('attach').onclick = () => $('pick').click();
 $('pick').onchange = () => { addFiles([...$('pick').files]); $('pick').value = ''; };
-cmd.addEventListener('paste', (e) => { const fs = [...(e.clipboardData ? e.clipboardData.files : [])].filter((f) => f.type.startsWith('image/')); if (fs.length) { e.preventDefault(); addFiles(fs); } });
+// the chat reads pictures only. Anything else is not dropped without a word: Tasks can read documents
+function taken(files) {
+  const pics = files.filter((f) => f.type.startsWith('image/')), rest = files.filter((f) => !f.type.startsWith('image/')); if (pics.length) addFiles(pics); if (!rest.length) return;
+  const doc = rest.some((f) => /\.(txt|md|csv|json|xml|html|log|docx|pdf)$/i.test(f.name)), one = rest.length === 1 ? '"' + rest[0].name.slice(0, 80) + '"' : 'These files';
+  const el = addMsg(doc ? one + ' cannot go into the chat, which takes only pictures. Tasks can read documents: press "Add documents" there and choose it.' : one + ' cannot be used here. The chat takes pictures, and Tasks can read documents such as PDF, Word and text files.', 'err');
+  if (doc) actions(el, [['Open Tasks', () => { if (work) setView('tasks'); else window.api.layout('work', 'tasks'); }]]);
+}
+cmd.addEventListener('paste', (e) => { const fs = [...(e.clipboardData ? e.clipboardData.files : [])]; if (fs.length && (fs.some((f) => f.type.startsWith('image/')) || !e.clipboardData.getData('text/plain'))) { e.preventDefault(); taken(fs); } });
 document.addEventListener('dragover', (e) => { if ([...(e.dataTransfer ? e.dataTransfer.types : [])].includes('Files')) { e.preventDefault(); body.classList.add('dragover'); } });
 document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) body.classList.remove('dragover'); });
-document.addEventListener('drop', (e) => { e.preventDefault(); body.classList.remove('dragover'); addFiles([...(e.dataTransfer ? e.dataTransfer.files : [])].filter((f) => f.type.startsWith('image/'))); });
+document.addEventListener('drop', (e) => { e.preventDefault(); body.classList.remove('dragover'); taken([...(e.dataTransfer ? e.dataTransfer.files : [])]); });
 
+let outbox = null; // what was just sent, until the app has taken it
+const asPicture = (data) => ({ data, url: 'data:image/' + (data.startsWith('/9j/') ? 'jpeg' : data.startsWith('R0lG') ? 'gif' : data.startsWith('UklG') ? 'webp' : 'png') + ';base64,' + data });
+function putBack(d) { cmd.value = [d.text, cmd.value].filter((x) => x.trim()).join('\n\n'); attached = [...d.pics, ...attached].slice(0, 4); renderThumbs(); syncSend(); cmd.dispatchEvent(new Event('input')); }
+// what is typed but not sent moves along when the person goes from the bar to the full window or back: no words means hand it over
+window.api.on('draft', (d) => {
+  if (d) return putBack({ text: String(d.text || ''), pics: (d.images || []).filter((i) => /^[A-Za-z0-9+/]+={0,2}$/.test(i.data)).map((i) => asPicture(i.data)) });
+  if (!cmd.value.trim() && !attached.length) return; window.api.draft(cmd.value, attached); cmd.value = ''; attached = []; renderThumbs(); cmd.dispatchEvent(new Event('input'));
+});
 function submit() {
   const v = cmd.value.trim(); if ((!v && !attached.length) || busy) return;
-  const sent = attached; attached = []; cmd.value = ''; renderThumbs(); syncSend();
+  if (current.most && v.length > current.most) return void addMsg('That is ' + v.length.toLocaleString('en-US') + ' letters, and one message to this model can hold ' + current.most.toLocaleString('en-US') + '. Nothing was sent. Shorten it, or send it in parts.', 'err');
+  const sent = attached; outbox = { text: v, pics: sent }; attached = []; cmd.value = ''; renderThumbs(); syncSend();
   setStatus('working');
   busy = true; body.classList.add('busy'); syncSend();
   grow();
@@ -220,21 +249,22 @@ if (work) {
     body.dataset.view = name; applySide();
     $('head').querySelector('h1').textContent = TITLES[name] || 'Conversation';
     document.querySelectorAll('#side [data-view]').forEach((b) => (b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-    if (['memory', 'skills', 'security', 'settings'].includes(name)) $('morebtn').setAttribute('aria-current', 'page'); else $('morebtn').removeAttribute('aria-current');
+    if ($('morenavs').querySelector('[data-view="' + name + '"]')) $('morebtn').setAttribute('aria-current', 'page'); else $('morebtn').removeAttribute('aria-current');
     settings.style.display = name === 'settings' ? 'flex' : 'none';
     welcome(); if (name === 'chat') log.scrollTop = log.scrollHeight; else if (name === 'settings') loadModels();
     if (window.drawUtilities) window.drawUtilities(); if (window.drawAgent) window.drawAgent(); if (window.drawMemory) window.drawMemory(); if (window.drawPlanner) window.drawPlanner(); if (window.drawSkills) window.drawSkills();
   };
   document.querySelectorAll('#side [data-view]').forEach((b) => (b.onclick = () => { if (b.dataset.view === 'utils') window.drawUtilities(true); setView(b.dataset.view); }));
-  // ---------- in a narrow window: five buttons with their names, the rest under More ----------
+  // ---------- the side bar shows the five places used most; the rest is under More, so that there is less to choose from at once ----------
   const more = $('morebtn'), menu = document.createElement('div'); menu.id = 'moremenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'More'); menu.hidden = true; card.append(menu);
   const closeMore = (back) => { if (menu.hidden) return; menu.hidden = true; more.setAttribute('aria-expanded', 'false'); if (back) more.focus(); };
   more.onclick = () => {
     if (!menu.hidden) return closeMore(true); menu.textContent = '';
-    for (const [sel, name] of [['[data-view="memory"]'], ['[data-view="skills"]'], ['[data-view="security"]'], ['#usagebtn', 'Usage today'], ['[data-view="settings"]']]) {
-      const from = $('side').querySelector(sel), b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.append(from.querySelector('svg').cloneNode(true), name || from.querySelector('.t').textContent);
+    for (const from of $('morenavs').children) {
+      if (from.style.display === 'none' || (from.id === 'audiobtn' && window.innerWidth < 860)) continue; const b = document.createElement('button'), pressed = window.innerWidth >= 860 && from.getAttribute('aria-pressed'); b.type = 'button'; b.dataset.go = from.dataset.view || from.id; b.setAttribute('role', pressed ? 'menuitemcheckbox' : 'menuitem'); if (pressed) b.setAttribute('aria-checked', pressed); b.append(from.querySelector('svg').cloneNode(true), from.querySelector('.t').textContent);
       if (from.getAttribute('aria-current')) b.setAttribute('aria-current', 'page'); b.onclick = () => { closeMore(); from.click(); }; menu.append(b);
     }
+    const at = more.getBoundingClientRect(), low = window.innerWidth < 760; menu.style.left = low ? '' : at.left + 'px'; menu.style.right = low ? '' : 'auto'; menu.style.bottom = low ? '' : window.innerHeight - at.top + 8 + 'px';
     menu.hidden = false; more.setAttribute('aria-expanded', 'true'); menu.firstChild.focus();
   };
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#moremenu, #morebtn')) closeMore(); });
@@ -289,7 +319,9 @@ let folded = null;
 function showKey(s) {
   // once something answers, the steps to add a key fold away; they open again when a key is missing or was lost. In between the person decides
   const done = !!s.hasKey && !(s.locked && s.locked.length); if (done !== folded) { folded = done; $('keysteps').open = !done; $('keysteps').firstElementChild.textContent = s.hasKey ? 'Add another key' : 'Add a key'; }
-  current = s; hasKey = !!s.hasKey; ready = true; applySide();
+  current = s; hasKey = !!s.hasKey; if (!ready) $('keygrp').open = !done; else if (!done) $('keygrp').open = true; ready = true; applySide();
+  // without a key nothing can answer yet: what needs one is not offered
+  body.classList.toggle('nokey', !hasKey); for (const id of ['backupmore', 'spentmore', 'measuremore']) $(id).hidden = !hasKey; $('searchmore').hidden = !hasKey && !s.search;
   if (hasKey && statusEl.dataset.s === 'approval') setStatus('ready');
   $('delkey').textContent = s.chosen === 'local' ? 'Stop using the model on this PC' : 'Remove saved key';
   keyState(hasKey ? s.service === 'local' ? 'You are all set. TorinAI is using a model on this PC (' + s.model + ').' : 'You are all set. TorinAI is using your ' + nameOf(s.service) + ' key' + (s.encrypted ? '.' : ', for this session only (Windows encryption is not available).') : s.locked && s.locked.length ? '' : 'No key yet.', hasKey ? 'good' : s.locked && s.locked.length ? 'bad' : '');
@@ -298,6 +330,7 @@ function showKey(s) {
   $('delkey').hidden = !hasKey; $('startchat').hidden = true; $('searchstate').textContent = s.search ? 'A search key is saved. Web research can search the whole web.' : 'No search key. Web research uses Wikipedia.'; $('delsearch').hidden = !s.search;
   fillModels([]); if (work && body.dataset.view === 'settings') loadModels();
   if (s.myLimit) $('mylimit').value = s.myLimit;
+  if (waiting) unanswered(waiting);
   welcome(); fit();
 }
 // what is known about the chosen model; what is not known is said too
@@ -318,12 +351,12 @@ $('savekey').onclick = async () => {
     const r = await window.api.saveKey(v, $('service').value, $('serviceurl').value);
     if (r.ok) {
       $('keybox').value = ''; $('service').value = ''; pickService(); if (r.search) { $('searchmore').open = true; keyState('Web search key saved' + (r.saved === 'session' ? ', for this session only.' : '.') + ' Switch on Web research under Security & Permissions to use it.', 'good'); $('savekey').disabled = false; return; }
-      keyState('Key saved for ' + r.name + (r.saved === 'session' ? ', for this session only.' : '.') + (r.note ? ' ' + r.note : ' You are ready to chat.'), 'good'); $('startchat').hidden = false;
+      keyState('Key saved for ' + r.name + (r.saved === 'session' ? ', for this session only.' : '.') + (r.note ? ' ' + r.note : ' You are ready to chat.'), 'good'); $('startchat').hidden = false; $('startchat').textContent = waiting && lastSent ? 'Send my question now' : START;
     } else { keyState(r.error || 'The key was not saved.', 'bad'); $('keysteps').open = true; if (r.ask) { $('keymore').open = true; $('service').focus(); } }
   } catch { keyState('The key was not saved.', 'bad'); }
   $('savekey').disabled = false;
 };
-$('startchat').onclick = () => { setView('chat'); cmd.focus(); };
+$('startchat').onclick = () => { setView('chat'); if (waiting && hasKey) retry(); cmd.focus(); };
 function pickService() { const id = $('service').value, s = services.find((x) => x.id === id); $('urlrow').hidden = id !== 'custom'; $('getother').hidden = !(s && s.page); }
 $('service').onchange = pickService;
 $('getother').onclick = () => window.api.openKeyPage($('service').value);
@@ -351,7 +384,7 @@ let sureAll = false;
 $('clearchats').onclick = () => { const b = $('clearchats'), back = () => { sureAll = false; b.textContent = 'Delete all saved chats'; }; if (!sureAll) { sureAll = true; b.textContent = 'Click again to delete them all for good'; setTimeout(back, 5000); return; } back(); window.api.clearChats(); };
 $('mylimit').onchange = async () => { const r = await window.api.setSettings({ myLimit: Math.max(0, Math.floor(Number($('mylimit').value) || 0)) }); $('mylimit').value = r.myLimit || ''; };
 window.api.on('key', showKey);
-window.api.on('view', (v) => { if (work && v === 'guide') { const go = () => window.utils.open('guide'); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); } if (work && v === 'settings') { setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
+window.api.on('view', (v) => { if (work && v === 'guide') { const go = () => window.utils.open('guide'); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); } if (work && (v === 'settings' || v === 'keys')) { if (v === 'keys') $('keygrp').open = true; setView('settings'); if (!hasKey) setTimeout(() => $('keybox').focus(), 50); } });
 $('quit').onclick = () => window.api.quit();
 window.api.getSettings().then((s) => { $('theme').value = s.theme; $('callson').checked = s.calls === true; $('savechats').checked = s.saveChats && s.encrypted; if (!s.encrypted) { $('savechats').disabled = true; $('chatnote').textContent = 'Chats cannot be saved, because Windows encryption is not available for this account.'; } window.appVersion = s.version; services = s.services || []; for (const x of services) option($('service'), x.id, x.name + (x.cost ? ' (' + (x.cost === 'free' ? 'has a free plan' : 'paid') + ')' : '')); showKey(s); window.dispatchEvent(new Event('settings')); if (work && !s.hasKey && body.dataset.view !== 'utils') setView('settings'); }).catch(() => {});
 // the look: html[data-theme] drives every colour, body.desk says it is one of the four pixel themes. A change fades over; the first one does not

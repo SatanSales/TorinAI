@@ -69,3 +69,12 @@ test('the first piece of an answer may end at a comma, a short one does not', ()
   const { opening } = require('../src/localcall');
   assert.deepStrictEqual(opening('I cannot browse your files, but I can'), { part: 'I cannot browse your files,', rest: 'but I can' }); assert.strictEqual(opening('Well, then we'), null); assert.strictEqual(opening('No commas here at all'), null);
 });
+
+test('the speech and voice programs get only short names, so a user name with accents does not matter; a missing Windows part is named', async () => {
+  const { EventEmitter } = require('events'), crypto = require('crypto'), dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'torin-é-')), 'José 日本'), sum = crypto.createHash('sha256').update('x').digest('hex'), ran = []; fs.mkdirSync(path.join(dir, 'v'), { recursive: true }); for (const f of ['e.exe', 'm.bin', 'v/e.exe']) fs.writeFileSync(path.join(dir, f), 'x'); let code = 0;
+  const run = (exe, args, o) => { ran.push({ args, cwd: o.cwd }); const p = new EventEmitter(); p.stdout = new EventEmitter(); p.stdout.setEncoding = () => {}; p.stdin = new EventEmitter(); p.stdin.end = () => {}; const w = args.find((a) => /output-filename/.test(a)); if (w) { const b = Buffer.alloc(24); b.write('data', 12); b.writeUInt32LE(4, 16); fs.writeFileSync(path.join(o.cwd, w.split('=')[1]), b); } setImmediate(() => p.emit('close', code)); return p; };
+  const s = createSpeech({ dir, run, about: { folder: [], exe: 'e.exe', files: { 'e.exe': sum }, model: 'm.bin', modelSum: sum } }); assert.ok(await s.test());
+  const v = require('../src/say').createSay({ dir, run, about: { folder: ['v'], exe: 'e.exe', files: { 'e.exe': sum }, speakers: { heart: 1, puck: 2 }, args: (at) => ['--m=' + at('model/m')] } }); assert.strictEqual((await v.sound('hi')).length, 4);
+  for (const r of ran) { assert.ok(!/[^\x20-\x7e]/.test(r.args.join(' ')), r.args.join(' ')); assert.ok(r.cwd.startsWith(dir)); } assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'v')), ['e.exe'], 'the sound file is gone');
+  code = 0xC0000135; await assert.rejects(s.test(), (e) => e.runtime === true && /Visual C\+\+/.test(e.message));
+});

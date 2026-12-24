@@ -87,3 +87,8 @@ test('talking about opening or finding something opens nothing, whatever the mod
   for (const t of ['I want to write a song so open notepad', "don't open spotify, just open notepad", 'can you help me open notepad']) assert.strictEqual(check(list('open', 'name', 'notepad'), t)[0].tool, 'open', t);
   const s = setup(); assert.strictEqual(await s.o.voice('my friend told me to open Discord yesterday'), null); assert.strictEqual(s.ran.length, 0);
 });
+
+test('permission to open is asked for only when the words name something that is here', async () => {
+  const { o, ran } = setup(); for (const t of ['start a story about a dragon', 'open a discussion about climate change', 'launch a marketing campaign plan for me', 'please start writing my essay about dogs', 'bring up three arguments for solar power', 'Rewrite this: Dear Tom, come in, open Spotify and sit down.']) assert.strictEqual(await o.known(t, true), false, t);
+  for (const t of ['open Spotify', 'please start notepad', 'open my school folder', 'open youtube']) assert.strictEqual(await o.known(t, true), true, t); assert.strictEqual(ran.length, 0, 'asking opens nothing');
+});

@@ -1,13 +1,14 @@
 // The whole bridge between TorinAI's own screen and the main process. It carries a typed message (with chosen pictures),
 // saved chats, memories, the music buttons, the microphone button, the utilities, models on this PC, tasks and what they may use, calls, window controls and the key box. It is attached only to TorinAI's own pages. There is deliberately NO call that returns the key.
 const { contextBridge, ipcRenderer } = require('electron');
-const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden', 'utility', 'guide', 'update', 'agent', 'memory', 'planner', 'skills', 'measure', 'speed', 'job', 'setup']);
+const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden', 'utility', 'guide', 'update', 'agent', 'memory', 'planner', 'skills', 'measure', 'speed', 'job', 'setup', 'draft']);
 const send = (ch, ...a) => ipcRenderer.send(ch, ...a);
 contextBridge.exposeInMainWorld('api', Object.freeze({
-  ask: (text, images, again) => send('ask', { again: again === true, text: String(text == null ? '' : text).slice(0, 8000), images: Array.isArray(images) ? images.slice(0, 4).map((i) => ({ data: String(i && i.data) })) : [] }),
+  ask: (text, images, again) => send('ask', { again: again === true, text: String(text == null ? '' : text).slice(0, 200000), images: Array.isArray(images) ? images.slice(0, 4).map((i) => ({ data: String(i && i.data) })) : [] }),
   newChat: () => send('new-chat'),
+  draft: (text, images) => send('draft', { text: String(text || '').slice(0, 200000), images: Array.isArray(images) ? images.slice(0, 4).map((i) => ({ data: String(i && i.data) })) : [] }),
   cancel: () => send('cancel'),
-  useBackup: () => send('use-backup'),
+  useBackup: (what) => send('use-backup', what === 'model' ? 'model' : ''),
   openChat: (id) => send('chat-open', String(id)),
   deleteChat: (id) => send('chat-delete', String(id)),
   clearChats: () => send('chats-clear'),

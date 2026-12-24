@@ -27,6 +27,13 @@ jobs:
         shell: bash
         env:
           ELECTRON_EXE: none
+      # the tests that open real windows. Each may be tried twice, because these computers are slow and have no screen of their own
+      - name: Real windows
+        shell: bash
+        run: |
+          node node_modules/electron/install.js; export ELECTRON_EXE="$PWD/node_modules/electron/dist/electron.exe"; test -f "$ELECTRON_EXE"
+          go() { node --test test/electron.test.js 2>&1 | tee "$RUNNER_TEMP/step.log"; }
+          go || go || { grep -E '✖|::|Error' "$RUNNER_TEMP/step.log" | head -8 | sed 's/^/::error::/'; exit 1; }
       - name: Is this version new?
         id: v
         shell: bash

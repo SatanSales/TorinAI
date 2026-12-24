@@ -11,6 +11,8 @@ Settings, "Run a model on this PC (no key)": TorinAI looks at the processor, mem
 ## Commands and MCP
 In a task (not in a chat) TorinAI can run a Windows command or use an MCP server you added, if you switch that on under Security & Permissions. It shows you the exact request and waits for your yes every time.
 
+With Qwen 3.5 4B on an NVIDIA card, the same place offers "Turn on faster writing": an 81 MB download that makes long answers come about a quarter sooner and takes 2.7 GB on the drive.
+
 ## Calls on this PC
 With a model on this PC and the free speech files in place (the "Set up TorinAI" button gets both), the phone button starts a call that never leaves the PC: just talk, and a voice answers after about 1.3 seconds of silence. One sentence can ask for several things, such as "open Notepad, then Spotify, then google thai places near me". The model on this PC thinks before each step of a Task, and in chat when you write "think hard". It asks once whether it may open things; after that, saying "open Spotify" or "open my school folder" does it at once. You can also say "remind me to call Anna at 5", "remember that ...", "add milk to my list" or "start a task to ..."; it repeats what it understood and saves only after your yes. A shortcut shown in Settings starts talking from any program.
 

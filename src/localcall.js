@@ -70,7 +70,7 @@ function createLocalCall({ speech, talk, model, emit, voice = null, opener = nul
         if (c !== me || ctl.signal.aborted) return;
         if (done && done.opened && jobs) jobs.opened();
         await reply(me, ctl, done ? done.say : '', !!(done && done.rest), (done && done.left) || '');
-      } catch (e) { if (c === me && !ctl.signal.aborted) trouble(me, e.message); }
+      } catch (e) { if (c === me && !ctl.signal.aborted) { if (e.runtime) end(e.message + ' Press "Set up TorinAI" in Settings to get it.'); else trouble(me, e.message); } }
     },
     hush() { if (c) { c.at = now(); hush(); } },
     stop: (text) => end(text),

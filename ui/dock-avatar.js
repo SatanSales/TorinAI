@@ -57,12 +57,10 @@ function drawMic() {
   const s = mic.dataset.s, b = $('sammic'), t = { on: 'Stop', wait: 'Writing…' }[s] || 'Voice'; b.setAttribute('aria-pressed', String(s === 'on')); b.disabled = s === 'wait'; b.lastElementChild.textContent = t;
   b.hidden = mic.style.display === 'none'; const c = $('samcall'), live = call.dataset.s === 'on'; c.setAttribute('aria-pressed', String(live)); c.title = call.title; c.lastElementChild.textContent = live ? 'End call' : 'Call';
 }
-const drawLook = () => { for (const b of drop.querySelectorAll('[data-theme]')) b.setAttribute('aria-pressed', String(b.dataset.theme === body.dataset.look)); };
 const act = (id, run) => { $(id).onclick = () => { shut(); run(); }; };
 act('sammic', () => mic.click()); act('samcall', () => call.click());
 act('samnew', () => { if (work) $('newconv').click(); else { window.api.newChat(); cmd.focus(); } });
-for (const b of drop.querySelectorAll('[data-theme]')) b.onclick = () => { $('theme').value = b.dataset.theme; $('theme').dispatchEvent(new Event('change')); };
-for (const [label, start, pic] of EXAMPLES) { const b = document.createElement('button'); b.type = 'button'; b.append(picture(pic), label); b.onclick = () => { shut(); startWith(start); }; $('samlist').appendChild(b); }
+for (const [label, start, pic] of EXAMPLES.slice(0, 2)) { const b = document.createElement('button'); b.type = 'button'; b.append(picture(pic), label); b.onclick = () => { shut(); startWith(start); }; $('samlist').appendChild(b); }
 
 // ---------- light behind him: one set of colours for each theme, faded over 400 ms ----------
 const LIGHT = {
@@ -141,7 +139,7 @@ function connect() {
   listen(document, 'visibilitychange', () => { if (document.hidden) moment = ''; here(); update(); }); listen(window, 'focus', () => { here(); wake(); }); listen(document, 'pointerdown', here); listen(document, 'keydown', here); listen(still, 'change', wake); listen(window, 'resize', fits);
   listen(cmd, 'input', () => { typed = active = performance.now(); update(); });
   listen(window, 'reading', (e) => { const d = e.detail.do; reading = d !== 'stop'; active = performance.now(); if (d === 'word') beat = Math.min(1, .55 + e.detail.long / 16); update(); });
-  listen(window, 'looked', () => { from = copy(col); kind = theme(); since = performance.now(); drawLook(); fits(); film(); });
+  listen(window, 'looked', () => { from = copy(col); kind = theme(); since = performance.now(); fits(); film(); });
   watch(mic, { attributes: true, attributeFilter: ['data-s', 'style'] }, () => { active = performance.now(); drawMic(); update(); }); watch(call, { attributes: true, attributeFilter: ['data-s'] }, () => { drawMic(); update(); });
   watch(body, { attributes: true, attributeFilter: ['class', 'data-view'] }, () => { if (!shown()) show(false); update(); }); watch(statusEl, { attributes: true }, update);
   tick = setInterval(update, 1000);
@@ -156,6 +154,6 @@ window.api.on('chat', (m) => {
 });
 function dispose() { live = false; clearInterval(tick); clearTimeout(timer); for (const v of clips) v.pause(); for (const off of offs.splice(0)) off(); cancelAnimationFrame(raf); raf = 0; show(false); body.classList.remove('hasavatar'); }
 (work ? $('dock') : card).appendChild(sam);
-drawMic(); drawLook(); connect(); fits(); update();
+drawMic(); connect(); fits(); update();
 window.setDockAvatarState = setState;
 window.dockAvatar = { setState, connect() { live = true; connect(); fits(); update(); }, dispose, open: (yes) => show(!!yes, true), state: () => ({ state, word: word.textContent, theme: kind, clip: playing, playing: !clips[front].paused, at: clips[front].currentTime, running: !!raf, drawn, open, look: { ...look }, colours: copy(col), bars: [...level] }) };

@@ -144,13 +144,16 @@ function createOpener({ run = spawn, roots = [process.env.USERPROFILE, process.e
     for (const [i, part] of parts(h.what).entries()) { const x = await pick(part, i === 0 && h.lead && h.verb !== 'start'); if (x && !list.some((y) => y.target === x.target)) list.push(x); else if (!x && i === 0) lost = part; else if (!x && part.split(/\s+/).length > 2 && !/^(so|because|for|to|we|i|that way)\b/i.test(part)) more = true; /* a reason given is not a second request */ }
     return { list, lost, more };
   }
+  // typed: a pasted letter or page must not open anything, so only a short line that is itself the request counts
+  const meant = (h, text, typed) => !!h && (!typed || (h.lead && String(text).length <= 160 && !/[\r\n]/.test(String(text).trim())));
   return {
+    // is there anything here, or a known website, that these words name?
+    async known(text, typed = false) { const h = heard(text); return meant(h, text, typed) && h.verb !== 'search' && (await all(h)).list.length > 0; },
     find, go, warm: () => { installed(); },
     // the person's own words: what to say back and whether there is more to answer, or nothing if there was nothing to open or search. plan lists the
     // steps (steps.js); without it, or if it fails, the words are read here. They run strictly in order; signal stops those not yet run
     async voice(text, { signal, step = () => {}, typed = false, plan = null } = {}) {
-      // typed: a pasted letter or page must not open anything, so only a short line that is itself the request counts
-      const h = heard(text); if (typed && (!h || !h.lead || String(text).length > 160 || /[\r\n]/.test(String(text).trim()))) return null;
+      const h = heard(text); if (typed && !meant(h, text, typed)) return null;
       const steps = plan ? await plan(text, signal) : null;
       if (signal && signal.aborted) return null;
       let jobs = [], rest = false, unsaid = [];

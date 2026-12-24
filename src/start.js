@@ -11,7 +11,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   let a = null;
   app.on('second-instance', () => { if (a) a.show(); });
-  app.whenReady().then(async () => { Menu.setApplicationMenu(null); a = createApp(); await a.start(); })
+  app.whenReady().then(async () => { Menu.setApplicationMenu(null); a = createApp({ hidden: process.argv.includes('--quiet') }); await a.start(); })
     .catch((e) => { dialog.showErrorBox('TorinAI could not start', String(e && e.message || e)); app.quit(); });
   app.on('before-quit', () => { if (a) a.stop(); });
   app.on('window-all-closed', () => {});

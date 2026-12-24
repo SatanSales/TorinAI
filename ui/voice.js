@@ -15,7 +15,7 @@
     let top = 0; for (let i = 0; i < s.length; i++) { const x = Math.max(-1, Math.min(1, s[i])); top = Math.max(top, Math.abs(x)); v.setInt16(44 + i * 2, x * 32767, true); }
     return { seconds: b.duration, quiet: top < .008, data: (await asUrl(new Blob([v.buffer]))).split(',')[1] };
   }
-  const say = (t, fix) => { const el = addMsg(t, 'err'); if (fix) actions(el, [['Open Settings', goSettings]]); };
+  const say = (t, fix) => { const el = addMsg(t, 'err'); if (fix) actions(el, [['Open Settings', goKeys]]); };
   async function finish(blob) {
     look('wait');
     try {

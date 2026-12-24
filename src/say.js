@@ -1,5 +1,6 @@
 // Reads one sentence of a call in a natural voice, on this PC. One fixed program with fixed arguments; the sentence is one argument and no shell is
-// involved. The program can only write a file: it goes to the temporary folder, is read, and is removed at once. Its files are not signed, so they
+// involved. The program can only write a file: it goes next to the voice, is read, and is removed at once.
+// The program cannot read a path with letters like é, so it starts in the folder of the voice and gets only short names. Its files are not signed, so they
 // are checked against known fingerprints before it is started. They come from setup.js, after the person's yes.
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -25,8 +26,8 @@ const spell = (s) => s.replace(/\b\d{1,3}(?:,\d{3})+\b(?!\.\d)/g, (a) => whole(a
 // only plain letters reach the program, and nothing that looks like a setting of it
 const plain = (s) => String(s).replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, ', ').replace(/\u2026/g, '...').replace(/[^\x20-\x7e]/g, ' ').replace(/[*_#`]/g, '').replace(/\s+/g, ' ').replace(/^[\s-]+/, '').trim().slice(0, 400);
 
-function createSay({ dir, about = VOICE, run = spawn, temp = process.env.TEMP }) {
-  const at = (n) => path.join(dir, ...about.folder, ...n.split('/'));
+function createSay({ dir, about = VOICE, run = spawn }) {
+  const home = path.join(dir, ...about.folder), at = (n) => path.join(home, ...n.split('/'));
   let checked = false;
   const print = (f) => new Promise((res, rej) => { const h = crypto.createHash('sha256'), s = fs.createReadStream(f); s.on('data', (d) => h.update(d)); s.on('error', rej); s.on('end', () => res(h.digest('hex'))); });
   async function check() {
@@ -41,12 +42,12 @@ function createSay({ dir, about = VOICE, run = spawn, temp = process.env.TEMP })
     async sound(text, signal, who = 'heart') {
       await check();
       const words = plain(spell(plain(text))); if (!/[A-Za-z0-9]/.test(words)) return null;
-      const file = path.join(temp, 'torin-say-' + crypto.randomBytes(8).toString('hex') + '.wav');
+      const name = 'torin-say-' + crypto.randomBytes(8).toString('hex') + '.wav', file = path.join(home, name);
       try {
         await new Promise((resolve, reject) => {
           if (signal && signal.aborted) return reject(new Error('Stopped.'));
           let over = false;
-          const p = run(at(about.exe), [...about.args(at, about.speakers[who === 'puck' ? 'puck' : 'heart']), '--output-filename=' + file, words], { windowsHide: true, stdio: 'ignore' });
+          const p = run(at(about.exe), [...about.args((n) => n, about.speakers[who === 'puck' ? 'puck' : 'heart']), '--output-filename=' + name, words], { cwd: home, windowsHide: true, stdio: 'ignore' });
           const done = (err) => { if (over) return; over = true; clearTimeout(late); if (signal) signal.removeEventListener('abort', stop); if (err) reject(new Error(err)); else resolve(); };
           const stop = () => { try { p.kill(); } catch {} done('Stopped.'); };
           const late = setTimeout(() => { try { p.kill(); } catch {} done('The voice took too long.'); }, 60000);

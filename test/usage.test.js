@@ -17,7 +17,10 @@ test('a typed limit gives a percentage; a reported one wins and is dropped when 
 });
 test('only a DAILY request limit is taken from a too-many-requests reply', () => {
   const body = (quotaId) => JSON.stringify({ error: { details: [{ violations: [{ quotaId, quotaValue: '20' }] }] } });
-  assert.deepStrictEqual(dailyLimit(body('GenerateRequestsPerDayPerProjectPerModel-FreeTier')), { daily: true, limit: 20 });
+  assert.deepStrictEqual(dailyLimit(body('GenerateRequestsPerDayPerProjectPerModel-FreeTier')), { daily: true, limit: 20, pacific: true });
+  assert.deepStrictEqual(dailyLimit('{"error":{"message":"Rate limit reached for model x on requests per day (RPD): Limit 1000, Used 1000."}}'), { daily: true, limit: 1000 });
+  assert.deepStrictEqual(dailyLimit('{"error":{"message":"Rate limit reached on tokens per minute (TPM): Limit 6000"}}'), { daily: false, limit: 0, minute: true });
+  const { resetTime } = require('../src/usage'); assert.match(resetTime(new Date('2026-12-24T12:00:00Z')), /^at \d+:\d\d [AP]M (today|tomorrow)$/);
   assert.strictEqual(dailyLimit(body('GenerateRequestsPerMinutePerProjectPerModel-FreeTier')).daily, false);
   assert.strictEqual(dailyLimit('not json').daily, false);
 });

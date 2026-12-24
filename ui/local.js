@@ -87,11 +87,21 @@
     const mine = ++poll; saySetup('Looking at this PC…'); const p = await window.api.local('setup-look').catch(() => null); if (mine !== poll) return;
     if (!p || p.error) return saySetup((p && p.error) || 'This PC could not be checked. Try again.');
     if (!p.program) { saySetup('One free program comes first: ' + p.runtime + ', which runs the model. Install it from its own page. TorinAI sees by itself when it is ready.', button('Open its download page', () => window.api.openKeyPage('local|runtime'), 'on')); setTimeout(async () => { while (mine === poll && sbox.isConnected) { const q = await window.api.local('setup-look').catch(() => null); if (mine !== poll) return; if (q && q.program) return lookSetup(); await new Promise((r) => setTimeout(r, 5000)); } }, 5000); return; }
-    const start = async () => { go.disabled = true; saySetup('Starting…', button('Stop', () => window.api.local('setup-stop'))); const r = await window.api.local('setup-start', p.id).catch(() => null); go.disabled = false; if (r && r.ok) return saySetup('Ready. Press the phone button and say: open Calculator.'); saySetup((r && r.error) || 'That did not work.', button('Try again', lookSetup)); };
+    const start = async () => { go.disabled = true; saySetup('Starting…', button('Stop', () => window.api.local('setup-stop'))); const r = await window.api.local('setup-start', p.id).catch(() => null); go.disabled = false; if (r && r.ok) return saySetup('Ready. Press the phone button and say: open Calculator.'); if (r && r.runtime) return saySetup(r.error + ' Microsoft gives it away. Get it, open the file, then press Try again. What was already downloaded is kept.', button('Get it from Microsoft', () => window.api.openKeyPage('local|windows'), 'on'), button('Try again', lookSetup)); saySetup((r && r.error) || 'That did not work.', button('Try again', lookSetup)); };
     if (!p.need.length) return start();
     saySetup('This needs ' + size(p.bytes) + ' (' + p.need.map((n) => ({ model: 'the model ' + p.name, speech: 'understanding speech', voice: 'a natural voice' })[n.what] + ', ' + size(n.bytes)).join('; ') + '). It is free and stays on this PC.', button('Download ' + size(p.bytes), start, 'on'), button('Not now', () => { poll++; sbox.textContent = ''; }));
   }
-  go.onclick = lookSetup; window.api.on('setup', (x) => { if (line) line.textContent = x.text + (x.text === 'Downloading' ? ' ' + size(x.done) + ' of ' + size(x.total) + ' (' + Math.min(99, Math.floor(100 * x.done / x.total)) + '%)' : ' everything…'); });
+  // ---------- faster writing ----------
+  const fbox = document.getElementById('fastbox'); let fline = null;
+  const sayFast = (text, ...buttons) => { fbox.textContent = ''; fline = el('div', text, 'note'); fbox.append(fline); if (buttons.length) { const r = el('div', undefined, 'rowb'); r.append(...buttons); fbox.append(r); } };
+  async function lookFast() {
+    const f = await window.api.local('fast-look').catch(() => null); if (!f || (!f.can && !f.on)) { fbox.textContent = ''; return; }
+    if (f.on) return sayFast(f.can && f.made ? 'Faster writing is on. If it ever fails, the model answers the usual way.' : 'Faster writing is on, but something it needs is missing, so the model answers the usual way.', button('Turn off faster writing', async () => { sayFast('Turning off…'); const r = await window.api.local('fast-off').catch(() => null); if (r && r.error) sayFast(r.error); else lookFast(); }));
+    const start = async () => { sayFast('Starting…', button('Stop', () => window.api.local('fast-stop'))); const r = await window.api.local('fast-on').catch(() => null); if (r && r.ok) return lookFast(); sayFast((r && r.error) || 'That did not work.', button('Try again', lookFast)); };
+    sayFast('Faster writing: long answers come about a quarter sooner, short ones about the same. ' + (f.made ? 'Its file is already here.' : 'It downloads ' + size(f.bytes) + ' and takes ' + size(f.disk) + ' on this drive.'), button('Turn on faster writing', start));
+  }
+  group.addEventListener('toggle', () => { if (group.open && !fbox.contains(document.activeElement)) lookFast(); });
+  go.onclick = lookSetup; window.api.on('setup', (x) => { if (x.fast) { if (fline) fline.textContent = x.text + (x.total ? ' ' + size(x.done) + ' of ' + size(x.total) : '…'); return; } if (line) line.textContent = x.text + (x.text === 'Downloading' ? ' ' + size(x.done) + ' of ' + size(x.total) + ' (' + Math.min(99, Math.floor(100 * x.done / x.total)) + '%)' : ' everything…'); });
 
   check.onclick = async () => {
     check.disabled = true; box.textContent = 'Looking at this PC…';
