@@ -15,7 +15,8 @@ async function fetchImpl(u, o = {}) {
 app.whenReady().then(async () => {
   const ui = createApp({ dataDir: dir, fetchImpl, askOpen: async () => { asks++; return false; } }); await ui.start(); await sleep(1200);
   const J = (w, c) => w.webContents.executeJavaScript(c, true), log = (w) => J(w, "document.getElementById('log').innerText"), until = async (f, ms = 6000) => { const e = Date.now() + ms; while (Date.now() < e) { if (await f()) return true; await sleep(100); } return false; };
-  const ask = (w, t) => J(w, `cmd.value = ${JSON.stringify(t)}; submit(); 1`), press = (w, label) => J(w, `(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetWidth && x.textContent === ${JSON.stringify(label)}).at(-1); if (b) b.click(); return !!b; })()`), saved = () => ui.chats.list().map((c) => ui.chats.get(c.id).items.map((i) => i.kind[0] + ':' + i.text.slice(0, 30)).join(','));
+  const free = (w) => until(async () => !(await J(w, 'busy')) && !(await J(w, 'pending')));
+  const ask = async (w, t) => { if (w !== ui.bar) await free(w); return J(w, `cmd.value = ${JSON.stringify(t)}; submit(); 1`); }, press = (w, label) => J(w, `(() => { const b = [...document.querySelectorAll('button')].filter((x) => x.offsetWidth && x.textContent === ${JSON.stringify(label)}).at(-1); if (b) b.click(); return !!b; })()`), saved = () => ui.chats.list().map((c) => ui.chats.get(c.id).items.map((i) => i.kind[0] + ':' + i.text.slice(0, 30)).join(','));
 
   await ask(ui.bar, 'my first question'); await sleep(300); rec('without a key the question stays and a key is asked for', /my first question/.test(await log(ui.bar)) && /Your question stays here/.test(await log(ui.bar)));
   await press(ui.bar, 'Add my key'); await until(async () => ui.work && ui.work.isVisible()); await sleep(1500);

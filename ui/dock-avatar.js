@@ -133,7 +133,7 @@ function connect() {
   listen(sam, 'pointerleave', () => { hover = false; if (!open) clearTimeout(timer); else if (!pinned) later(() => shut(), 280); });
   listen(sam, 'focusout', (e) => { if (open && e.relatedTarget && !sam.contains(e.relatedTarget)) show(false); });
   listen(document, 'pointerdown', (e) => { if (open && !sam.contains(e.target)) show(false); }, true);
-  listen(document, 'keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopImmediatePropagation(); shut(true); } }, true);
+  listen(document, 'keydown', (e) => { if (e.key === 'Escape' && open) { shut(true); if (busy) return; e.preventDefault(); e.stopImmediatePropagation(); /* while an answer is written the same key also stops it */ } }, true);
   listen(document, 'pointermove', (e) => { const r = pill.getBoundingClientRect(); if (!r.width) return; here(); goal.x = Math.max(-1, Math.min(1, (e.clientX - r.left - 25) / 260)); goal.y = Math.max(-1, Math.min(1, (e.clientY - r.top - 26) / 260)); }, { passive: true });
   listen(document, 'pointerleave', () => { goal.x = goal.y = 0; });
   listen(document, 'visibilitychange', () => { if (document.hidden) moment = ''; here(); update(); }); listen(window, 'focus', () => { here(); wake(); }); listen(document, 'pointerdown', here); listen(document, 'keydown', here); listen(still, 'change', wake); listen(window, 'resize', fits);

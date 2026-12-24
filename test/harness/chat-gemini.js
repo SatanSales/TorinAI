@@ -152,8 +152,9 @@ app.whenReady().then(async () => {
   rec('when the daily limit is hit the reported limit is shown as used up', u2.spent === true && u2.limit === 20 && u2.from === 'reported' && u2.left === 0, JSON.stringify(u2));
   await type(bar, 'SLOW one'); await sleep(900);
   rec('while Gemini is working the box shows it is busy', (await J(bar, `document.body.classList.contains('busy')`)) === true);
-  await J(bar, `cmd.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); const okStop = await idle(bar, 5000); await sleep(300);
-  rec('Escape stops it, keeps the part already received, and the box is ready again', okStop && (await bubbles(bar)).some((x) => x.startsWith('bot|slow start')), okStop + ' ' + (await J(bar, 'busy')) + ' ' + (await bubbles(bar)).pop());
+  const trace = [], t9 = Date.now(), put = (x) => trace.push((Date.now() - t9) + ' ' + x), send9 = bar.send.bind(bar), { ipcMain } = require('electron'), seen9 = (n) => () => put('asked to ' + n); bar.send = (ch, m) => { if (ch === 'chat') put(m.state); return send9(ch, m); }; for (const n of ['cancel', 'hide']) ipcMain.on(n, seen9(n)); await J(bar, `window.addEventListener('error', (e) => { document.title = 'ERR ' + e.message; }); 1`);
+  await J(bar, `window.dockAvatar.open(true); cmd.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); const okStop = await idle(bar, 5000); await sleep(300); bar.send = send9; const screen9 = await J(bar, `document.title + ', busy ' + busy + ', hidden ' + document.hidden`);
+  rec('Escape stops it, keeps the part already received, and the box is ready again', okStop && (await bubbles(bar)).some((x) => x.startsWith('bot|slow start')), okStop + ' [' + trace.join(', ') + '] ' + screen9 + ' ' + (await bubbles(bar)).pop());
 
   // 8. attacks: a foreign page with TorinAI's bridge attached, and the screen's own connections
   const evil = new BrowserWindow({ show: false, webPreferences: { preload: path.join(__dirname, '..', '..', 'src', 'preload.js'), sandbox: true, contextIsolation: true } });
