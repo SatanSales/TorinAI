@@ -28,7 +28,7 @@ test('words and a document number together look in that document, and in all of 
 });
 
 // ---- the same task again ----
-const call = (name, args) => ({ id: 'c' + Math.random(), name, args }), ai = (list, seen) => async (x) => { seen.push(x.turns); const n = x.turns.filter((t) => t.role === 'model').length, calls = list[n] || []; return { ok: true, requests: 1, tokens: 10, text: calls.length ? '' : 'Done: ' + x.turns.filter((t) => t.role === 'tools').flatMap((t) => t.results.map((r) => r.text)).join(' | '), calls, raw: {}, by: 'x' }; };
+const call = (name, args) => ({ id: 'c' + Math.random(), name, args }), ai = (list, seen) => async (x) => { seen.push(x.turns); const known = x.turns.some((t) => t.by === 'again'), n = x.turns.filter((t) => t.role === 'model').length, calls = known ? [] : list[n] || []; return { ok: true, requests: 1, tokens: 10, text: calls.length ? '' : 'Done: ' + x.turns.filter((t) => t.role === 'tools').flatMap((t) => t.results.map((r) => r.text)).join(' | '), calls, raw: {}, by: 'x' }; };
 const PLAN = [call('set_plan', { steps: ['look', 'count'] })], WORLD = () => ({ docs: [{ name: 'a.txt', text: 'The deposit is 900 dollars.' }], memory: ['My sister Mara likes tea.'] });
 test('the same task again: the steps are done at once, everything is read fresh, and the person is asked the same questions', async () => {
   const seen = [], w = WORLD(), t = R.tasks({ world: w, turn: ai([PLAN, [call('documents', { find: 'deposit' })], [call('memory', { words: 'sister' })]], seen) }), goal = 'Which deposit, and what does my sister like?'; const one = await t.run(goal); assert.deepStrictEqual([one.requests, one.asked], [4, 2]);
