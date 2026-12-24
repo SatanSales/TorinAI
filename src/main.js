@@ -87,8 +87,9 @@ function createApp(options = {}) {
   const fromChat = (m) => {
     const { hope, other, ...rest } = m; m = rest; if (m.state === 'error') { lighter = other ? { id: active(), model: other } : null; if (other) m = { ...m, lighter: true }; } // a wish of the AI to remember something: only a question for the person comes of it
     if (m.state === 'done' && m.text) { note('bot', m.text); tried = []; keep(); learn(); }
-    if (m.state === 'error' && last && stepIn(m.kind)) { send('chat', { state: 'moved' }); const l = last; setImmediate(() => { if (last === l && !chat.isBusy()) chat.ask(l.text, l.images); }); return; }
+    if (m.state === 'error' && last && stepIn(m.kind, m.daily, last.images)) { why = active() === 'local' ? m : null; send('chat', { state: 'moved', pc: active() === 'local' }); const l = last; setImmediate(() => { if (last === l && !chat.isBusy()) chat.ask(l.text, l.images); }); return; }
     if (m.state === 'fresh') { said = []; current = chats.newId(); send('chats', chatList()); afresh(); }
+    if (m.state === 'error' && why) { parked.delete(chosen()); parked.set('local', Date.now() + REST.network); send('key', status()); m = why; } if (['error', 'done', 'fresh'].includes(m.state)) why = null; // the model on this PC could not either: the first reason is the one that helps
     if (m.state === 'error' && ['quota', 'busy', 'credit', 'key', 'model', 'long'].includes(m.kind)) { const b = backupFor(savedIds(), [...tried, active()]); if (b) m = { ...m, backup: b.cost === 'paid' ? 'paid' : 'free' }; }
     send('chat', m);
     if (hope && m.state === 'done') { const r = agent.memory.offer(hope, { via: 'suggested', chat: current, typed }); if (r) send('memory', { ask: r }); }
@@ -173,12 +174,15 @@ function createApp(options = {}) {
   const showTheme = () => { send('theme', look()); if (work && !work.isDestroyed()) work.setTitleBarOverlay({ ...TITLE[look()], height: 46 }); };
   const sendTheme = () => { const t = store.get().theme; nativeTheme.themeSource = pixel(t) ? 'dark' : t; showTheme(); };
   // ---------- another key steps in by itself, only if the person switched that on in Settings (the conversation then goes to another company) ----------
-  const parked = new Map(), REST = { busy: 5 * 60000, quota: 60 * 60000 }, chosen = () => { const s = store.get().service; return keys.has(s) ? s : (PROVIDERS.find((p) => keys.has(p.id)) || { id: s }).id; };
+  // The model on this PC, once it is set up, needs no such yes: nothing leaves the PC. It helps out while the service cannot be reached, is overloaded or
+  // its allowance is used up; a refused key or a wrong model is still said, because the person has to do something about it
+  let why = null; const parked = new Map(), REST = { busy: 5 * 60000, quota: 60 * 60000, network: 60000, minute: 90000 }, HOME = ['network', 'quota', 'busy'], rests = (id) => parked.get(id) > Date.now(),
+    home = (images) => keys.has('local') && !rests('local') && !(images && images.length && facts.of('local', modelOf('local')).pictures === false), chosen = () => { const s = store.get().service; return keys.has(s) ? s : (PROVIDERS.find((p) => keys.has(p.id)) || { id: s }).id; };
   const spare = (not) => { const how = store.get().backup, ids = savedIds().filter((id) => how === 'any' || byId(id).cost === 'free'); return how === 'ask' ? null : backupFor(ids, [...not, ...[...parked].filter(([, t]) => t > Date.now()).map(([id]) => id)]); };
-  const active = () => { const s = chosen(); if (store.get().backup === 'ask' || !(parked.get(s) > Date.now())) return s; const b = spare([s]); return b ? b.id : s; };
+  const active = () => { const s = chosen(); if (!rests(s)) return s; const b = spare([s]); return b ? b.id : home() && !byId(s).keyless ? 'local' : s; };
   // true when a service that could not answer was set aside and another one is there
   // a model on this PC never hands over to an online service by itself: the person chose to keep things here
-  const stepIn = (kind) => { const now = active(); if (byId(chosen()).keyless || !['quota', 'busy', 'credit', 'key', 'model', 'tools'].includes(kind) || !spare([now])) return false; parked.set(now, Date.now() + (REST[kind] || 6 * 3600000)); send('key', status()); return true; };
+  const stepIn = (kind, daily, images) => { const now = active(), own = HOME.includes(kind) && home(images); if (byId(chosen()).keyless || now === 'local' || !(own || (['quota', 'busy', 'credit', 'key', 'model', 'tools'].includes(kind) && spare([now])))) return false; parked.set(now, Date.now() + (own && kind === 'quota' && !daily ? REST.minute : REST[kind] || 6 * 3600000)); send('key', status()); return true; };
   const turn = async (x) => { let before = 0; for (;;) { const r = await chat.step({ ...x, swap: true }); before += r.requests || 0; if (r.ok) learn(); if (r.ok || !stepIn(r.kind)) return { ...r, requests: before }; } };
   const modelOf = (id) => (id === 'gemini' ? store.get().model || DEFAULT_MODEL : (store.get().models || {})[id] || byId(id).model || '');
   const setModel = (id, m) => { if (id === 'gemini') store.set({ model: m }); else if (okModel(m)) store.set({ models: { ...(store.get().models || {}), [id]: m } }); facts.keep(id, modelOf(id)); };
