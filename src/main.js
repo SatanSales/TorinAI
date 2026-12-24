@@ -8,6 +8,7 @@ const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, Notification, s
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { createStore } = require('./store');
+const { createCopies } = require('./copies'), { newer } = require('./vault');
 const { createKeyStore } = require('./keystore');
 const { createGemini, DEFAULT_MODEL } = require('./gemini');
 const { createUsage } = require('./usage');
@@ -70,6 +71,7 @@ function lockDownEverything(getUi, may) {
 }
 
 function createApp(options = {}) {
+  createCopies({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage }).before(require('../package.json').version); // before anything is opened
   const store = options.store || createStore(options.dataDir || app.getPath('userData'));
   const keys = options.keyStore || createKeyStore({ store, safe: safeStorage });
   let bar = null, work = null, chat = null, tray = null, quitting = false;
@@ -80,7 +82,7 @@ function createApp(options = {}) {
   let lighter = null; // another model of the same service, offered when the allowance of this one is used up for the day
   let last = null; // the question that is being answered, for a second try with another key
   let said = [], current = chats.newId(), tried = [], quiet = false, typed = ''; // this conversation's words, shown in both windows; tried = services that just could not answer; quiet = no memories in this chat
-  const chatList = () => ({ list: chats.list(), current, on: store.get().saveChats && chats.available() });
+  const chatList = () => ({ list: chats.list(), current, on: store.get().saveChats && chats.available(), near: chats.near(), newer: newer.size > 0 || store.newer === true });
   const keep = () => { if (store.get().saveChats) { chats.put(current, said, quiet); send('chats', chatList()); } };
   const note = (kind, text) => { said.push({ kind, text }); if (said.length > 200) said.shift(); };
   const memoryNow = () => send('memory', { chat: !quiet, count: agent.memory.count() }), afresh = (q) => { quiet = q === true; agent.memory.drop(); memoryNow(); };

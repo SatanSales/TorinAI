@@ -13,12 +13,13 @@
     }
   },
   "devDependencies": {
-    "electron": "^45.0.0"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   },
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
-    "dist": "npx --yes electron-builder@26.18.0 --win --x64 --publish never"
+    "dist": "electron-builder --win --x64 --publish never"
   },
   "build": {
     "appId": "local.torinai.chat",

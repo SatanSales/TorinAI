@@ -300,7 +300,10 @@ if (work) {
   const when = (t) => { const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? 'This week' : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
   function drawChats() {
     const q = find.value.trim().toLowerCase(), hits = saved.list.filter((c) => !q || c.title.toLowerCase().includes(q) || c.find.includes(q)); let day = '';
-    box.hidden = !saved.list.length; find.hidden = saved.list.length < 2 && !q; items.textContent = '';
+    box.hidden = !saved.list.length && !saved.newer; find.hidden = saved.list.length < 2 && !q; items.textContent = '';
+    const tell = (t) => { const n = document.createElement('div'); n.className = 'note'; n.setAttribute('role', 'status'); n.textContent = t; items.appendChild(n); };
+    if (saved.newer) tell('Some of your saved data was written by a newer TorinAI. It is safe, but this version cannot open it and saves nothing there. Install the newer version again.');
+    if (saved.near && !q) tell(saved.near >= 500 ? '500 chats are saved, which is the most. Each new one now removes the oldest. Delete some to keep the rest.' : saved.near + ' of 500 chats are saved. After that, each new one removes the oldest.');
     for (const c of hits) {
       const w = when(c.at); if (w !== day) { day = w; const h = document.createElement('h5'); h.textContent = w; items.appendChild(h); }
       const r = document.createElement('div'), b = document.createElement('button'), s = document.createElement('span'), x = document.createElement('button'); r.className = 'chatrow'; b.type = x.type = 'button'; b.className = 'copen'; s.textContent = c.title; b.title = c.title; b.appendChild(s);

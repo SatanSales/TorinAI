@@ -188,6 +188,19 @@ The owner's rule: the person decides what TorinAI may use, after reading what it
 
 - `chain` and `linked` in `opener.js` take a sentence with several requests apart without any model ("open Notepad, search for cats, then write me a poem"). What the PC cannot do is named in `left`, never dropped. "go to", "visit", "run", "show me" and the like count only before the name of something here. `go` reports whether Windows really started it.
 
+## Saved data and versions (2026-12-24)
+- Changing what is saved: a NEW part (another key in a record or a file) needs nothing; older versions from this one on keep it (`saw` in `vault.js`, `kept` in `store.js`). Another SHAPE (a list becomes an object, a part changes its meaning) must be written as `{ $format: 2, data }`, with `FORMAT` raised and the first shape still read. This version then leaves the file alone and says so. Versions up to 2.11 do not know the mark and would write over it, so prefer new parts.
+- A value made from another one (say, a fingerprint of a text) must carry what it was made from: an older version may change the text and keep your value.
+- Every module that reads records calls `vault.saw(what it understood)` once after reading. It is also how a deletion is noticed. Not kept on purpose: unknown parts of permissions.
+- `src/copies.js`: `before(version)` runs first in `createApp`. When `copies/version.txt` names another version, all `*.bin` files, `settings.json` without keys and `Local State` go to `copies/before-<version>-<time, UTC>`. Three stay. Left out: permissions, the action log, the measurements. Records deleted in the app are taken out of the copies as well; what has no id (settings of the utilities) stays until its copy goes. A chat that falls out at 500 also leaves the copies.
+- There is no button to put a copy back; the README says how to do it by hand.
+- `test/saved` holds made-up files written by the real code of 2.6.0 to 2.11.0. After each release add one: `node test/harness/versions.js <folder with unpacked versions> keep`.
+
+## Fixed packages (2026-12-24)
+- `package-lock.json` is part of the project. `npm ci` installs exactly it. To change a package: `npm install <name>@<version>`, then commit both files. `electron-builder` is a package now (before: fetched unfixed by `npx`), so run `npm install` once before `npm run dist`.
+- The release stops on a known serious hole in what ships; one in the build tools or Electron is a warning. The build steps in the workflow are named by fingerprint. `.github/dependabot.yml` proposes newer ones weekly. The owner still has to switch on "Dependabot alerts" once, on GitHub under Settings, Code security.
+- Electron 45 is looked after until 27 April 2027.
+
 ## Memories go last for the model on this PC (2026-12-24)
 - `rules` and `atEnd` in `gemini.js`: for a service without a key the fitting memories stand right before the message of the person, not among the rules at the start. A change at the start makes that model read the whole chat again. Online services get them as before. `along` in `memory.js` returns them as `note`, and the lasting offer to remember something as `rule`.
 - Only the message being sent carries them; the kept chat does not. Text from the web (the look-up on branch `local-models`) should go to the same place, never among the rules.

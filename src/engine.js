@@ -40,7 +40,7 @@ function createEngine({ dir, safe, turn, paper, room = () => limits.read, broker
       // nothing goes on by itself after a start: a task that was running waits for the person
       t.steps = t.steps.filter((s) => s.state !== 'waiting'); if (!['done', 'paused', 'stopped'].includes(t.state)) { t.state = 'paused'; t.note = 'TorinAI was closed while this was running. Press Continue to go on.'; } list.push(t);
     }
-    return list;
+    vault.saw(list); return list;
   }
   let closed = false; const save = () => { if (closed) return; vault.flush(load); changed(); }, find = (id) => load().find((t) => t.id === id) || null;
   const brief = (t) => ({ id: t.id, goal: t.goal, at: t.at, state: t.state, more: t.state !== 'done' && !t.ended, note: t.note, plan: t.plan, docs: t.docs.map((d) => d.name), tools: t.tools.map((id) => ({ id, name: toolOf(id).name, on: perms.can(id) })), read: t.read, steps: t.steps.map(({ tool, say, state, at }) => ({ tool, say, state, at })), used: { ...t.used, steps: t.steps.length }, folds: t.folds || 0, job: t.job || '', skills: t.loaded || [], left: t.left || 0, ended: t.end || 0, result: t.report ? t.report.text : t.result, report: t.report ? { bad: t.report.quotes.map((q, i) => (q.ok ? 0 : i + 1)).filter(Boolean), all: t.report.quotes.length, bare: t.report.bare, splits: t.report.splits, pages: t.report.pages } : null });

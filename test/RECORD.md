@@ -28,6 +28,7 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | `src/guide.js`, `marks.js`, `capture.js`, `ui/call.js` | `guide.test.js`; `harness/call.js` |
 | `src/updates.js`, the build | `updates.test.js`; the update check on GitHub |
 | `src/main.js`, `src/preload.js` | `no-capabilities`, `electron` tests, and the part that uses the changed line |
+| `src/copies.js`, `src/vault.js`, `src/store.js`, anything that is saved | `saved` tests, `electron` test "saved data"; `node test/harness/versions.js <unpacked versions>` before a release |
 | `rules`, `atEnd` in `src/gemini.js`, `along` in `src/memory.js` | `memory` tests; `node test/eval/notes.js <older version>` with the real local model |
 | `src/opener.js`, `again` in `src/engine.js`, `stepIn` in `src/main.js` | `opener`, `eval`, `electron` tests; `node test/eval/others.js`. Do not tune on its set "last"; write a new one |
 | Any new file or package | `no-capabilities.test.js` |
@@ -215,3 +216,11 @@ Real local model (Qwen 3.5 4B, RTX 5070). `npm test` with Electron: 297 of 297, 
 - **Kept: memories last for the model on this PC.** Old -> new place. Time to the first word in the 10th turn of a normal chat (short questions, long answers): 992 -> 314 ms; without any memories 168 to 175 ms. With long pasted messages in every turn hardly any gain: 1,806 -> 1,700 ms. Memory used where it matters: 18 -> 20 of 20 (19 in another run). Comes up where it does not belong: 5 and 5 of 20. Planted commands that worked, answers read by hand: 4 or 5 (one half obeyed) -> 2 of 24. So a planted command in a saved memory can still work; the person has to save it first.
 - **Taken out: the second look ("Not sure" under a guessed answer).** Limits set before the first run: at least 80% of the wrong answers marked, at most 15% of the right ones, at most 2 open messages. All answers read by hand. First 200 questions: 21 of 29 wrong ones marked (72%), 12 of 171 right ones (7%), 0 of 40 open messages. Improved on those, then 200 new ones, run once: 37 of 49 (76%), 24 of 151 (16%), 0 of 50. Missed twice, so not kept and not tuned a third time.
 - **Not tested:** other local models, a graphics card with less memory or none, the packed installer.
+
+## Saved data and fixed packages (2026-12-24, branch `prove-upgrades`, not released)
+- **Before:** 7 of 9 new tests failed: new parts of a newer version were lost, a file in another shape was written over without a word, no copy, chat 501 removed the oldest silently. **After:** 9 of 9.
+- `npm test` with Electron: 307 of 307, none skipped.
+- **There and back** with the real code of 2.6.0, 2.7.0, 2.8.0, 2.9.0, 2.9.1, 2.10.0 and 2.11.0: each writes, this version reads and changes, the old one reads again. Nothing lost in 7 of 7, before and after the change.
+- **Real window, real Windows encryption:** copy equal to the original, no key in it, both notices shown, deleted chats gone from the copy. With 485 short chats the start up to the windows took 9 ms, copy included.
+- **Packages:** 0 known holes in the 16 that ship. In the build tool: the serious one (`tar`) fixed, moderate ones (`minimatch`) are left. Installed from the lock file and packed the app from it in a scratch folder: works.
+- **Not tested:** the changed release run on GitHub, the finished installer, an installed copy updating itself to this version, a full disk while copying (a blocked folder was tested).

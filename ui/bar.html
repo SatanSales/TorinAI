@@ -129,7 +129,7 @@
     </details>
     <details class="grp"><summary>Chats and voice</summary>
       <label class="tick"><input type="checkbox" id="savechats"> Save my chats on this PC</label>
-      <div class="note" id="chatnote">Saved chats are encrypted by Windows for your account and stay on this PC. Pictures are not saved.</div>
+      <div class="note" id="chatnote">Saved chats are encrypted by Windows for your account and stay on this PC. Pictures are not saved. What you delete is also deleted from the copies made before updates.</div>
       <div class="rowb"><button id="clearchats" type="button" class="danger">Delete all saved chats</button></div>
       <label class="tick"><input type="checkbox" id="callson"> Let TorinAI use the microphone during a call</label>
       <label class="tick"><input type="checkbox" id="keyson"> <span id="keysname">Keys that start a call from any program, while TorinAI runs</span></label>
@@ -145,6 +145,7 @@
     </details>
     <details class="grp" id="updgrp"><summary>New versions</summary>
       <div class="note" id="updtext" role="status"></div>
+      <div class="note">Before a new version opens your saved data, TorinAI makes a copy of it on this PC, encrypted like the original and without your keys. The last three stay.</div>
       <label class="tick"><input type="checkbox" id="updauto"> Get new versions by itself</label>
       <div class="rowb"><button id="updcheck" type="button">Look for a new version</button><button id="updnow" type="button" class="on" hidden>Restart now and install</button></div>
     </details>
