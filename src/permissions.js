@@ -45,14 +45,17 @@ function createPermissions({ dir, safe, now = Date.now, log = () => {}, changed 
       if (x.serious && now() - x.at < READ) return { error: 'Please read it first.' };
       if (x.id === 'save' && !p.folder) return { error: 'Choose a folder first.' };
       tickets.delete(ticket);
-      if (x.kind === 'level') { if (rank(x.id) <= rank(s.level)) return { error: 'No question is needed for this.' }; s.level = x.id; log('permission', 'You chose the level "' + LEVELS[rank(x.id)].name + '"'); }
+      if (x.kind === 'level') { if (rank(x.id) <= rank(s.level)) return { error: 'No question is needed for this.' }; s.level = x.id; log('permission', 'You chose the level "' + LEVELS[rank(x.id)].name + '"');
+        // the owner's rule: choosing Advanced is the yes to everything it holds. Saving files is the one that still needs a folder to be chosen
+        if (x.id === 'advanced') { for (const t of TOOLS) if (t.id !== 'save' || s.folder) s.on[t.id] = true; log('permission', 'All tools were switched on with that level'); } }
       else { if (rank(toolOf(x.id).level) > rank(s.level)) return { error: 'The level was changed meanwhile.' }; if (x.id === 'save') s.folder = String(p.folder).slice(0, 1000); s.on[x.id] = true; log('permission', 'You switched on "' + toolOf(x.id).name + '"'); }
       keep(); return { ok: true };
     },
     // a lower level takes every tool above it away
     lower(id) {
       const s = get(); if (rank(id) < 0 || rank(id) >= rank(s.level)) return { error: 'Unknown choice.' };
-      s.level = id; for (const t of TOOLS) if (rank(t.level) > rank(id)) delete s.on[t.id]; tickets.clear(); log('permission', 'You went back to the level "' + LEVELS[rank(id)].name + '"'); keep(); return { ok: true };
+      // Advanced switched opening on by itself, so leaving Advanced takes it away again; it can be allowed on its own afterwards
+      if (s.level === 'advanced') delete s.on.open; s.level = id; for (const t of TOOLS) if (rank(t.level) > rank(id)) delete s.on[t.id]; tickets.clear(); log('permission', 'You went back to the level "' + LEVELS[rank(id)].name + '"'); keep(); return { ok: true };
     },
     off(id) { const t = toolOf(id), s = get(); if (!t) return { error: 'Unknown choice.' }; if (s.on[id]) { delete s.on[id]; if (id === 'save') s.folder = ''; log('permission', 'You switched off "' + t.name + '"'); keep(); } return { ok: true }; },
     allOff() { state = { ...nothing(), always: get().always }; tickets.clear(); log('permission', 'You switched everything off'); keep(); return { ok: true }; },

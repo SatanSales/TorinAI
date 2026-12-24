@@ -125,3 +125,59 @@ Found and fixed on the way: with two planned tasks waiting, the second never sta
 Not run: `harness/keys.js voice` (voice typing did not change).
 
 Not tested: everything under "Still owed". No real AI service has worked with any of this.
+
+## Models on this PC (2026-12-23, branch `local-models`)
+
+All unit tests and the real-window check (`npm test` with Electron): 219 passed, 0 failed. With a stand-in for the model program, "Use this model", a message and a restart worked. In a real window, once, with a script outside the project: the welcome button opens the section, the test PC got three cards, a download page button asked for the right address, "Use this model" said plainly that nothing answered, no screen errors.
+
+Still owed: Ollama was not installed, so no real model has answered; speeds and memory are estimates; no AMD, Intel or CPU-only PC was tried; the `human.js` clicks were not run.
+
+## Commands and MCP (2026-12-23)
+
+`npm test` with Electron passed. With the real local model (Qwen 3.5 4B) a task asked to run a command, ran it after a yes and answered from its output; a server was added with a real click. MCP itself was tried only with a tiny stand-in server, not a published one. `human.js` not run.
+A 2,000-character one-line command wraps, is shown whole, and Allow stays locked until scrolled to the end. "Use this model" pressed before the model was there switched by itself once a stand-in listed it.
+Playwright MCP (@playwright/mcp 0.0.88, published by Microsoft) with the local Qwen 3.5 4B: opening a page and reading it worked. Clicking a link and reporting the next page worked in 1 of 3 runs of the final version; the other 2 ran out of their 12 steps.
+
+## Calls on this PC (2026-12-23)
+
+A whole call in the real window with a played sentence in place of a microphone: written down correctly, answered by Qwen 3.5 4B, read aloud; 0.9 s from letting go to the first spoken word with the model loaded. Not tried with a real microphone, a real voice or speakers.
+
+Natural voice (Kokoro, Heart): in three real-window calls the first sound came 2.4 to 2.6 s after letting go. Puck was tried for one spoken line and the picker, not for a whole call. The Read aloud button was not pressed.
+
+## Opening by voice (2026-12-23)
+
+Real window, played sentence: with the switch off nothing opened; with it on, "open the calculator" opened Calculator. Names of apps and folders on a real PC were looked up without opening them. Folders, files and websites were not opened for real, and a real microphone was not tried.
+
+## Advanced switches everything on (2026-12-23)
+
+Real window, separate profile: choosing Advanced switched on 14 of 15 tools (all but saving files), and typing "open the calculator" in the chat opened it. A web search by voice or typing was checked by tests only, not opened for real.
+
+## Several apps and push to talk (2026-12-23)
+
+Real window, played sentence "Can you help me open Notepad and Spotify, so we can write a song?": Notepad opened; in a later run Spotify was not running beforehand and started too. A simulated Right Ctrl press with the call window unfocused started and ended listening, and did nothing after the call. A made-up microphone was used; a real voice and a real key press were not tried.
+
+## Click to talk (2026-12-23)
+
+Replaces the hold button and the Right Ctrl key above. Real window, a recorded file as the microphone: one click, then two sentences were heard as two turns (the first with a half-second pause inside it stayed one). A real voice, speakers feeding back and interrupting by click were not tried.
+
+## Steps in one sentence (2026-12-23)
+
+Real window, a recorded file as the microphone, pauses of about 0.75 s before each "then": "open notepad, then spotify, then google thai places near me" arrived as one turn and ran three steps in order, Spotify from closed. "open the calculator and then tell me a fun fact about cats" opened it and then answered only the second part. A real voice was not tried.
+
+## Live speed window (2026-12-23)
+
+On the model on this PC the "Usage today" panel is now "Speed". Real window, separate profile: during a long reply it showed 141 to 142 tokens per second while writing, then 140 for 796 tokens. Task steps are not measured.
+
+It also shows "Requests sent today": 0, then 1 and 2 after two real replies. Random weather (rain, snow, wind) was tried and taken out again at the owner's request.
+
+## Nine small screen fixes (2026-12-23)
+
+Seen in real windows, separate profile, autumn theme: the key steps fold away once a model answers; one orange button each on Planner, Memory, Skills and Tasks; no page title twice; the sidebar says "Speed" on the model on this PC; a narrow window has New, Conversation, Utilities, Tasks, Planner and More with their names, and More opens the other pages. In the floating bar the logo no longer looks like a second Send button, and the real Send, at the right end of the message box, sent a message with a mouse click. The example "Open Spotify and Notepad" shows only where opening things is allowed.
+
+## Voice jobs, setup and the job panel (2026-12-23)
+
+Real windows, separate profile, the model on this PC, and a file spoken by the natural voice as the microphone: the call listened from the start; "Remind me to buy milk tomorrow at 9" was read back, "Yes, save it" saved it, and it was in the Planner; "Open Calculator" asked for that one ability (answered by the test) and opened it 1.7 s after the end of speech was noticed. The first try found three faults, all fixed: the voice left out every digit, the model claimed a reminder was saved when it was not, and Ctrl+Alt+Space belonged to another program. The name "Anna" was heard wrong ("on it"), which is why everything is read back first.
+
+Click-through after all changes: chat 86 of 86, skills 18 of 18, memory 44 of 44. The earlier failures were the script: it looked for pages that a narrow window now keeps under More, and it did not wait for the leaves, which now pause after an answer.
+
+Setup: run for real into an empty folder. The two speech files came from their publishers, the two voice archives from copies already on the PC; all fingerprints matched, and the voice and the model answered, in 35 s. Saving the context length was tried on a temporary model name. Not tried: a PC without the model program, the model download itself, the voice archives over the internet, a real voice and microphone, interrupting by talking, the shortcut pressed by hand, starting with Windows.

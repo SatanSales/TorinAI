@@ -13,7 +13,7 @@
 <div id="card">
   <nav id="side" aria-label="Sections">
     <div class="brand"><button type="button" id="sidetoggle" aria-label="Show or hide the sidebar" title="Sidebar (Ctrl+B)" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="t">TorinAI</span></div>
-    <button type="button" id="newconv" aria-label="New conversation" title="New conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="t">New conversation</span></button>
+    <button type="button" id="newconv" aria-label="New conversation" title="New conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="t">New<span class="long"> conversation</span></span></button>
     <div class="navs">
       <button type="button" data-view="chat" title="Conversation" aria-label="Conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5c6 2 12 2 18 0M5 10h14M7 6v15M17 6v15M12 6v4"/></svg><span class="t">Conversation</span></button>
       <button type="button" data-view="utils" title="Utilities" aria-label="Utilities"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7"/></svg><span class="t">Utilities</span></button>
@@ -28,6 +28,7 @@
     <div class="navs" style="flex:none">
       <button type="button" data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="t">Settings</span></button>
     </div>
+    <button type="button" id="morebtn" title="More" aria-label="More" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span class="t">More</span></button>
   </nav>
   <header id="head"><h1>Conversation</h1><span id="status" role="status"></span><button type="button" id="compact" class="ghost" title="Compact floating bar (Ctrl+E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg><span class="wide">Compact</span></button></header>
   <div id="row">
@@ -69,14 +70,16 @@
   <div id="welcome" hidden></div>
   <div id="settings">
     <details class="grp" open id="keygrp"><summary>Your AI key</summary>
-      <div class="note">TorinAI needs a key from an AI service, like a password that lets it answer. Keys from almost any service work.</div>
+      <div class="note" id="keystate" role="status"></div>
+      <details class="more" id="keysteps" open><summary>Add a key</summary>
+      <div class="note">TorinAI needs a key from an AI service, like a password that lets it answer. Keys from almost any service work. Or run a model on this PC, below, without a key.</div>
       <ol class="steps">
         <li><span>No key yet? The easiest free one is from Google.</span> <button id="getkey" type="button">Get a free key (opens Google)</button>
           <span class="also">Want tasks to search the whole web, not only Wikipedia? That key is free too.</span> <button id="getsearch" type="button">Get a free Tavily key (opens Tavily)</button></li>
         <li><label>Paste your key (either kind) <input id="keybox" type="password" autocomplete="off" spellcheck="false" maxlength="400" placeholder="Paste it here"></label></li>
         <li><button id="savekey" type="button" class="on">Check and save key</button></li>
       </ol>
-      <div class="note" id="keystate" role="status"></div>
+      </details>
       <div class="rowb"><button id="startchat" type="button" class="on" hidden>Start chatting</button></div>
       <label id="usingrow" hidden>Answer with <select id="using"></select></label>
       <details class="more" id="keymore"><summary>More choices</summary>
@@ -88,6 +91,13 @@
         <label id="modelrow" hidden>Model name <input id="model" type="text" spellcheck="false" maxlength="120"></label>
         <label>Your daily request limit, optional (from the service's website) <input id="mylimit" type="number" min="0" step="1" placeholder="not set"></label>
         <div class="rowb"><button id="delkey" type="button" class="danger">Remove saved key</button></div>
+      </details>
+      <details class="more" id="localmore"><summary>Run a model on this PC (no key)</summary>
+        <div class="note">What you type then stays on this PC, unless a task of yours uses the web or you press a button to use a key instead. It needs a second free program and a large download, and it is usually less capable than the online services. Voice typing still needs a key. Calls work without one once TorinAI is set up here.</div>
+        <div class="rowb"><button id="setupgo" type="button" class="on">Set up TorinAI</button></div>
+        <div id="setupbox" role="status"></div>
+        <div class="rowb"><button id="localcheck" type="button">Choose a model myself</button></div>
+        <div id="localbox"></div>
       </details>
       <details class="more" id="backupmore"><summary>When my key cannot answer</summary>
         <label>Use another saved key <select id="backup"><option value="ask">Only when I press the button</option><option value="free">By itself, free services only</option><option value="any">By itself, also paid services</option></select></label>
@@ -102,7 +112,7 @@
         <div id="measurebox"></div>
       </details>
       <details class="more" id="searchmore"><summary>Web search key (optional)</summary>
-        <div class="note">Web research in Tasks works with Wikipedia alone. With a free key from Tavily it can search the whole web. No card is needed. Use the button in step 1, then paste the key in the same box as your AI key.</div>
+        <div class="note">Web research in Tasks works with Wikipedia alone. With a free key from Tavily it can search the whole web. No card is needed. Use the button under "Add a key", then paste the key in the same box as your AI key.</div>
         <div class="note" id="searchstate" role="status"></div>
         <div class="rowb"><button id="delsearch" type="button" class="danger" hidden>Remove search key</button></div>
       </details>
@@ -117,8 +127,12 @@
       <div class="note" id="chatnote">Saved chats are encrypted by Windows for your account and stay on this PC. Pictures are not saved.</div>
       <div class="rowb"><button id="clearchats" type="button" class="danger">Delete all saved chats</button></div>
       <label class="tick"><input type="checkbox" id="callson"> Let TorinAI use the microphone during a call</label>
-      <label>Voice for reading aloud <select id="voice"></select></label>
-      <div class="note">Voice typing sends your recording to the AI service your key is from. Reading aloud happens on this PC. A call sends your voice, and a Live guide call also pictures of the one window you pick. Calls are not recorded.</div>
+      <label class="tick"><input type="checkbox" id="keyson"> <span id="keysname">Keys that start talking from any program (calls on this PC)</span></label>
+      <label class="tick"><input type="checkbox" id="cueson"> Short sounds on a call: listening, and heard you</label>
+      <label class="tick"><input type="checkbox" id="bargeon"> Let me interrupt by talking (use headphones, or it may hear itself)</label>
+      <label class="tick"><input type="checkbox" id="winon"> Start TorinAI with Windows, so reminders can ring</label>
+      <label>Voice for reading aloud and calls on this PC <select id="voice"></select></label>
+      <div class="note">Voice typing sends your recording to the AI service your key is from. Reading aloud happens on this PC. A call on this PC sends nothing. A call through your key sends your voice, and a Live guide call also pictures of the one window you pick. Calls are not recorded.</div>
     </details>
     <details class="grp"><summary>Usage today</summary>
       <div id="usagebox"></div>
@@ -149,6 +163,7 @@
 <script src="planner.js"></script>
 <script src="skills.js"></script>
 <script src="measure.js"></script>
+<script src="local.js"></script>
 <script src="utils/guide.js"></script>
 <script src="utils/files.js"></script>
 <script src="utils/windows.js"></script>
@@ -164,3 +179,4 @@
 <script src="call.js"></script>
 <script src="motion.js"></script>
 <script type="module" src="dock-avatar.js"></script>
+<script src="jobs.js"></script>

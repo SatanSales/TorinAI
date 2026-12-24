@@ -40,7 +40,7 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "TorinAI-Setup.${ext}"
+      "artifactName": "TorinAi-${version}.${ext}"
     },
     "publish": {
       "provider": "github",

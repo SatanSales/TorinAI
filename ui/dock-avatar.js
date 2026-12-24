@@ -6,7 +6,7 @@ const bars = [...sam.querySelectorAll('.sam-eq i')], clips = [...sam.querySelect
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- what TorinAI is doing ----------
-const WORDS = { idle: 'Idle', ready: 'Ready', typing: 'Ready', sending: 'Sending', thinking: 'Thinking', answering: 'Answering', making: 'Making', listening: 'Listening', writing: 'Writing', speaking: 'Reading', waking: 'Waking', milestone: 'Done', key: 'Add key', call: 'On a call' };
+const WORDS = { idle: 'Ready', ready: 'Ready', typing: 'Ready', sending: 'Sending', thinking: 'Thinking', answering: 'Answering', making: 'Making', listening: 'Listening', writing: 'Writing', speaking: 'Reading', waking: 'Ready', milestone: 'Done', key: 'Add key', call: 'On a call' };
 const CLIP = { sending: 'working', thinking: 'working', answering: 'working', writing: 'working', making: 'making', waking: 'waking', milestone: 'milestone' }; // everything else is idle
 const ACTIVE = ['sending', 'thinking', 'answering', 'making', 'listening', 'writing', 'speaking', 'waking', 'milestone', 'call'];
 // a mockup is asked for in words, or the answer starts to write code

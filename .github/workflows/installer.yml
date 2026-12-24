@@ -1,6 +1,6 @@
 # Makes a new release of TorinAI on GitHub's own computers. It runs when something new lands on "main".
 # To release: raise "version" in package.json and push to main. Same version as before: only the tests run and nothing is released.
-# The release appears under "Releases" with TorinAI-Setup.exe. Installed copies find it there and update themselves.
+# The release appears under "Releases" as TorinAi-<version>.exe. Installed copies find it there and update themselves.
 name: Release
 on:
   push:
@@ -51,4 +51,4 @@ jobs:
         shell: bash
         run: |
           v=${{ steps.v.outputs.version }}
-          gh release create "v$v" dist/TorinAI-Setup.exe dist/TorinAI-Setup.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "TorinAI $v" --notes "Download TorinAI-Setup.exe and double-click it. Windows may warn that it does not know the app: More info, then Run anyway. Installed copies update themselves."
+          gh release create "v$v" "dist/TorinAi-$v.exe" "dist/TorinAi-$v.exe.blockmap" dist/latest.yml --target "$GITHUB_SHA" --title "TorinAI $v" --notes "Download TorinAi-$v.exe and double-click it. Windows may warn that it does not know the app: More info, then Run anyway. Installed copies update themselves."

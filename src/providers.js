@@ -17,6 +17,8 @@ const PROVIDERS = [
   { id: 'perplexity', name: 'Perplexity', cost: 'paid', kind: 'openai', base: 'https://api.perplexity.ai', check: 'https://api.perplexity.ai/v1/models', list: 'https://api.perplexity.ai/v1/models', page: 'https://console.perplexity.ai', key: /^pplx-/, model: 'sonar', prefer: [/^sonar$/] },
   { id: 'together', name: 'Together', cost: 'paid', priced: 1e6, kind: 'openai', base: 'https://api.together.xyz/v1', page: 'https://api.together.ai/settings/api-keys', key: /^tgp_/, prefer: [/gpt-oss-120b/, /turbo/i] },
   { id: 'fireworks', name: 'Fireworks', cost: 'paid', kind: 'openai', base: 'https://api.fireworks.ai/inference/v1', page: 'https://app.fireworks.ai/settings/users/api-keys', key: /^fw_/, prefer: [/gpt-oss-120b/, /kimi|glm|deepseek/] },
+  // a program on this PC: no key, a fixed address that only this PC can reach; ctx is the context the setup steps ask for
+  { id: 'local', name: 'This PC (Ollama)', cost: 'free', kind: 'openai', base: 'http://127.0.0.1:11434/v1', page: 'https://ollama.com/download/windows', key: null, keyless: true, ctx: 16384, prefer: [] },
   { id: 'custom', name: 'Another service (type its address)', cost: '', kind: 'openai', base: '', page: '', key: null, prefer: [] },
 ];
 // the one service that is not an AI: a wider web search for tasks, only when the person adds a key of their own
@@ -73,7 +75,9 @@ function question(p, base, { model, system, history, plain }) {
     messages: history.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.parts.map((x) => (x.inlineData ? { type: 'image', source: { type: 'base64', media_type: x.inlineData.mimeType, data: x.inlineData.data } } : { type: 'text', text: x.text })) })) } };
   const messages = [{ role: 'system', content: system }, ...history.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user',
     content: m.parts.some((x) => x.inlineData) ? m.parts.map((x) => (x.inlineData ? { type: 'image_url', image_url: { url: `data:${x.inlineData.mimeType};base64,${x.inlineData.data}` } } : { type: 'text', text: x.text })) : textOf(m) }))];
-  return { url: base + '/chat/completions', body: { model, messages, stream: true, ...(plain ? {} : { stream_options: { include_usage: true } }) } };
+  // on this PC long thinking is off, so that the first words come soon; asking for it ("think hard", "step by step") switches it on for that message
+  const last = history.length && history[history.length - 1].role !== 'model' ? textOf(history[history.length - 1]) : '', hard = /\bthink (hard|harder|carefully|deeply|it through)\b|\bstep by step\b/i.test(last.slice(0, 500));
+  return { url: base + '/chat/completions', body: { model, messages, stream: true, ...(plain ? {} : { stream_options: { include_usage: true }, ...(p.keyless && !hard ? { reasoning_effort: 'none' } : {}) }) } };
 }
 // the tokens that went in and came out, and the price where the service says it itself; only what is really there
 function spent(p, j) {

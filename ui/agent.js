@@ -3,7 +3,8 @@
 (() => {
   const { el, icon, button } = window.utils, listeners = []; let state = null, about = null, asking = null, told = null;
   const run = (op, args) => window.api.agent(op, args).catch(() => ({ error: 'That did not work.' }));
-  const agent = window.agent = { run, get state() { return state; }, get about() { return about; }, onChange: (fn) => listeners.push(fn), toolName: (id) => ((about && about.tools.find((t) => t.id === id)) || {}).name || id, dialog, letters: (e, t) => { if (body.classList.contains('desk')) window.pixels(e, t, { size: 13, scale: 2, weight: 600 }); else e.textContent = t; } };
+  const agent = window.agent = { run, get state() { return state; }, get about() { return about; }, onChange: (fn) => listeners.push(fn), toolName: (id) => ((about && about.tools.find((t) => t.id === id)) || {}).name || id, dialog };
+  let opens = false; listeners.push(() => { if (canOpen() !== opens) { opens = !opens; welcome(); } }); // the first example follows what is allowed
   const got = (s) => { state = s; for (const f of listeners) f(); askNext(); if (work) draw(); };
   window.api.on('agent', (s) => { if (about) got(s); });
   window.addEventListener('load', () => run('get').then((r) => { if (r && r.about) { about = r.about; got(r.state); } }));
@@ -38,12 +39,12 @@
   // ---------- the page ----------
   const page = el('div', 'apage'); page.id = 'tasks'; $('view').appendChild(page);
   const STATES = { running: 'Working', paused: 'Paused', stopped: 'Stopped', done: 'Finished' }, STEP = { done: 'Done', running: 'Working', waiting: 'Waiting', refused: 'Refused', declined: 'You said no', failed: 'Did not work', unknown: 'Unknown', undone: 'Undone' };
-  const head = el('h2'), can = el('div', 'acan'), form = el('div', 'aform'), goal = el('textarea'), files = el('div', 'afiles'), tick = el('label', 'tick'), first = el('input'), goes = el('select'), note = el('p', 'dim'), list = el('div', 'alist'); let docs = [], open = new Set(), sure = '';
+  const can = el('div', 'acan'), form = el('div', 'aform'), goal = el('textarea'), files = el('div', 'afiles'), tick = el('label', 'tick'), first = el('input'), goes = el('select'), note = el('p', 'dim'), list = el('div', 'alist'); let docs = [], open = new Set(), sure = '';
   goal.id = 'goal'; goal.rows = 3; goal.maxLength = 4000; goal.placeholder = 'For example: Read the document I added and list every date in it, with how many days are left.'; const lab = el('label', 'alabel', 'What should TorinAI do?'); lab.htmlFor = 'goal'; first.type = 'checkbox'; first.checked = true; tick.append(first, document.createTextNode(' Show me the plan first')); note.setAttribute('role', 'status'); goes.id = 'taskgoes'; goes.setAttribute('aria-label', 'When it reaches a limit'); goes.title = 'A task works for at most 10 minutes, 12 steps and 20 requests at a time'; for (const [k, t] of [[0, 'Pause at a limit'], [1, 'Go on once'], [3, 'Go on up to 3 times'], [10, 'Go on up to 10 times']]) { const o = el('option', '', t); o.value = k; goes.appendChild(o); }
   const start = button('Start', async () => { note.textContent = ''; const r = await run('start', { goal: goal.value, docs: docs.map((d) => d.id), planFirst: first.checked, goes: +goes.value }); if (r.error) { note.textContent = r.error; return; } goal.value = ''; docs = []; drawDocs(); open = new Set([r.id]); draw(); }, 'on'); start.id = 'taskstart';
   const add = button('Add documents', async () => { const r = await run('pick'); if (r.docs) { docs = [...docs, ...r.docs].slice(0, 50); drawDocs(); } }); add.id = 'taskdocs';
   function drawDocs() { files.textContent = ''; for (const d of docs) { const b = button(d.name + ' ×', () => { docs = docs.filter((x) => x !== d); drawDocs(); }, 'achip'); b.title = 'Take it out of the task'; files.appendChild(b); } if (docs.length && !state.tools.find((t) => t.id === 'documents').on) files.appendChild(el('p', 'awarn', 'Reading documents is switched off, so the task will only see the names. You can allow it under Security & Permissions.')); }
-  const row = el('div', 'rowb'); row.append(add, tick, goes, start); form.append(lab, goal, files, row, note); page.append(head, can, form, list);
+  const row = el('div', 'rowb'); row.append(add, tick, goes, start); form.append(lab, goal, files, row, note); page.append(can, form, list);
   goal.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) start.click(); });
   function drawSteps(t) {
     const ol = el('ol', 'asteps');
@@ -82,13 +83,13 @@
   let last = '';
   function draw() {
     if (!state || body.dataset.view !== 'tasks') return; const on = state.tools.filter((t) => t.on);
-    if (!head.firstChild) agent.letters(head, 'Tasks'); can.textContent = ''; can.append(el('span', '', on.length ? 'May use: ' + on.map((t) => agent.toolName(t.id)).join(', ') + '.' : 'No tools are switched on. A task can then only think and write.'), button('Change what it may use', () => setView('security')));
+    can.textContent = ''; can.append(el('span', '', on.length ? 'May use: ' + on.map((t) => agent.toolName(t.id)).join(', ') + '.' : 'No tools are switched on. A task can then only think and write.'), button('Change what it may use', () => setView('security')));
     start.disabled = !!state.active; start.textContent = state.active ? 'A task is running' : 'Start';
     const now = JSON.stringify([state.tasks, state.active, state.asks.length, sure]); if (now === last && list.firstChild) return; last = now; const at = page.scrollTop, focus = document.activeElement && list.contains(document.activeElement) ? [...list.querySelectorAll('button, summary')].indexOf(document.activeElement) : -1; list.textContent = '';
     if (!state.tasks.length) list.appendChild(el('p', 'dim', 'Your tasks will appear here, with every step they take. They stay on this PC, encrypted, until you delete them.')); for (const t of state.tasks) list.appendChild(drawTask(t)); page.scrollTop = at; if (focus >= 0) { const f = [...list.querySelectorAll('button, summary')][focus]; if (f) f.focus(); }
   }
   window.drawAgent = () => { if (body.dataset.view === 'tasks') { last = ''; drawDocsSafe(); draw(); } if (window.drawSecurity) window.drawSecurity(); };
   const drawDocsSafe = () => { if (state) drawDocs(); };
-  window.addEventListener('looked', () => { head.textContent = ''; last = ''; draw(); });
+  window.addEventListener('looked', () => { last = ''; draw(); });
   window.api.on('view', (v) => { if (['tasks', 'security', 'memory', 'planner', 'skills'].includes(v)) setView(v); });
 })();

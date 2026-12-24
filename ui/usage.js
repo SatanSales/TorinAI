@@ -10,6 +10,8 @@
   // ---------- the gauges (full window) ----------
   // the count starts again at midnight Pacific time, like the free allowances do
   const untilReset = () => { const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit' }).format(new Date()).split(':').map(Number); return 1440 - h * 60 - m; };
+  // on the model on this PC there is nothing to use up: the panel shows how fast it writes, live
+  let now = null, last = null; const trace = [];
   let gauges = () => {};
   if (work) {
     const part = el('details'), head = el('summary'), sum = el('span', 'tnow'), inner = el('div', 'tbody'), rail = $('rail'); part.id = 'telemetry'; head.append(el('span', 'tname', 'Usage today'), sum); part.append(head, inner); rail.append(part);
@@ -21,8 +23,19 @@
       if (part100 != null) { const m = el('div', 'gmeter'), f = el('i'); m.setAttribute('role', 'meter'); m.setAttribute('aria-label', label); m.setAttribute('aria-valuemin', 0); m.setAttribute('aria-valuemax', 100); m.setAttribute('aria-valuenow', part100); f.style.setProperty('--part', Math.min(100, Math.max(0, part100)) + '%'); m.classList.toggle('hot', part100 >= 90); m.append(f); g.append(m); }
       inner.append(g);
     };
+    const name = head.firstChild;
+    const speeds = () => {
+      inner.textContent = ''; const x = now || last, rate = x ? Math.round(x.rate) : 0; sum.textContent = x ? rate + '/s' : '';
+      const big = el('div', 'spd', x ? num(rate) : '—'); big.append(el('small', '', ' tokens per second')); inner.append(big);
+      const graph = el('div', 'sgraph'), top = Math.max(1, ...trace); graph.setAttribute('role', 'img'); graph.setAttribute('aria-label', 'Speed over the last replies');
+      for (let i = 0; i < 40; i++) { const b = el('i'); b.style.setProperty('--h', Math.round(((trace[trace.length - 40 + i] || 0) / top) * 100) + '%'); graph.append(b); }
+      inner.append(graph, el('div', 'snote', now ? 'Writing now, ' + num(now.tokens) + ' tokens' : last ? 'Last reply, ' + num(last.tokens) + ' tokens' : 'Waiting for a reply'));
+      const sent = el('div', 'gtop'); sent.append(el('span', '', 'Requests sent today'), el('b', '', num(data.requests))); inner.append(sent);
+    };
+    window.api.on('speed', (x) => { if (!x || !Number.isFinite(x.rate)) return; trace.push(x.rate); if (trace.length > 40) trace.shift(); now = x.live ? x : null; if (!x.live) last = x; if (data && data.local) speeds(); });
     gauges = () => {
-      if (!data) return; inner.textContent = ''; sum.textContent = num(data.requests);
+      if (!data) return; name.textContent = data.local ? 'Speed' : 'Usage today'; const b = $('usagebtn'), t = data.local ? 'Speed' : 'API usage'; b.querySelector('.t').textContent = t; b.setAttribute('aria-label', t); b.title = data.local ? 'Show or hide how fast it writes' : 'Show or hide what you used today'; if (data.local) return speeds();
+      inner.textContent = ''; sum.textContent = num(data.requests);
       gauge('Requests', num(data.requests), data.limit ? ' / ' + num(data.limit) : '', data.limit ? (data.spent ? 100 : Math.round((data.requests / data.limit) * 100)) : null);
       gauge('Tokens', num(data.tokens)); gauge('Tokens per answer', data.requests ? num(Math.round(data.tokens / data.requests)) : '0'); gauge('Daily limit', data.limit || data.spent ? left() : '');
       if (!data.limit && !data.spent) { const b = el('button', 'gset', 'Set yours'); b.type = 'button'; b.title = 'Your service does not say how much you may use. Type it once in Settings and TorinAI counts down'; b.onclick = () => toSettings($('mylimit')); inner.lastElementChild.querySelector('b').replaceWith(b); }
@@ -36,6 +49,7 @@
   }
   const draw = () => { if (data) { lines(); gauges(); } }, load = () => window.api.getUsage().then((u) => { data = u; draw(); }).catch(() => {});
   window.api.on('usage', (u) => { data = u; draw(); });
+  window.api.on('key', () => load()); // another service was chosen
   $('mylimit').addEventListener('change', () => setTimeout(load, 300));
   load(); setInterval(() => { if (!document.hidden) load(); }, 60000); // so it starts again at midnight by itself
 })();

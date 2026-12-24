@@ -27,8 +27,8 @@ function createModels({ store, now = Date.now }) {
     // something that happened: { tools, pictures: true or false, limit: tokens }. A "no" is believed for a day, a limit for a week, so a mistake does not stay
     saw(id, m, e) { const f = saved()[key(id, m)] || {}; if (e.tools === true && (f.t !== true || f.nt)) put(id, m, { t: true, nt: undefined }); if (e.tools === false) put(id, m, { nt: now() }); if (e.pictures === true && (f.p !== true || f.np)) put(id, m, { p: true, np: undefined }); if (e.pictures === false) put(id, m, { np: now() }); if (size(e.limit)) put(id, m, { l: size(e.limit), la: now() }); },
     of(id, m) {
-      const f = saved()[key(id, m)] || {}, l = f.l && now() - f.la < 7 * DAY ? f.l : 0, free = !!byId(id) && byId(id).cost === 'free';
-      return { size: l && f.c ? Math.min(l, f.c) : l || f.c || 0, tools: f.nt && now() - f.nt < DAY ? false : f.t, pictures: f.np && now() - f.np < DAY ? false : f.p, in: f.i, out: f.o, free };
+      const f = saved()[key(id, m)] || {}, l = f.l && now() - f.la < 7 * DAY ? f.l : 0, p = byId(id) || {}, free = p.cost === 'free';
+      return { size: l && f.c ? Math.min(l, f.c) : l || f.c || p.ctx || 0, tools: f.nt && now() - f.nt < DAY ? false : f.t, pictures: f.np && now() - f.np < DAY ? false : f.p, in: p.keyless ? 0 : f.i, out: p.keyless ? 0 : f.o, free };
     },
     // how many letters of a conversation go along. About three letters are one token; room for the answer is left free. Free plans count requests,
     // so there more may go along; where every token costs money it stays at the old limit

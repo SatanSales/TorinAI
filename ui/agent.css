@@ -44,3 +44,30 @@ body.work:is([data-view="tasks"], [data-view="security"], [data-view="memory"], 
 .psort { list-style: none; padding: 0 !important; max-height: 420px; overflow: auto; border-block: 1px solid var(--line); } .psort .tick { display: grid; grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr); overflow-wrap: anywhere; }
 .palert { position: absolute; z-index: 60; right: 18px; top: 60px; max-width: min(440px, 90%); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--k-171011, var(--bg)); color: var(--text); font: 14px/1.4 var(--font); box-shadow: 0 8px 26px rgba(0, 0, 0, .4); } .palert > div { flex-basis: 100%; overflow-wrap: anywhere; } .palert p { margin: 2px 0 0; } body.light .palert { background: #fff; }
 @media (max-width: 700px) { #planner .mline { flex-wrap: wrap; } #planner .mline input { flex-basis: 100%; } .psort .tick { grid-template-columns: 18px minmax(0, 1fr); } .psort .tick span:last-child { grid-column: 2; } }
+/* what is asked for is shown whole: long lines wrap, and the box scrolls so that Allow waits for the end */
+.askbox .awhat { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 34vh; overflow: auto; }
+
+/* one main action on a page: outside the conversation, New conversation steps back */
+body.work:not([data-view="chat"]) #side #newconv#newconv { background: var(--bg-raised, var(--surface)); border: 1px solid var(--border-hairline, var(--line)); box-shadow: none; color: var(--text-primary, var(--text)); }
+body.work:not([data-view="chat"]) #side #newconv#newconv:hover { background: var(--bg-raised-2, var(--surface2)); filter: none; }
+
+/* a narrow window: five buttons with their names, the rest under More */
+#morebtn, #moremenu[hidden] { display: none; }
+body.work.narrow.collapsed #side { height: 64px; align-items: stretch; }
+body.work.narrow.collapsed #side#side :is(#newconv, #morebtn, .navs button) { display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; height: 48px; min-width: 0; padding: 0; }
+body.work.narrow.collapsed #side#side :is([data-view="memory"], [data-view="skills"], [data-view="security"], [data-view="settings"], #audiobtn, #usagebtn) { display: none !important; }
+body.work.narrow.collapsed #side#side button > .t { display: block !important; font-size: 12px; line-height: 14px; font-weight: 500; white-space: nowrap; } body.work.narrow.collapsed #side .long { display: none; }
+#side #morebtn { border: 1px solid transparent; border-radius: 11px; background: none; box-shadow: none; color: var(--text-muted, var(--text)); } #morebtn path { stroke-width: 3; stroke-linecap: round; }
+#moremenu { position: fixed; right: 14px; bottom: 86px; z-index: 30; display: grid; gap: 2px; min-width: 220px; padding: 8px; border: 1px solid var(--border-hairline, var(--line2)); border-radius: 14px; background: var(--k-140c0ef7, var(--surface)); box-shadow: 0 12px 32px -8px #000c; }
+body:not(.desk) #moremenu { background: var(--surface); }
+#moremenu button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: none; box-shadow: none; color: var(--text); font-size: 14px; }
+#moremenu button:is(:hover, [aria-current]) { background: #ffffff14; } body.light #moremenu button:is(:hover, [aria-current]) { background: #0000000f; }
+
+/* the live job, at the top of the right panel */
+#jobs { flex: none; padding: 14px 16px; border: 1px solid var(--border-hairline, var(--line)); border-radius: 16px; background: var(--k-140c0ef7, var(--surface)); } #jobs[hidden] { display: none; } body:not(.desk) #jobs { background: var(--surface); }
+#jobs ul { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 6px; font-size: 13.5px; } #jobs li { display: grid; grid-template-columns: 18px minmax(0, 1fr); overflow-wrap: anywhere; } #jobs li i { font-style: normal; } #jobs li[data-s="now"] i { color: var(--accent); } #jobs li[data-s="done"] { color: var(--text-muted, var(--dim)); }
+.srcnote { display: block; margin-top: 4px; font-size: 12px; color: var(--text-muted, var(--dim)); }
+
+#setupbox .rowb, #setupbox:not(:empty) { margin: 8px 0; }
+/* a short window has no room for both */
+@media (max-height: 900px) { #rail:has(> #jobs:not([hidden])) #audiop { display: none; } }

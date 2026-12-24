@@ -278,7 +278,8 @@ body.desk:not(.work):not(.vert):not(.mini) #row #prov { order: 3; display: inlin
 body.desk:not(.work):not(.vert):not(.mini) #row :is(input,textarea)#cmd { order: 4; height: 29px; margin: 0; font: 11.5px var(--mono); background: var(--k-120e10d9); }
 body.desk:not(.work):not(.vert):not(.mini) #row #mode { order: 5; display: inline-flex; height: 29px; padding: 0 11px; border: 1px solid var(--line2); font-size: 11px; }
 body.desk:not(.work):not(.vert):not(.mini) #row #mic { order: 7; } body.desk:not(.work):not(.vert):not(.mini) #row #live { order: 8; } body.desk:not(.work):not(.vert):not(.mini) #row #stop { order: 9; } body.desk:not(.work):not(.vert):not(.mini) #row #bbtn { order: 10; display: inline-flex; } body.desk:not(.work):not(.vert):not(.mini) #row #expand { order: 11; } body.desk:not(.work):not(.vert):not(.mini) #row #gear { order: 12; }
-body.desk:not(.work):not(.vert):not(.mini) #row #send, body.desk:not(.work):not(.vert):not(.mini) #row #vstate { display: none; }
+body.desk:not(.work):not(.vert):not(.mini) #row #logo, body.desk:not(.work):not(.vert):not(.mini) #row #vstate { display: none; } /* the logo looked like a second Send button; it is needed only when the bar is shrunk to it */
+body.desk:not(.work):not(.vert):not(.mini):not(.busy) #row #send { display: inline-flex; order: 20; }
 body.desk:not(.work):not(.vert):not(.mini) #row #mic, body.desk:not(.work):not(.vert):not(.mini) #row #live, body.desk:not(.work):not(.vert):not(.mini) #row #stop, body.desk:not(.work):not(.vert):not(.mini) #row #bbtn, body.desk:not(.work):not(.vert):not(.mini) #row #expand, body.desk:not(.work):not(.vert):not(.mini) #row #gear { width: 29px; height: 29px; padding: 0; flex: none; color: var(--k-ffe9cf); }
 body.desk:not(.work):not(.vert):not(.mini) #row #mic { border-radius: 50%; border: 1px solid var(--line2); }
 body.desk:not(.work):not(.vert):not(.mini) #row #stop { border: 1px solid var(--line2); border-radius: 6px; }
@@ -301,7 +302,6 @@ body.desk:not(.work):not(.vert):not(.mini) #bfoot { display: block; position: ab
 #bfoot .bact button { height: 25px; padding: 0 10px; gap: 6px; border-radius: 6px; border: 1px solid var(--k-4a2c24); background: var(--k-171214); color: var(--k-ffe9cf); font-size: 11px; }
 #bfoot .bact button svg { width: 12px; height: 12px; }
 #bfoot .bact #bapprove:not(:disabled) { border-color: var(--k-ffd9a0); }
-#bfoot .bact #bsend { background: var(--accent); border-color: var(--accent); color: var(--k-1d0b03); font-weight: 600; }
 #bstat { position: absolute; right: 2px; top: 32px; font-size: 9px; color: var(--k-e0763c); white-space: pre; }
 
 /* ---------- full workspace ---------- */
@@ -580,7 +580,6 @@ body.desk:not(.work):not(.vert):not(.mini) #panel > #log:not(:empty) { backgroun
 body.desk:not(.work):not(.vert):not(.mini) #approve { background: var(--k-170f11f2); }
 body.desk:not(.work):not(.vert):not(.mini) #row :is(input,textarea)#cmd { font-size: 12.5px; background: var(--k-120e10ee); }
 body.desk:not(.work):not(.vert):not(.mini) #bfoot .bact button, body.desk:not(.work):not(.vert):not(.mini) #bquit { background-color: var(--k-140c0eeb); }
-body.desk:not(.work):not(.vert):not(.mini) #bfoot .bact #bsend { background-color: var(--accent); }
 #bstat { top: 30px; font-size: 11px; color: var(--k-ff9a5c); background: var(--k-0f0b0ce6); }
 kbd, .sg.on::after { font-size: 11px; }
 body.desk.work #side, body.desk.work #card > #rail { background: var(--k-24161ad6); }

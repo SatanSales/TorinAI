@@ -1,16 +1,14 @@
-// The floating bar in the TorinAI look: name on top, a fixed answer area, and a footer with Quit and Review / Send.
+// The floating bar in the TorinAI look: name on top, a fixed answer area, and a footer with Quit and Review.
 (() => {
   if (work) return;
   const el = (tag, id, html = '') => { const d = document.createElement(tag); d.id = id; d.innerHTML = html; return d; };
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const head = el('div', 'bbrand'); head.setAttribute('role', 'img'); head.setAttribute('aria-label', 'TorinAI');
   const foot = el('div', 'bfoot', `<button type="button" id="bquit" title="Close TorinAI completely">${svg('M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0')}Quit TorinAI</button><div class="bact">
-    <button type="button" id="breview" title="Open the full window to read this conversation">${svg('M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z')}Review</button>
-    <button type="button" id="bsend" title="Send (Enter)">${svg('M3 11.5 21 3l-7 18-3-7.5zM11 13.5 21 3')}Send</button></div><div id="bstat"></div>`);
+    <button type="button" id="breview" title="Open the full window to read this conversation">${svg('M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z')}Review</button></div><div id="bstat"></div>`);
   card.prepend(head); card.append(foot);
   head.title = 'Double-click to shrink to the logo'; head.ondblclick = () => window.pinMini();
   $('bquit').onclick = () => window.api.quit();
-  $('bsend').onclick = () => $('send').click();
   $('breview').onclick = () => goLayout('work');
   const stat = () => { $('bstat').textContent = `● TORINAI v${window.appVersion || ''}  •  トリナイ`; };
   stat(); window.addEventListener('settings', stat);

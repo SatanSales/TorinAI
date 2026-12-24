@@ -48,7 +48,7 @@ function createBroker({ perms, audit, tools, changed = () => {}, opened = () => 
     if (plan.none) { audit.add('done', say, task.id); return { state: 'done', text: plan.none }; } // there is nothing to hand over, so there is nothing to ask
     if (cap.effect === 'changes' || perms.always(name) || (cap.effect === 'private' && !task.given[name] && !tool.picked) || (cap.effect === 'sends' && task.secret.length && !plan.old)) { // once something private was read, nothing leaves without a yes
       const a = await ask(task, name, tool.question(args, task), { what: plan.what, place: plan.place }, signal);
-      if (a !== 'yes') { if (a === 'no') audit.add('declined', say, task.id); return { state: a === 'no' ? 'declined' : a, text: a === 'no' ? 'The person said no. Do not ask for the same thing again. Go on without it, or finish and say what is missing.' : 'Nobody answered.' }; }
+      if (a !== 'yes') { if (a === 'no') audit.add('declined', say, task.id); return { state: a === 'no' ? 'declined' : a, text: a === 'no' ? 'The person said no, so this did NOT happen. Never say or imply that it did. Do not ask for the same thing again. Go on without it, or finish and say what is missing.' : 'Nobody answered.' }; }
       if (signal.aborted) return { state: 'stopped', text: '' };
       if (blocked()) return refuse(task, cap.name, 'The permission was taken back.'); if (needs.some((n) => bars(task, n))) return refuse(task, cap.name, 'The skill may no longer use this.');
       audit.add('allowed', say, task.id); if (cap.effect === 'private') task.given[name] = true;
@@ -56,7 +56,7 @@ function createBroker({ perms, audit, tools, changed = () => {}, opened = () => 
     // what changes something is written down first; without a log it does not happen
     if (!audit.add('started', say, task.id) && cap.effect === 'changes') return { state: 'refused', text: 'Refused: the action log could not be written, so nothing was changed.' };
     before();
-    for (const n of needs) if (toolOf(n).effect === 'private' && !task.secret.includes(n)) task.secret.push(n); // counted before it runs, so that a break in the middle cannot lose it
+    for (const n of needs) if ((toolOf(n).effect === 'private' || toolOf(n).reads) && !task.secret.includes(n)) task.secret.push(n); // counted before it runs, so that a break in the middle cannot lose it
     try {
       const r = await tool.run(args, { task, signal, plan }); if (r.source && !task.read.includes(r.source)) task.read.push(r.source);
       audit.add('done', say, task.id);

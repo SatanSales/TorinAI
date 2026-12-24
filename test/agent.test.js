@@ -22,19 +22,20 @@ test('everything starts switched off, and a yes needs the text first, the tick, 
   const c = core(), p = c.perms; assert.deepStrictEqual([p.level(), p.enabled()], ['restricted', []]);
   assert.match(p.propose('tool', 'script').error, /needs the level/); assert.match(p.propose('tool', 'save').error, /needs the level/); assert.ok(p.confirm('made-up', { understood: true }).error);
   const a = p.propose('level', 'advanced'); assert.ok(a.serious && a.tick); assert.match(p.confirm(a.ticket).error, /Tick/); assert.match(p.confirm(a.ticket, { understood: true }).error, /read/); c.clock.add(3000); assert.ok(p.confirm(a.ticket, { understood: true }).ok); assert.ok(p.confirm(a.ticket, { understood: true }).error, 'once');
-  assert.deepStrictEqual(p.enabled(), [], 'a level switches no tool on');
+  assert.deepStrictEqual(p.enabled(), C.TOOLS.map((t) => t.id).filter((id) => id !== 'save'), 'the owner\'s rule: Advanced switches everything on, but saving needs a folder');
   const s = p.propose('tool', 'save'); c.clock.add(3000); assert.match(p.confirm(s.ticket, { understood: true }).error, /folder/); assert.ok(p.confirm(s.ticket, { understood: true, folder: c.dir }).ok); assert.ok(p.can('save'));
-  const old = p.propose('tool', 'chats'); c.clock.add(11 * 60000); assert.ok(p.confirm(old.ticket).error, 'a ticket gets old'); assert.ok(!p.can('chats'));
+  p.off('chats'); const old = p.propose('tool', 'chats'); c.clock.add(11 * 60000); assert.ok(p.confirm(old.ticket).error, 'a ticket gets old'); assert.ok(!p.can('chats'));
 });
 test('taking back is one step, is kept, and a lower level takes the tools above it away; a damaged file allows nothing', () => {
   const c = core(); c.level('advanced'); c.allow('save', { folder: c.dir }); c.allow('script'); c.allow('clock');
-  c.perms.lower('sandboxed'); assert.deepStrictEqual(c.perms.enabled(), ['clock', 'script']); assert.deepStrictEqual(core({ dir: c.dir }).perms.enabled(), ['clock', 'script'], 'after a restart');
+  const below = C.TOOLS.filter((t) => t.level !== 'advanced' && t.id !== 'open').map((t) => t.id); // Advanced had switched opening on by itself
+  c.perms.lower('sandboxed'); assert.deepStrictEqual(c.perms.enabled(), below); assert.deepStrictEqual(core({ dir: c.dir }).perms.enabled(), below, 'after a restart');
   c.perms.allOff(); assert.deepStrictEqual([core({ dir: c.dir }).perms.enabled(), core({ dir: c.dir }).perms.level()], [[], 'restricted']);
   const f = path.join(c.dir, 'permissions.bin'); for (const bad of ['junk', 'x' + JSON.stringify({ version: 99, level: 'advanced', on: { save: true } }), 'x' + JSON.stringify({ version: C.VERSION, level: 'restricted', on: { save: true, script: true, shell: true } })]) { fs.writeFileSync(f, bad); assert.deepStrictEqual(core({ dir: c.dir }).perms.enabled(), []); }
 });
 test('every capability says what it reaches, does, risks and where it runs; the warnings make no promises and no numbers', () => {
   for (const t of C.TOOLS) for (const k of ['name', 'access', 'act', 'data', 'runs', 'harm', 'sandbox']) assert.ok(t[k], t.id + ' ' + k);
-  assert.deepStrictEqual(C.TOOLS.filter((t) => t.effect === 'changes').map((t) => [t.id, t.level, !!t.danger, !!t.tick]), [['entry', 'restricted', false, false], ['save', 'advanced', true, true]], 'an entry goes only into the list of TorinAI itself; a file on the PC needs the highest level');
+  assert.deepStrictEqual(C.TOOLS.filter((t) => t.effect === 'changes').map((t) => [t.id, t.level, !!t.danger, !!t.tick]), [['entry', 'restricted', false, false], ['save', 'advanced', true, true], ['open', 'restricted', false, false], ['command', 'advanced', true, true], ['mcp', 'advanced', true, true]], 'an entry goes only into the list of TorinAI itself; a file on the PC needs the highest level; opening is allowed on its own when first asked for');
   const all = JSON.stringify([C.WARNING, C.INJECTION, C.LEVELS]); assert.ok(!/\d+ ?%|percent|100 ?%|completely safe|cannot be hacked/i.test(all)); for (const w of ['document, website, email', 'cannot reliably tell', 'saved keys', 'change or delete data', 'do not guarantee safety', 'does not make flaws impossible']) assert.ok(all.includes(w), w);
 });
 test('the gatekeeper refuses unknown tools, tools not allowed, wrong arguments and repeats, and writes it down', async () => {

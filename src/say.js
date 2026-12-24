@@ -1,0 +1,66 @@
+// Reads one sentence of a call in a natural voice, on this PC. One fixed program with fixed arguments; the sentence is one argument and no shell is
+// involved. The program can only write a file: it goes to the temporary folder, is read, and is removed at once. Its files are not signed, so they
+// are checked against known fingerprints before it is started. They come from setup.js, after the person's yes.
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { VOICE } = require('./catalog');
+
+// the voice leaves out digits without a word, so numbers are written out for it: "5:30 PM" becomes "five thirty PM"
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = ' ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+function count(n) {
+  if (n < 20) return ONES[n]; if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : ''); if (n < 1000) return ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + count(n % 100) : '');
+  for (const [size, name] of [[1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand']]) if (n >= size) return count(Math.floor(n / size)) + ' ' + name + (n % size ? ' ' + count(n % size) : ''); return '';
+}
+const digits = (s) => [...s].map((x) => ONES[x]).join(' '), whole = (s) => (s.length > 12 || (s.length > 1 && s[0] === '0') ? digits(s) : count(Number(s)));
+const ORD = { one: 'first', two: 'second', three: 'third', five: 'fifth', eight: 'eighth', nine: 'ninth', twelve: 'twelfth' }, nth = (s) => whole(s).replace(/[a-z]+$/, (w) => ORD[w] || (w.endsWith('y') ? w.slice(0, -1) + 'ieth' : w + 'th'));
+const spell = (s) => s.replace(/\b\d{1,3}(?:,\d{3})+\b(?!\.\d)/g, (a) => whole(a.replace(/,/g, '')))
+  .replace(/\b(\d{1,2}):(\d\d)\b/g, (_, h, m) => count(Number(h)) + (m === '00' ? '' : ' ' + (m[0] === '0' ? 'oh ' + ONES[m[1]] : count(Number(m)))))
+  .replace(/\$(\d+)(?:\.(\d\d))?(?![\d.]*\d)/g, (_, a, b) => whole(a) + (a === '1' ? ' dollar' : ' dollars') + (b && b !== '00' ? ' ' + count(Number(b)) : ''))
+  .replace(/\b(1[1-9]|20)(\d\d)\b(?![.%]\d)/g, (_, a, b) => (a === '20' && b[0] === '0' ? 'two thousand' + (b === '00' ? '' : ' ' + ONES[b[1]]) : count(Number(a)) + ' ' + (b === '00' ? 'hundred' : b[0] === '0' ? 'oh ' + ONES[b[1]] : count(Number(b)))))
+  .replace(/\b(\d+)(?:st|nd|rd|th)\b/gi, (_, a) => nth(a)).replace(/(\d+)\.(\d+)/g, (_, a, b) => whole(a) + ' point ' + digits(b)).replace(/(\d+) ?%/g, (_, a) => whole(a) + ' percent')
+  .replace(/\d+/g, (a, at, all) => (/[A-Za-z]/.test(all[at - 1] || '') ? ' ' : '') + whole(a) + (/[A-Za-z]/.test(all[at + a.length] || '') ? ' ' : ''));
+
+// only plain letters reach the program, and nothing that looks like a setting of it
+const plain = (s) => String(s).replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, ', ').replace(/\u2026/g, '...').replace(/[^\x20-\x7e]/g, ' ').replace(/[*_#`]/g, '').replace(/\s+/g, ' ').replace(/^[\s-]+/, '').trim().slice(0, 400);
+
+function createSay({ dir, about = VOICE, run = spawn, temp = process.env.TEMP }) {
+  const at = (n) => path.join(dir, ...about.folder, ...n.split('/'));
+  let checked = false;
+  const print = (f) => new Promise((res, rej) => { const h = crypto.createHash('sha256'), s = fs.createReadStream(f); s.on('data', (d) => h.update(d)); s.on('error', rej); s.on('end', () => res(h.digest('hex'))); });
+  async function check() {
+    if (checked) return;
+    for (const [n, want] of Object.entries(about.files)) if (await print(at(n)).catch(() => '') !== want) throw new Error('The voice files on this PC are missing or were changed.');
+    checked = true;
+  }
+  return {
+    check,
+    ready: () => Object.keys(about.files).every((n) => fs.existsSync(at(n))),
+    // gives back the sound as plain samples, 24 000 a second, or nothing if there is nothing to say
+    async sound(text, signal, who = 'heart') {
+      await check();
+      const words = plain(spell(plain(text))); if (!/[A-Za-z0-9]/.test(words)) return null;
+      const file = path.join(temp, 'torin-say-' + crypto.randomBytes(8).toString('hex') + '.wav');
+      try {
+        await new Promise((resolve, reject) => {
+          if (signal && signal.aborted) return reject(new Error('Stopped.'));
+          let over = false;
+          const p = run(at(about.exe), [...about.args(at, about.speakers[who === 'puck' ? 'puck' : 'heart']), '--output-filename=' + file, words], { windowsHide: true, stdio: 'ignore' });
+          const done = (err) => { if (over) return; over = true; clearTimeout(late); if (signal) signal.removeEventListener('abort', stop); if (err) reject(new Error(err)); else resolve(); };
+          const stop = () => { try { p.kill(); } catch {} done('Stopped.'); };
+          const late = setTimeout(() => { try { p.kill(); } catch {} done('The voice took too long.'); }, 60000);
+          if (signal) signal.addEventListener('abort', stop, { once: true });
+          p.on('error', () => done('Windows could not start the voice program.')); p.on('close', (code) => done(code ? 'The voice program could not say that.' : ''));
+        });
+        return samples(fs.readFileSync(file));
+      } finally { try { fs.unlinkSync(file); } catch {} }
+    },
+  };
+}
+// the part of a wave file that holds the sound
+function samples(wav) {
+  for (let i = 12; i + 8 <= wav.length;) { const n = wav.readUInt32LE(i + 4); if (wav.toString('latin1', i, i + 4) === 'data') return wav.subarray(i + 8, i + 8 + n); i += 8 + n + (n & 1); }
+  throw new Error('The voice program could not say that.');
+}
+module.exports = { createSay, plain, samples, spell };

@@ -26,7 +26,7 @@ function calculate(text) {
 const day = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s), d = m && new Date(Date.UTC(+m[1], m[2] - 1, +m[3])); if (!d || d.toISOString().slice(0, 10) !== s) throw new Error('Write a date like 2026-12-31.'); return d; };
 const named = (d) => d.toISOString().slice(0, 10) + ' (' + d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }) + ')';
 
-function createTools({ chats, memory, planner, skills, words, box, keep, folder, web, now = () => new Date() }) {
+function createTools({ chats, memory, planner, skills, words, box, keep, folder, web, command, mcp, opener, now = () => new Date() }) {
   const docName = (task, n) => { const d = task.docs[n - 1]; if (!d) throw new Error(task.docs.length ? 'There is no document ' + n + '. This task has ' + task.docs.length + '.' : 'No document was added to this task. The person has to add one.'); return d; };
   // the best passages from all documents of the task
   async function search(find, task, signal) {
@@ -80,6 +80,27 @@ function createTools({ chats, memory, planner, skills, words, box, keep, folder,
       also: (a) => (a.documents && a.documents.length ? ['documents'] : []), // reading documents this way needs that permission too
       say: (a) => 'Run a small program in the sealed box (' + a.code.split('\n').length + ' lines)', question: () => 'Run this program in the sealed box?', check: (a, task) => { for (const n of a.documents || []) docName(task, n); return { what: a.code }; },
       async run(a, { task, signal }) { const used = (a.documents || []).map((n) => docName(task, n)), docs = []; for (const d of used) docs.push(await words(d, signal, PAGES)); const r = await box.run(a.code, docs, signal); if (r.error) throw new Error(r.error + (r.out ? '\nPrinted before that:\n' + r.out : '')); return { source: used.length ? 'a program that used ' + used.map((d) => '"' + d.name + '"').join(', ') : '', text: r.out || '(the program printed nothing)' }; } },
+    open: { most: 6, input: { type: 'object', properties: { name: { type: 'string', maxLength: 60, description: 'What to open: the name of an app, a folder, a document, or a website address' } }, required: ['name'] }, about: 'Opens an app, folder, document or website on the person\'s PC after they said yes. It only opens.',
+      say: (a) => 'Open: ' + a.name, question: () => 'Open this on your PC?',
+      async check(a) { const x = await opener.find(a.name); return x ? { item: x, what: x.kind + ': ' + x.name + '\n' + x.target } : { none: 'Nothing was opened: no app, folder, document or website of that name was found.' }; },
+      async run(a, { plan }) { opener.go(plan.item); return { text: 'Opened ' + plan.item.kind + ' ' + plan.item.name + '.' }; } },
+    command: { most: 10, input: { type: 'object', properties: { command: { type: 'string', maxLength: 2000, description: 'One Windows PowerShell 5.1 command or short script, for example Start-Process notepad' } }, required: ['command'] }, about: 'Runs a command on the person\'s Windows PC after they read it and said yes. It returns what the command printed. No administrator rights, 60 seconds.',
+      say: (a) => 'Run a command: ' + a.command, question: () => 'Run this command on your PC?', check: (a) => ({ what: command.check(a.command) }),
+      async run(a, { signal }) { return { source: 'what the command printed', text: await command.run(a.command, signal) }; } },
+    mcp: { most: 20, input: { type: 'object', properties: { server: { type: 'string', maxLength: 30, description: 'The name of a server. Without it you get the names.' }, tool: { type: 'string', maxLength: 80, description: 'The tool of that server. Without it you get its tools.' }, arguments: { type: 'string', maxLength: 4000, description: 'The arguments of the tool, as a JSON object written in text' } } }, about: 'Uses the MCP servers the person added. First ask without arguments for the server names, then give a server for its tools, then server, tool and arguments. The person is asked before a server is started.',
+      say: (a) => (!a.server ? 'Look which MCP servers there are' : a.tool ? 'Use "' + a.tool + '" of the MCP server "' + a.server + '"' : 'List the tools of the MCP server "' + a.server + '"'),
+      question: (a) => (a.tool ? 'Use this tool of an MCP server?' : 'Start this MCP server to see its tools?'),
+      check(a) {
+        if (!a.server) return { none: 'MCP servers: ' + (mcp.list().map((s) => s.name).join(', ') || 'none. The person can add one under Security & Permissions.') };
+        const s = mcp.find(a.server); if (!s) throw new Error('There is no MCP server with that name.');
+        // a made-up tool name is turned away here, so the person is only asked about real requests
+        const has = a.tool && mcp.known(a.server); if (a.tool && !has) return { none: 'Nothing was done. First look at the tools of this server: call mcp with only the server name.' };
+        if (a.tool && !has.includes(a.tool)) throw new Error('This server has no such tool. Its tools are: ' + has.join(', ').slice(0, 600));
+        let args = {}; if (a.tool && a.arguments) { try { args = JSON.parse(a.arguments); } catch { throw new Error('The arguments are not JSON.'); } if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('The arguments must be a JSON object.'); }
+        const shown = JSON.stringify(args, null, 2); if (command.hidden(shown + (a.tool || ''))) throw new Error('The request holds characters that cannot be shown.');
+        return { args, line: s.command, what: `Server: ${s.name}\nStarted with: ${s.command}` + (a.tool ? `\nTool: ${a.tool}\nArguments:\n${shown}` : '') };
+      },
+      async run(a, { signal, plan }) { const s = mcp.find(a.server); if (!s || s.command !== plan.line) throw new Error('The server was changed meanwhile.'); return { source: 'the MCP server "' + a.server + '"', text: a.tool ? await mcp.call(a.server, a.tool, plan.args, signal) : await mcp.tools(a.server, signal) }; } },
     save: { most: 3, input: { type: 'object', properties: { name: { type: 'string', maxLength: 84, description: 'A new file name that ends in .txt or .md' }, text: { type: 'string', maxLength: 100000, description: 'The whole text of the file' } }, required: ['name', 'text'] }, about: 'Saves a new text file in the folder the person chose. The person is asked first.',
       say: (a) => 'Save the new file "' + a.name + '"', question: () => 'Save this new file on your PC?', check: (a) => ({ place: keep.plan(folder(), a.name), what: a.text }),
       run(a, { plan }) { if (keep.plan(folder(), a.name) !== plan.place) throw new Error('The folder was changed meanwhile.'); const undo = keep.write(plan.place, a.text); return { text: 'Saved as "' + a.name + '".', undo }; } },

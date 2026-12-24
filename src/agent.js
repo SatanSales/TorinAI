@@ -7,6 +7,10 @@ const { createBroker } = require('./broker');
 const { createTools } = require('./tools');
 const { createEngine } = require('./engine');
 const { createKeep } = require('./keep');
+const command = require('./command');
+const { createOpener, requested, heard } = require('./opener');
+const { createHelper } = require('./helper');
+const { createMcp } = require('./mcp');
 const { createFiles } = require('./files');
 const { createWeb } = require('./web');
 const { createMemory } = require('./memory');
@@ -31,15 +35,17 @@ function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolde
   const papers = readerOf(), shelf = readerOf(); // the documents of tasks, and those the person added to the search on the Memory page
   const web = createWeb({ net, box, getKey: searchKey });
   const memory = createMemory({ dir, safe, chats, pickFiles, pickFolder, keep, nameOf: (p) => path.basename(p), may: () => perms.can('memory'), log: (t, kind = 'permission') => audit.add(kind, t), changed: remembered, words: async (d) => { shelf.forget(); return shelf.words(d, new AbortController().signal, 200); } });
+  const mcp = createMcp({ dir, safe, log: (t) => audit.add('permission', t), changed: told });
+  const opener = createOpener(((h) => ({ windows: () => h.ask({ op: 'list' }) }))(createHelper('windows')));
   // the parts below know each other only through these few words
   const skills = createSkills({ dir, safe, now: () => Date.now(), pickFolder, log: (t) => audit.add('permission', t), changed: skilled });
-  const plan = { heard: () => null }; const tools = createTools({ chats, memory, planner: plan, skills, words: papers.words, box, keep, web, folder: () => perms.folder() });
+  const plan = { heard: () => null }; const tools = createTools({ chats, memory, planner: plan, skills, words: papers.words, box, keep, web, command, mcp, opener, folder: () => perms.folder() });
   const broker = createBroker({ perms, audit, tools, changed: told, bars: (task, n) => skills.bars(task.loaded, n), opened: (q) => plan.asked(q) });
-  const engine = createEngine({ dir, safe, turn, paper: (d, signal) => papers.words(d, signal, 60), room, broker, perms, audit, tools, budget: { left: () => plan.budget.left(), spend: (n) => plan.budget.spend(n), limit: () => plan.budget.limit() }, ended: (t) => plan.ended(t), changed: told });
+  const engine = createEngine({ dir, safe, turn, paper: (d, signal) => papers.words(d, signal, 60), room, broker, perms, audit, tools, budget: { left: () => plan.budget.left(), spend: (n) => plan.budget.spend(n), limit: () => plan.budget.limit() }, ended: (t) => { mcp.end(); plan.ended(t); }, changed: told });
   Object.assign(plan, createPlanner({ dir, safe, now: () => Date.now(), engine: { ...engine, start: (x) => { papers.forget(); return engine.start(x); } }, perms, audit, net, turn, ready, notify, changed: planned, tick }));
   const tidy = readerOf(), sorter = createSorter({ pickFolder, turn, ready, audit, words: (d, signal, n) => { tidy.forget(); return tidy.words(d, signal, n); }, forbidden: () => [dir, ...homes] });
-  const state = () => ({ ...perms.state(), box: box.state(), ready: ready(), tasks: engine.list(), active: engine.active(), asks: broker.pending(), limits: engine.limits });
-  const picked = new Map(); let count = 0;
+  const state = () => ({ ...perms.state(), box: box.state(), ready: ready(), tasks: engine.list(), active: engine.active(), asks: broker.pending(), limits: engine.limits, mcp: mcp.list() });
+  const picked = new Map(); let count = 0, refused = false;
   const OPS = {
     get: () => ({ state: state(), about: { levels: C.LEVELS, warning: C.WARNING, injection: C.INJECTION, never: C.NEVER, tools: C.TOOLS } }),
     log: () => ({ list: audit.list(200), whole: audit.whole() }),
@@ -64,10 +70,18 @@ function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolde
       try { return { ok: true, name: path.basename(keep.put(dir, title, a.kind, data)) }; } catch (e) { return { error: e.message }; }
     },
     answer: (a) => broker.answer(a.id, a.yes === true),
+    // only the person's screen adds or removes an MCP server
+    'mcp-add': (a) => mcp.add(a.name, a.command), 'mcp-remove': (a) => mcp.remove(a.name),
   };
   return {
     async run(op, a) { if (!Object.prototype.hasOwnProperty.call(OPS, op)) return { error: 'unknown' }; try { return await OPS[op](a && typeof a === 'object' ? a : {}); } catch { return { error: 'That did not work.' }; } },
-    note: (text) => audit.add('permission', text), stop() { clearTimeout(soon); engine.close(); papers.stop(); shelf.stop(); tidy.stop(); memory.stop(); plan.stop(); skills.stop(); changed = () => {}; }, plan, sorter, skills, docsOf: (l) => (Array.isArray(l) ? l : []).slice(0, 50).map((id) => picked.get(id)).filter(Boolean).map((p) => ({ name: path.basename(p).slice(0, 200), path: p })), perms, engine, broker, audit, box, web, memory, may: perms.can,
+    // on a call: the person's own words may open something at once, but only while they have that switched on
+    opens: () => perms.can('open'), ready2open: () => { if (perms.can('open')) opener.warm(); },
+    // the first "open ..." asks on the screen for this one ability; a no counts until TorinAI is started again
+    wants: (text) => !perms.can('open') && !refused && !!heard(text) && requested(text).open,
+    async allowOpen(ask) { const t = perms.propose('tool', 'open'); if (t.error) return false; if (!(await ask())) { refused = true; return false; } return perms.confirm(t.ticket).ok === true; },
+    async open(words, how) { if (!perms.can('open')) return null; const r = await opener.voice(words, how); if (r && r.opened) audit.add('done', 'Opened on a call: ' + r.opened); return r; },
+    note: (text) => audit.add('permission', text), stop() { clearTimeout(soon); engine.close(); mcp.end(); papers.stop(); shelf.stop(); tidy.stop(); memory.stop(); plan.stop(); skills.stop(); changed = () => {}; }, plan, sorter, skills, docsOf: (l) => (Array.isArray(l) ? l : []).slice(0, 50).map((id) => picked.get(id)).filter(Boolean).map((p) => ({ name: path.basename(p).slice(0, 200), path: p })), perms, engine, broker, audit, box, web, memory, may: perms.can,
   };
 }
 module.exports = { createAgent };

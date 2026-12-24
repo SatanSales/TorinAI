@@ -33,7 +33,7 @@ function createEngine({ dir, safe, turn, paper, room = () => limits.read, broker
     if (list) return list; const raw = vault.read(); list = [];
     for (const t of Array.isArray(raw) ? raw.slice(0, KEEP) : []) {
       if (!plain(t) || !str(t.id, 40) || !Array.isArray(t.turns) || !Array.isArray(t.steps) || !Array.isArray(t.docs) || !Array.isArray(t.tools)) continue;
-      if (!Array.isArray(t.secret)) t.secret = t.steps.filter((s) => toolOf(s.tool) && toolOf(s.tool).effect === 'private').map((s) => s.tool); if (t.web && !(Array.isArray(t.web.known) && Array.isArray(t.web.pages))) delete t.web;
+      if (!Array.isArray(t.secret)) t.secret = t.steps.filter((s) => toolOf(s.tool) && (toolOf(s.tool).effect === 'private' || toolOf(s.tool).reads)).map((s) => s.tool); if (t.web && !(Array.isArray(t.web.known) && Array.isArray(t.web.pages))) delete t.web;
       // nothing goes on by itself after a start: a task that was running waits for the person
       t.steps = t.steps.filter((s) => s.state !== 'waiting'); if (!['done', 'paused', 'stopped'].includes(t.state)) { t.state = 'paused'; t.note = 'TorinAI was closed while this was running. Press Continue to go on.'; } list.push(t);
     }

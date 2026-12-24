@@ -42,6 +42,16 @@ if (work) (() => {
     box.append(el('h3', '', 'Tools for tasks'), el('p', 'dim', 'All are off until you switch them on. The AI cannot switch them on, and asking for a tool is never taken as your permission. Open a line to read the details.'), u); return box;
   }
   const opened = new Set();
+  // MCP servers are added here and nowhere else, by the person
+  function drawServers(s) {
+    const box = el('section'), u = el('ul', 'aother'), name = el('input'), line = el('input'), said = el('p', 'awarn', '');
+    for (const x of s.mcp || []) { const li = el('li'); li.append(el('span', '', x.name + ': ' + x.command), button('Remove', async () => { await A.run('mcp-remove', { name: x.name }); })); u.appendChild(li); }
+    name.type = line.type = 'text'; name.maxLength = 30; line.maxLength = 500; name.placeholder = 'Name, for example notes'; line.placeholder = 'The line that starts it, from the server\'s own instructions'; name.setAttribute('aria-label', 'Name of the MCP server'); line.setAttribute('aria-label', 'Line that starts the MCP server'); said.setAttribute('role', 'status');
+    const add = button('Add this server', () => {});
+    add.onclick = async (e) => { if (!e.isTrusted) return; const r = await A.run('mcp-add', { name: name.value, command: line.value }); said.textContent = (r && r.error) || ''; };
+    const fields = el('div', 'mcpfields'); fields.append(name, line, add);
+    box.append(el('h3', '', 'MCP servers'), el('p', 'dim', 'A server is a program made by someone else that gives the AI more tools. Add only one you trust: it runs on this PC with your rights. Adding it starts nothing. Switch on "Use my MCP servers" above, and you are asked before each use.'), u, fields, said); return box;
+  }
   function drawOther() {
     const box = el('section'), u = el('ul', 'aother'); const line = (text, back) => { const li = el('li'); li.append(el('span', '', text), button('Take back', async () => { await back(); await load(); })); u.appendChild(li); };
     for (const x of extra) line(x.text, x.back); if (calls) line('Calls: use your microphone during a call', () => { $('callson').checked = false; return window.api.setSettings({ calls: false }); });
@@ -56,10 +66,10 @@ if (work) (() => {
   let was = '';
   function draw() {
     const s = A.state; if (!s || body.dataset.view !== 'security') return; const at = page.scrollTop, f = document.activeElement, fi = f && page.contains(f) ? [...page.querySelectorAll('button, summary, input')].indexOf(f) : -1; was = key(s); page.textContent = '';
-    const h = el('h2'), I = A.about.injection, inj = el('section'), nev = el('section'), note = el('p', 'awarn', ''); note.id = 'secnote'; note.setAttribute('role', 'status');
-    inj.append(el('h3', '', 'About prompt injection'), el('p', '', I.text), el('p', '', 'The risk depends on:'), listOf(I.depends), el('p', '', I.does)); nev.append(el('h3', '', 'What the AI cannot do at any level'), el('p', 'dim', 'TorinAI has no tool for these, so there is nothing to switch on.'), listOf(A.about.never));
-    page.append(h, el('p', 'alead', 'You decide what TorinAI may use. In a normal chat the AI has no tools at all. What you switch on here is for tasks. Only memories also count in chats: the ones that fit are sent along with your message.'), note, drawNow(s), drawLevels(s), drawTools(s), inj, nev, drawOther(), drawLog()); A.letters(h, 'Security & Permissions'); page.scrollTop = at; if (fi >= 0) { const b = [...page.querySelectorAll('button, summary, input')][fi]; if (b) b.focus({ preventScroll: true }); }
+    const I = A.about.injection, inj = el('section'), nev = el('section'), note = el('p', 'awarn', ''); note.id = 'secnote'; note.setAttribute('role', 'status');
+    inj.append(el('h3', '', 'About prompt injection'), el('p', '', I.text), el('p', '', 'The risk depends on:'), listOf(I.depends), el('p', '', I.does)); nev.append(el('h3', '', 'What the AI cannot do by itself'), el('p', 'dim', 'No level and no switch allows these. But a command or MCP server that you allow runs with your rights, so read each one before you say yes.'), listOf(A.about.never));
+    page.append(el('p', 'alead', 'You decide what TorinAI may use. In a normal chat the AI has no tools at all. What you switch on here is for tasks, and opening things also works by voice on a call. Only memories also count in chats: the ones that fit are sent along with your message.'), note, drawNow(s), drawLevels(s), drawTools(s), drawServers(s), inj, nev, drawOther(), drawLog()); page.scrollTop = at; if (fi >= 0) { const b = [...page.querySelectorAll('button, summary, input')][fi]; if (b) b.focus({ preventScroll: true }); }
   }
-  const key = (s) => JSON.stringify([s.level, s.tools, s.folder, s.box, s.active, s.asks.map((q) => q.id), s.saved]);
+  const key = (s) => JSON.stringify([s.level, s.tools, s.folder, s.box, s.active, s.asks.map((q) => q.id), s.saved, s.mcp]);
   A.onChange(() => { if (A.state && key(A.state) !== was) draw(); }); window.drawSecurity = () => { if (body.dataset.view === 'security') { draw(); load(); } }; window.addEventListener('looked', draw);
 })();

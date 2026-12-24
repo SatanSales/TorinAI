@@ -44,19 +44,47 @@
   // ---------- reading aloud ----------
   let reading = null;
   const tell = (what, long = 0) => window.dispatchEvent(new CustomEvent('reading', { detail: { do: what, long } })); // for the character on the command bar
-  function hush() { speechSynthesis.cancel(); if (reading) { tell('stop'); reading.textContent = 'Read aloud'; reading = null; } }
+  // a natural voice made on this PC, where its files are there; otherwise the voices of Windows
+  const NATURAL = [['heart', 'Heart (female)'], ['puck', 'Puck (male)']];
+  let natural = false, sound = null, turn = 0;
+  const stored = () => { try { return localStorage.getItem('torin-voice') || ''; } catch { return ''; } };
   const voices = () => speechSynthesis.getVoices().filter((v) => v.localService);
-  const chosen = () => { let n = ''; try { n = localStorage.getItem('torin-voice') || ''; } catch {} return voices().find((v) => v.name === n) || null; };
+  const chosen = () => voices().find((v) => v.name === stored()) || null;
+  // which natural voice is in use: none when a voice of Windows was picked
+  window.naturalVoice = () => (!natural || stored() === 'windows' || chosen() ? '' : stored() === 'natural:puck' ? 'puck' : 'heart');
+  function silence() { turn++; speechSynthesis.cancel(); if (sound) { sound.close().catch(() => {}); sound = null; } }
+  function hush() { silence(); if (reading) { tell('stop'); reading.textContent = 'Read aloud'; reading = null; } }
+  function windows(bits, done) {
+    const v = chosen(); let last;
+    for (const t of bits) { last = new SpeechSynthesisUtterance(t); if (v) last.voice = v; last.onstart = () => tell('start'); last.onboundary = (e) => tell('word', e.charLength || 5); speechSynthesis.speak(last); }
+    if (!last) return done(); last.onend = done;
+  }
+  // one sentence is made while the one before it is heard
+  async function speak(bits, done) {
+    const who = window.naturalVoice(), mine = turn; if (!who) return windows(bits, done);
+    const out = sound = new AudioContext({ sampleRate: 24000 }); let next = 0, last = null;
+    for (let i = 0; i < bits.length; i++) {
+      const r = await window.api.say(bits[i], who); if (mine !== turn) return;
+      if (!r || r.data === null) return windows(bits.slice(i), done);
+      const bin = atob(r.data), n = bin.length >> 1; if (!n) continue; const b = out.createBuffer(1, n, 24000), f = b.getChannelData(0);
+      for (let j = 0; j < n; j++) { const x = bin.charCodeAt(j * 2) | (bin.charCodeAt(j * 2 + 1) << 8); f[j] = (x > 32767 ? x - 65536 : x) / 32768; }
+      const src = out.createBufferSource(); src.buffer = b; src.connect(out.destination); const t = Math.max(next, out.currentTime + .05); src.start(t); next = t + b.duration; last = src; tell('start'); tell('word', bits[i].length);
+    }
+    const end = () => { if (mine === turn) done(); }; if (!last) return end(); setTimeout(end, Math.max(0, next - out.currentTime) * 1000 + 100);
+  }
   window.readAloud = (text, b) => {
     const again = reading === b; hush(); if (again) return;
-    if (!voices().length) { say('This PC has no voice installed. Add one in Windows Settings, Time and language, Speech.'); return; }
+    if (!window.naturalVoice() && !voices().length) { say('This PC has no voice installed. Add one in Windows Settings, Time and language, Speech.'); return; }
     reading = b; b.textContent = 'Stop reading';
-    const bits = text.match(/[^.!?\n]+[.!?]*\s*/g) || [text]; const v = chosen(); let last;
-    for (const t of bits) { if (!t.trim()) continue; last = new SpeechSynthesisUtterance(t.trim()); if (v) last.voice = v; last.onstart = () => { if (reading === b) tell('start'); }; last.onboundary = (e) => { if (reading === b) tell('word', e.charLength || 5); }; speechSynthesis.speak(last); }
-    if (!last) return hush(); last.onend = () => { if (reading === b) hush(); };
+    const bits = (text.match(/[^.!?\n]+[.!?]*\s*/g) || [text]).map((t) => t.trim()).filter(Boolean);
+    speak(bits, () => { if (reading === b) hush(); }).catch(() => hush());
   };
   const pick = $('voice');
-  const list = () => { const c = chosen(); pick.textContent = ''; option(pick, '', 'Standard voice of this PC'); for (const v of voices()) option(pick, v.name, v.name); pick.value = c ? c.name : ''; };
-  speechSynthesis.onvoiceschanged = list; list();
-  pick.onchange = () => { try { localStorage.setItem('torin-voice', pick.value); } catch {} hush(); const u = new SpeechSynthesisUtterance('Hi, I am TorinAI.'), v = chosen(); if (v) u.voice = v; speechSynthesis.speak(u); };
+  const list = () => {
+    pick.textContent = ''; if (natural) for (const [id, name] of NATURAL) option(pick, 'natural:' + id, name);
+    option(pick, natural ? 'windows' : '', 'Standard voice of this PC'); for (const v of voices()) option(pick, v.name, v.name);
+    pick.value = window.naturalVoice() ? 'natural:' + window.naturalVoice() : chosen() ? chosen().name : natural ? 'windows' : '';
+  };
+  speechSynthesis.onvoiceschanged = list; list(); window.api.say('').then((r) => { natural = !!(r && r.ready); list(); }).catch(() => {});
+  pick.onchange = () => { try { localStorage.setItem('torin-voice', pick.value); } catch {} hush(); speak(['Hi, I am TorinAI.'], () => {}).catch(() => {}); };
 })();

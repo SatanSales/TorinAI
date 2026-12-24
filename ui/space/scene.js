@@ -38,7 +38,7 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
 
   let W = 0, H = 0, frame = 0, last = 0, due = 0, clock = 0, fall = 0, drift = 0, gust = 0, drawn = 0, ticks = 0, kind = '', gone = false, lost = false;
   let mood = 'rest', energy = 0, beat = 0, phase = 0, ring = 0, said = -9, loud = 0, tune = 0, shown = 0, back = 0, close = 0, goal = null, shape = null;
-  const feel = { ...MOODS.rest }, middle = new Vector3(), mouse = { x: 0, y: 0, sx: 0, sy: 0 }, now = {}, from = {}, to = {}; let fade = 1;
+  let calmTill = 0; const feel = { ...MOODS.rest }, middle = new Vector3(), mouse = { x: 0, y: 0, sx: 0, sy: 0 }, now = {}, from = {}, to = {}; let fade = 1;
   for (const n of [...PAINTED, ...LIT]) { now[n] = new Color(); from[n] = new Color(); to[n] = new Color(); }
   now.mistAmount = from.mistAmount = to.mistAmount = .3;
   // all three kinds of weather are made and sent to the graphics card once, so changing the theme builds and frees nothing
@@ -108,6 +108,8 @@ export function createSpace({ body, card, status, mic, voice, music, onChat, onL
     sky.u.uTime.value = clock; sky.u.uEnergy.value = energy; sky.u.uMouse.value.set(mouse.sx * .5 + .5, mouse.sy * .5 + .5); sky.u.uRing.value = ring; sky.u.uWave.value = shown * (feel.wave + loud * .8); sky.u.uTune.value = tune;
     // behind a conversation only its light is seen, so that has to be stronger
     sky.u.uGate.value = shown * (1 + back * (energy * 3.4 - .4));
+    // nothing falls while something is being done, and for a while after, so the answer can be read in peace
+    if (body.classList.contains('busy') || !!document.querySelector('#jobs:not([hidden])')) calmTill = clock + 15; const fallNow = clock >= calmTill; for (const w of weathers) w.leaving = w.kind !== kind || !fallNow;
     for (const w of weathers) { const u = w.u; if (w.leaving && !u.uShow.value) { w.mesh.visible = false; continue; } u.uShow.value = jump ? (w.leaving ? 0 : 1) : Math.max(0, Math.min(1, u.uShow.value + (w.leaving ? -dt : dt) / FADE)); u.uTime.value = clock; u.uFall.value = fall; u.uDrift.value = drift; u.uTan.value = TAN; u.uCam.value = CAM; u.uAspect.value = W / H; u.uLamp.value.copy(key.position); u.uFog.value.copy(now.mist); u.uSway.value = feel.sway; w.mesh.visible = u.uShow.value > 0; }
   }
   const draw = () => { renderer.render(scene, camera); drawn++; };

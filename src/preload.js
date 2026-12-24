@@ -1,7 +1,7 @@
 // The whole bridge between TorinAI's own screen and the main process. It carries a typed message (with chosen pictures),
-// saved chats, memories, the music buttons, the microphone button, the utilities, tasks and what they may use, calls, window controls and the key box. It is attached only to TorinAI's own pages. There is deliberately NO call that returns the key.
+// saved chats, memories, the music buttons, the microphone button, the utilities, models on this PC, tasks and what they may use, calls, window controls and the key box. It is attached only to TorinAI's own pages. There is deliberately NO call that returns the key.
 const { contextBridge, ipcRenderer } = require('electron');
-const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden', 'utility', 'guide', 'update', 'agent', 'memory', 'planner', 'skills', 'measure']);
+const EVENTS = new Set(['chat', 'theme', 'shown', 'view', 'key', 'usage', 'media', 'chats', 'hidden', 'utility', 'guide', 'update', 'agent', 'memory', 'planner', 'skills', 'measure', 'speed', 'job', 'setup']);
 const send = (ch, ...a) => ipcRenderer.send(ch, ...a);
 contextBridge.exposeInMainWorld('api', Object.freeze({
   ask: (text, images, again) => send('ask', { again: again === true, text: String(text == null ? '' : text).slice(0, 8000), images: Array.isArray(images) ? images.slice(0, 4).map((i) => ({ data: String(i && i.data) })) : [] }),
@@ -20,7 +20,8 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   measure: (op, args) => ipcRenderer.invoke('measure', { op: String(op), args }),
   skills: (op, args) => ipcRenderer.invoke('skills', { op: String(op), args }),
   planner: (op, args) => ipcRenderer.invoke('planner', { op: String(op), args }),
-  call: () => ipcRenderer.invoke('call-start'),
+  call: (allow, voice) => ipcRenderer.invoke('call-start', allow === true, String(voice || '')),
+  say: (text, voice) => ipcRenderer.invoke('say', String(text || '').slice(0, 400), String(voice || '')),
   guide: (what, data) => send('guide-in', { do: String(what), data }),
   media: (what, n) => send('media', { do: String(what), n: Number(n) }),
   transcribe: (wav) => ipcRenderer.invoke('transcribe', String(wav).slice(0, 6000001)),
@@ -33,11 +34,12 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   saveKey: (key, service, url) => ipcRenderer.invoke('key-save', { key: String(key).slice(0, 401), service: String(service || ''), url: String(url || '').slice(0, 300) }),
   removeKey: (what) => ipcRenderer.invoke('key-remove', String(what || '')),
   getModels: () => ipcRenderer.invoke('models-get'),
+  local: (op, id) => ipcRenderer.invoke('local', { op: String(op), id: String(id || '') }),
   getUpdate: () => ipcRenderer.invoke('update-get'),
   update: (what) => send('update-do', what === 'install' ? 'install' : 'check'),
   getUsage: () => ipcRenderer.invoke('usage-get'),
   getServices: () => ipcRenderer.invoke('usage-services'),
   getSettings: () => ipcRenderer.invoke('settings-get'),
-  setSettings: (p) => ipcRenderer.invoke('settings-set', { theme: p && p.theme, model: p && p.model, myLimit: p && p.myLimit, service: p && p.service, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls, backup: p && p.backup }),
+  setSettings: (p) => ipcRenderer.invoke('settings-set', { theme: p && p.theme, model: p && p.model, myLimit: p && p.myLimit, service: p && p.service, saveChats: p && p.saveChats, autoUpdate: p && p.autoUpdate, calls: p && p.calls, backup: p && p.backup, shortcut: p && p.shortcut, atStart: p && p.atStart }),
   on: (ch, fn) => { if (EVENTS.has(ch) && typeof fn === 'function') ipcRenderer.on(ch, (_e, d) => fn(d)); },
 }));

@@ -47,7 +47,7 @@
   function titles() {
     $('ctitle').innerHTML = pix(h1.textContent.slice(0, 40), 2);
     const s = statusEl.dataset.s || 'ready';
-    $('cmode').innerHTML = pix(`TorinAI // ${s === 'ready' ? 'Ready' : s === 'working' ? 'Asking' : 'Needs you'}`, 2);
+    $('cmode').innerHTML = pix(s === 'ready' ? 'Ready' : s === 'working' ? 'Asking' : 'Needs you', 2);
     $('cdot').dataset.s = s; $('cdot').title = statusEl.textContent;
   }
   for (const node of [h1, statusEl]) new MutationObserver(titles).observe(node, { childList: true, characterData: true, subtree: true, attributes: true });

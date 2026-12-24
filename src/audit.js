@@ -12,7 +12,7 @@ function createAudit({ dir, safe, now = Date.now }) {
   return {
     // true only when the line is safely on the disk
     add(kind, text, task = '') {
-      const l = load(), e = { before: l.length ? l[l.length - 1].sum : '', at: now(), kind: KINDS.has(kind) ? kind : 'task', text: String(text).replace(/\s+/g, ' ').slice(0, 300), task: String(task).slice(0, 40) };
+      const l = load(), e = { before: l.length ? l[l.length - 1].sum : '', at: now(), kind: KINDS.has(kind) ? kind : 'task', text: String(text).replace(/\s+/g, ' ').slice(0, 2400), task: String(task).slice(0, 40) };
       e.sum = sum(e); l.push(e); if (l.length > MAX) list = l.slice(-MAX); return vault.flush(load) === true;
     },
     list: (n = 100) => load().slice(-n).reverse().map(({ at, kind, text, task }) => ({ at, kind, text, task })),

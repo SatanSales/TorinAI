@@ -16,7 +16,7 @@ let id = 0; async function ask(code) { // speaks to TorinAI's own screen
 const open = () => { const p = spawn(exe, ['--remote-debugging-port=9444'], { detached: true, stdio: 'ignore' }); p.unref(); };
 (async () => {
   const asked = []; http.createServer((q, s) => { const f = path.join(fresh, path.basename(decodeURIComponent(q.url.split('?')[0]))); asked.push(q.url.split('?')[0]); if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-length': fs.statSync(f).size }); fs.createReadStream(f).pipe(s); }).listen(8099, '127.0.0.1');
-  execFileSync(path.join(old, 'TorinAI-Setup.exe'), ['/S'], { timeout: 180000 }); await until('the old version was not installed', () => fs.existsSync(exe), 60000); await sleep(3000); await end(); say('old version installed');
+  execFileSync(path.join(old, 'TorinAi-0.0.1.exe'), ['/S'], { timeout: 180000 }); await until('the old version was not installed', () => fs.existsSync(exe), 60000); await sleep(3000); await end(); say('old version installed');
   const feed = path.join(home, 'resources', 'app-update.yml'), was = fs.readFileSync(feed, 'utf8'); if (!/owner: SatanSales/.test(was) || !/repo: TorinAI/.test(was)) fail('the installed copy does not point at the project');
   fs.writeFileSync(feed, 'provider: generic\nurl: http://127.0.0.1:8099\nupdaterCacheDirName: torinai-updater\n');
   open(); const v0 = await until('the old version did not start', () => ask('window.appVersion'), 60000); if (v0 === WANT) fail('the old version is not old'); say('running ' + v0); await ask("window.api.setSettings({ theme: 'light' }).then(() => 1)");

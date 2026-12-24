@@ -57,9 +57,11 @@ function otherKey(b) { if (busy || !lastSent) return; window.api.useBackup(); re
 const EXAMPLES = [
   ['Explain something simply', 'Explain this to me simply: ', 'M4 5.5c3-1 6-.6 8 1 2-1.600 5-2 8-1v13c-3-1-6-.6-8 1-2-1.600-5-2-8-1zM12 6.500v13'],
   ['Help me write a message', 'Help me write a friendly message to ', 'M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500'],
-  ['Give me ideas', 'Give me 5 ideas for ', 'M9 17.500h6M10 20.500h4M9 17.500c0-2-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5.500-3 7.500'],
+  ['Remind me at 5', 'Remind me at 5 to ', 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2'],
   ['Ask about a picture', null, 'M4 5h16v14H4zM4 16l4.500-4.500 4 4L15 13l5 4.500M15.500 9h.01']
 ];
+// opening things works only when the person allowed it, so only then it is the first example
+const OPENS = ['Open Spotify and Notepad', 'Open Spotify and Notepad', 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6'], canOpen = () => !!window.agent?.state?.tools.some((t) => t.id === 'open' && t.on);
 const picture = (d) => { const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.appendChild(p); return s; };
 // a starter puts its first words in the box; the one about a picture opens the picture chooser
 function startWith(start) { if (start === null) { $('attach').click(); return; } cmd.value = start; cmd.dispatchEvent(new Event('input')); cmd.focus(); cmd.setSelectionRange(start.length, start.length); }
@@ -70,9 +72,9 @@ function welcome() {
   const h = document.createElement('h2'), p = document.createElement('p'); w.append(h, p);
   const title = (t) => { if (work && window.pixels && body.classList.contains('desk')) window.pixels(h, t, { size: 14, scale: 3, lines: 2, center: true, weight: 600 }); else h.textContent = t; };
   const add = (label, run, cls, pic) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (pic) b.prepend(picture(pic)); if (cls) b.className = cls; b.onclick = run; w.appendChild(b); };
-  if (!hasKey) { title('Welcome'); p.textContent = 'TorinAI needs a free key before it can answer. It takes about a minute.'; add('Set it up', goSettings, 'on'); return; }
+  if (!hasKey) { title('Welcome'); p.textContent = 'TorinAI needs a free key before it can answer. It takes about a minute. Or it can run a model on this PC.'; add('Set it up', goSettings, 'on'); add('Use this PC', () => { window.openLocal?.(); goSettings(); }); return; }
   title('What can I help with?'); p.textContent = work ? 'Type below, or start with one of these.' : 'Type above, or start with one of these.';
-  for (const [label, start, pic] of EXAMPLES) add(label, () => startWith(start), '', pic);
+  for (const [label, start, pic] of canOpen() ? [OPENS, ...EXAMPLES.slice(1)] : EXAMPLES) add(label, () => startWith(start), '', pic);
 }
 function needKey() {
   pending?.remove(); pending = null; setBusy(false); setStatus('approval');
@@ -95,7 +97,7 @@ window.api.on('chat', (m) => {
   else if (m.state === 'done') {
     if (pending && m.text) { pending.className = 'msg bot'; setAnswer(pending, m.text + (m.cut ? '\n\n[The answer was cut short at the length limit.]' : m.lost ? '\n\n[The connection was lost before the answer was finished. Say "go on" to get the rest.]' : '')); }
     else if (pending) { pending.remove(); addMsg(m.stopped ? 'Stopped.' : 'No answer came back. Try again.', 'err'); }
-    if (pending && m.text) { answerButtons(pending); if (Array.isArray(m.used) && m.used.length) window.usedLine(pending, m.used); }
+    if (pending && m.text) { answerButtons(pending); if (!/^o\d/.test(String(m.id)) && !(Array.isArray(m.used) && m.used.length)) { const n = document.createElement('small'); n.className = 'srcnote'; n.textContent = 'From the model’s own knowledge, not looked up'; pending.append(n); } if (Array.isArray(m.used) && m.used.length) window.usedLine(pending, m.used); }
     pending = null; setBusy(false); follow();
   } else if (m.state === 'error') {
     pending?.remove(); pending = null; const el = addMsg(m.text || 'Something went wrong.', 'err'); setBusy(false);
@@ -218,15 +220,32 @@ if (work) {
     body.dataset.view = name; applySide();
     $('head').querySelector('h1').textContent = TITLES[name] || 'Conversation';
     document.querySelectorAll('#side [data-view]').forEach((b) => (b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+    if (['memory', 'skills', 'security', 'settings'].includes(name)) $('morebtn').setAttribute('aria-current', 'page'); else $('morebtn').removeAttribute('aria-current');
     settings.style.display = name === 'settings' ? 'flex' : 'none';
     welcome(); if (name === 'chat') log.scrollTop = log.scrollHeight; else if (name === 'settings') loadModels();
     if (window.drawUtilities) window.drawUtilities(); if (window.drawAgent) window.drawAgent(); if (window.drawMemory) window.drawMemory(); if (window.drawPlanner) window.drawPlanner(); if (window.drawSkills) window.drawSkills();
   };
   document.querySelectorAll('#side [data-view]').forEach((b) => (b.onclick = () => { if (b.dataset.view === 'utils') window.drawUtilities(true); setView(b.dataset.view); }));
+  // ---------- in a narrow window: five buttons with their names, the rest under More ----------
+  const more = $('morebtn'), menu = document.createElement('div'); menu.id = 'moremenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'More'); menu.hidden = true; card.append(menu);
+  const closeMore = (back) => { if (menu.hidden) return; menu.hidden = true; more.setAttribute('aria-expanded', 'false'); if (back) more.focus(); };
+  more.onclick = () => {
+    if (!menu.hidden) return closeMore(true); menu.textContent = '';
+    for (const [sel, name] of [['[data-view="memory"]'], ['[data-view="skills"]'], ['[data-view="security"]'], ['#usagebtn', 'Usage today'], ['[data-view="settings"]']]) {
+      const from = $('side').querySelector(sel), b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.append(from.querySelector('svg').cloneNode(true), name || from.querySelector('.t').textContent);
+      if (from.getAttribute('aria-current')) b.setAttribute('aria-current', 'page'); b.onclick = () => { closeMore(); from.click(); }; menu.append(b);
+    }
+    menu.hidden = false; more.setAttribute('aria-expanded', 'true'); menu.firstChild.focus();
+  };
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#moremenu, #morebtn')) closeMore(); });
+  document.addEventListener('keydown', (e) => {
+    if (menu.hidden) return; if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return closeMore(true); }
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!step) return; e.preventDefault(); const l = [...menu.children]; l[(l.indexOf(document.activeElement) + step + l.length) % l.length].focus();
+  }, true);
   let collapsed = false; try { collapsed = localStorage.getItem('torin-side') === '1'; } catch {}
   // the three lines fold the menu and the conversation down, so the picture is free; only the conversation's name and the message box stay.
   // Settings and Utilities stay open while the menu is folded, and so does a conversation that still needs a key. A question or a problem brings everything back up.
-  applySide = () => { const c = collapsed || window.innerWidth < 760; body.classList.toggle('collapsed', c); body.classList.toggle('low', collapsed && window.innerWidth >= 760 && body.classList.contains('desk') && body.dataset.view === 'chat' && !(ready && !hasKey)); $('sidetoggle').setAttribute('aria-expanded', String(!c)); };
+  applySide = () => { const c = collapsed || window.innerWidth < 760; body.classList.toggle('collapsed', c); body.classList.toggle('narrow', window.innerWidth < 760); closeMore(); body.classList.toggle('low', collapsed && window.innerWidth >= 760 && body.classList.contains('desk') && body.dataset.view === 'chat' && !(ready && !hasKey)); $('sidetoggle').setAttribute('aria-expanded', String(!c)); };
   raise = () => { if (body.classList.contains('low')) toggleSide(); };
   $('main').addEventListener('transitionend', (e) => { if (e.target === $('main') && e.propertyName === 'height') follow(); });
   toggleSide = () => { collapsed = !body.classList.contains('collapsed'); try { localStorage.setItem('torin-side', collapsed ? '1' : '0'); } catch {} if (!collapsed && window.innerWidth < 760) body.classList.remove('collapsed'); else applySide(); };
@@ -266,10 +285,14 @@ let services = [], current = {};
 const keyState = (text, cls) => { const s = $('keystate'); s.textContent = text; s.className = 'note' + (cls ? ' ' + cls : ''); };
 const option = (sel, value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; sel.appendChild(o); };
 const nameOf = (id) => (current.saved || []).concat(services).find((s) => s.id === id)?.name || 'the service';
+let folded = null;
 function showKey(s) {
+  // once something answers, the steps to add a key fold away; they open again when a key is missing or was lost. In between the person decides
+  const done = !!s.hasKey && !(s.locked && s.locked.length); if (done !== folded) { folded = done; $('keysteps').open = !done; $('keysteps').firstElementChild.textContent = s.hasKey ? 'Add another key' : 'Add a key'; }
   current = s; hasKey = !!s.hasKey; ready = true; applySide();
   if (hasKey && statusEl.dataset.s === 'approval') setStatus('ready');
-  keyState(hasKey ? 'You are all set. TorinAI is using your ' + nameOf(s.service) + ' key' + (s.encrypted ? '.' : ', for this session only (Windows encryption is not available).') : s.locked && s.locked.length ? '' : 'No key yet.', hasKey ? 'good' : s.locked && s.locked.length ? 'bad' : '');
+  $('delkey').textContent = s.chosen === 'local' ? 'Stop using the model on this PC' : 'Remove saved key';
+  keyState(hasKey ? s.service === 'local' ? 'You are all set. TorinAI is using a model on this PC (' + s.model + ').' : 'You are all set. TorinAI is using your ' + nameOf(s.service) + ' key' + (s.encrypted ? '.' : ', for this session only (Windows encryption is not available).') : s.locked && s.locked.length ? '' : 'No key yet.', hasKey ? 'good' : s.locked && s.locked.length ? 'bad' : '');
   if (s.locked && s.locked.length) $('keystate').textContent += (hasKey ? ' ' : '') + 'Windows can no longer unlock your saved ' + s.locked.join(' and ') + ' key. This happens after a new PC or a new Windows account. Paste it again.';
   const using = $('using'); using.textContent = ''; for (const k of s.saved || []) option(using, k.id, k.name); using.value = s.chosen || s.service; if (hasKey && s.chosen && s.chosen !== s.service) $('keystate').textContent = 'Your ' + nameOf(s.chosen) + ' key cannot answer right now, so TorinAI is using your ' + nameOf(s.service) + ' key.'; $('backup').value = s.backup || 'ask'; drawCan(s.can); drawSpent(); $('usingrow').hidden = (s.saved || []).length < 2;
   $('delkey').hidden = !hasKey; $('startchat').hidden = true; $('searchstate').textContent = s.search ? 'A search key is saved. Web research can search the whole web.' : 'No search key. Web research uses Wikipedia.'; $('delsearch').hidden = !s.search;
@@ -296,7 +319,7 @@ $('savekey').onclick = async () => {
     if (r.ok) {
       $('keybox').value = ''; $('service').value = ''; pickService(); if (r.search) { $('searchmore').open = true; keyState('Web search key saved' + (r.saved === 'session' ? ', for this session only.' : '.') + ' Switch on Web research under Security & Permissions to use it.', 'good'); $('savekey').disabled = false; return; }
       keyState('Key saved for ' + r.name + (r.saved === 'session' ? ', for this session only.' : '.') + (r.note ? ' ' + r.note : ' You are ready to chat.'), 'good'); $('startchat').hidden = false;
-    } else { keyState(r.error || 'The key was not saved.', 'bad'); if (r.ask) { $('keymore').open = true; $('service').focus(); } }
+    } else { keyState(r.error || 'The key was not saved.', 'bad'); $('keysteps').open = true; if (r.ask) { $('keymore').open = true; $('service').focus(); } }
   } catch { keyState('The key was not saved.', 'bad'); }
   $('savekey').disabled = false;
 };

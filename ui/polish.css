@@ -148,3 +148,15 @@ body.work.collapsed:not(.desk) :is(#main, #rail) { grid-row: 1; }
   body.desk.work #side > * { animation: sidein .3s ease-out; } body.desk.work.collapsed #side > *, body.desk.work.collapsed #side .navs > button { animation: sidedown .34s ease-out; }
 }
 @keyframes sidein { from { opacity: 0; } } @keyframes sidedown { from { opacity: 0; transform: translateY(-10px); } }
+
+/* a model on this PC: what was found, and the three suggestions */
+#localbox { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.localcard { border: 1px solid var(--line, #8884); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.localcard h4 { margin: 0; font-size: 14px; }
+.localfacts { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 3px 12px; margin: 0; font-size: 12.5px; line-height: 1.45; }
+.localfacts dt { color: var(--dim); } .localfacts dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.localcard .steps li { user-select: text; }
+
+.mcpfields { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.mcpfields input { min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line, #8884); background: transparent; color: inherit; font: inherit; }
+.mcpfields input:first-child { width: 220px; } .mcpfields input + input { flex: 1 1 340px; max-width: 640px; }

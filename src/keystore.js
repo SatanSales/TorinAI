@@ -18,23 +18,27 @@ function createKeyStore({ store, safe, memoryOnly = false }) {
     if (!tried[id] || tried[id].enc !== enc) { let ok = false; try { ok = fits(safe.decryptString(Buffer.from(enc, 'base64')), id); } catch {} tried[id] = { enc, ok }; }
     return tried[id].ok ? enc : null;
   }
-  const has = (id = 'gemini') => !!mem[id] || !!open(id);
+  // a program on this PC needs no key: it counts as set up once the person chose a model for it
+  const keyless = (id) => !!(byId(id) || {}).keyless, chosen = (id) => keyless(id) && !!(store.get().models || {})[id];
+  const has = (id = 'gemini') => chosen(id) || !!mem[id] || !!open(id);
   return {
     valid: (k, id = 'gemini') => typeof k === 'string' && fits(k.trim(), id),
     has,
     locked: () => PROVIDERS.map((p) => p.id).filter((id) => saved(id) && canEncrypt() && !has(id)),
     get(id = 'gemini') {
+      if (keyless(id)) return chosen(id) ? 'this-pc-no-key' : null;
       if (mem[id]) return mem[id];
       const enc = open(id); if (!enc) return null;
       try { const k = safe.decryptString(Buffer.from(enc, 'base64')); return fits(k, id) ? k : null; } catch { return null; }
     },
     save(k, id = 'gemini') {
       k = String(k || '').trim();
+      if (keyless(id)) return { ok: false, error: 'A model on this PC needs no key.' };
       if ((!byId(id) && id !== SEARCH.id) || !fits(k, id)) return { ok: false, error: 'That does not look like a key. Copy the whole key and paste it again.' };
       if (canEncrypt() && !memoryOnly) { const kept = put(id, safe.encryptString(k).toString('base64')); delete mem[id]; return { ok: true, saved: kept === false ? 'session' : 'encrypted' }; }
       mem[id] = k; put(id, ''); return { ok: true, saved: 'session' };
     },
-    remove(id = 'gemini') { delete mem[id]; put(id, ''); },
+    remove(id = 'gemini') { delete mem[id]; if (keyless(id)) { const m = { ...(store.get().models || {}) }; delete m[id]; store.set({ models: m }); store.flush(); } else put(id, ''); },
     encryptionAvailable: canEncrypt,
   };
 }

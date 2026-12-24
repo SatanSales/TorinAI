@@ -13,7 +13,7 @@
   const panel = make('section'); panel.id = 'audiop'; panel.setAttribute('aria-label', 'Audio');
   const head = make('h4'), name = make('span', 'aname', 'AUDIO'), x = make('button', null, '×'); x.type = 'button'; x.id = 'audiox'; x.title = 'Hide the audio panel'; x.setAttribute('aria-label', x.title); head.append(name, x);
   const inner = make('div', 'ab'), title = make('div', 'atitle'), artist = make('div', 'aartist'), row = make('div', 'arow'), cover = make('div', 'acover'), bars = make('canvas', 'abars');
-  const ask = make('button', 'on', 'Allow'); ask.type = 'button'; ask.id = 'aallow'; ask.onclick = () => window.utils.allow('audio', 'media');
+  const ask = make('button', '', 'Allow'); ask.type = 'button'; ask.id = 'aallow'; ask.onclick = () => window.utils.allow('audio', 'media');
   bars.setAttribute('aria-hidden', 'true'); row.append(cover, bars);
   const slider = (id, label, max) => { const s = make('input'); s.type = 'range'; s.id = id; s.min = 0; s.max = max; s.step = 1; s.setAttribute('aria-label', label); return s; };
   const seek = slider('aseek', 'Position in the song', 100), times = make('div', 'atimes'), t1 = make('span'), t2 = make('span'); times.append(t1, t2);
@@ -71,7 +71,7 @@
   let told = null, offT = null;
   function show() {
     const seen = !off() && window.innerWidth >= 860;
-    const any = window.innerWidth >= 860 && (seen || !!window.telemetry?.isOn()); panel.hidden = !seen; rail.classList.toggle('empty', !any); body.classList.toggle('nousage', !any); $('audiobtn').setAttribute('aria-pressed', String(seen));
+    const any = window.innerWidth >= 860 && (seen || !!window.telemetry?.isOn() || !!window.jobs?.shown()); panel.hidden = !seen; rail.classList.toggle('empty', !any); body.classList.toggle('nousage', !any); $('audiobtn').setAttribute('aria-pressed', String(seen));
     // out of sight: stop, but only after a while, because another window often covers this one just for a moment
     clearTimeout(offT); $('audiobtn').style.display = window.utils.ready() && !window.utils.isOn('audio') ? 'none' : ''; if (!allowed()) { now = null; told = false; deaf(); }
     if (open()) { if (!told) { told = true; window.api.media('on'); } } else if (told) offT = setTimeout(() => { told = false; window.api.media('off'); deaf(); }, seen ? 15000 : 0);
