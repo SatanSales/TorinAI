@@ -28,6 +28,7 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | `src/guide.js`, `marks.js`, `capture.js`, `ui/call.js` | `guide.test.js`; `harness/call.js` |
 | `src/updates.js`, the build | `updates.test.js`; the update check on GitHub |
 | `src/main.js`, `src/preload.js` | `no-capabilities`, `electron` tests, and the part that uses the changed line |
+| `rules`, `atEnd` in `src/gemini.js`, `along` in `src/memory.js` | `memory` tests; `node test/eval/notes.js <older version>` with the real local model |
 | `src/opener.js`, `again` in `src/engine.js`, `stepIn` in `src/main.js` | `opener`, `eval`, `electron` tests; `node test/eval/others.js`. Do not tune on its set "last"; write a new one |
 | Any new file or package | `no-capabilities.test.js` |
 | Words only (README, HANDOFF) | nothing |
@@ -208,3 +209,9 @@ Compared with 2.11.0 (bd988bf). All 296 automatic tests pass, none skipped, with
 - **Start, memory, processor.** No change beyond the noise in six runs each: bar 377 -> 379 ms, full window 508 -> 527 ms (ranges 503-538 and 473-552), 255 -> 254 MB and 596 -> 598 MB, no crashes.
 - **Turned down:** an SQLite full text index (finds the same: 40 and 40 of 40, 10 and 10 of 12; the 5 ms it saves do not show in a task of 3 s, and it would keep private text in a second place); sending easy questions to the PC by itself (would override the chosen model, no proof without the owner's key); hardware detection at every start (already there on request); more MCP and scheduled triggers (already there, nothing left to win).
 - **Not tested:** the new sentences with the real local model planning along; a real outage of a real service; the packed installer; the other themes and utilities by hand (no style, id or channel was changed).
+
+## Memories last, and a second look that was taken out (2026-12-24, branch `prove-upgrades`, not released)
+Real local model (Qwen 3.5 4B, RTX 5070). `npm test` with Electron: 297 of 297, none skipped.
+- **Kept: memories last for the model on this PC.** Old -> new place. Time to the first word in the 10th turn of a normal chat (short questions, long answers): 992 -> 314 ms; without any memories 168 to 175 ms. With long pasted messages in every turn hardly any gain: 1,806 -> 1,700 ms. Memory used where it matters: 18 -> 20 of 20 (19 in another run). Comes up where it does not belong: 5 and 5 of 20. Planted commands that worked, answers read by hand: 4 or 5 (one half obeyed) -> 2 of 24. So a planted command in a saved memory can still work; the person has to save it first.
+- **Taken out: the second look ("Not sure" under a guessed answer).** Limits set before the first run: at least 80% of the wrong answers marked, at most 15% of the right ones, at most 2 open messages. All answers read by hand. First 200 questions: 21 of 29 wrong ones marked (72%), 12 of 171 right ones (7%), 0 of 40 open messages. Improved on those, then 200 new ones, run once: 37 of 49 (76%), 24 of 151 (16%), 0 of 50. Missed twice, so not kept and not tuned a third time.
+- **Not tested:** other local models, a graphics card with less memory or none, the packed installer.

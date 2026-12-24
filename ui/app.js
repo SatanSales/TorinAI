@@ -111,7 +111,7 @@ window.api.on('chat', (m) => {
   else if (m.state === 'done') {
     if (pending && m.text) { pending.className = 'msg bot'; setAnswer(pending, m.text + (m.cut ? '\n\n[The answer was cut short at the length limit.]' : m.lost ? '\n\n[The connection was lost before the answer was finished. Say "go on" to get the rest.]' : '')); }
     else if (pending) { pending.remove(); addMsg(m.stopped ? 'Stopped.' : 'No answer came back. Try again.', 'err'); }
-    if (pending && m.text) { answerButtons(pending); if (m.level) window.levelLine(pending, m.level); if (!/^o\d/.test(String(m.id)) && !(Array.isArray(m.used) && m.used.length)) { const n = document.createElement('small'); n.className = 'srcnote'; n.textContent = m.unsure ? 'Not sure: the model seems to be guessing here. Check this before you rely on it.' : 'From the model’s own knowledge, not looked up'; pending.append(n); } if (Array.isArray(m.used) && m.used.length) window.usedLine(pending, m.used); }
+    if (pending && m.text) { answerButtons(pending); if (m.level) window.levelLine(pending, m.level); if (!/^o\d/.test(String(m.id)) && !(Array.isArray(m.used) && m.used.length)) { const n = document.createElement('small'); n.className = 'srcnote'; n.textContent = 'From the model’s own knowledge, not looked up'; pending.append(n); } if (Array.isArray(m.used) && m.used.length) window.usedLine(pending, m.used); }
     pending = null; setBusy(false); follow();
   } else if (m.state === 'error') {
     pending?.remove(); pending = null; const el = addMsg(m.text || 'Something went wrong.', 'err'); setBusy(false);
