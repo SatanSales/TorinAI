@@ -153,7 +153,7 @@ app.whenReady().then(async () => {
   await type(bar, 'SLOW one'); await sleep(900);
   rec('while Gemini is working the box shows it is busy', (await J(bar, `document.body.classList.contains('busy')`)) === true);
   await J(bar, `cmd.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); const okStop = await idle(bar, 5000); await sleep(300);
-  rec('Escape stops it, keeps the part already received, and the box is ready again', okStop && (await bubbles(bar)).some((x) => x.startsWith('bot|slow start')), (await bubbles(bar)).pop());
+  rec('Escape stops it, keeps the part already received, and the box is ready again', okStop && (await bubbles(bar)).some((x) => x.startsWith('bot|slow start')), okStop + ' ' + (await J(bar, 'busy')) + ' ' + (await bubbles(bar)).pop());
 
   // 8. attacks: a foreign page with TorinAI's bridge attached, and the screen's own connections
   const evil = new BrowserWindow({ show: false, webPreferences: { preload: path.join(__dirname, '..', '..', 'src', 'preload.js'), sandbox: true, contextIsolation: true } });

@@ -141,6 +141,8 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     const mine = { role: 'user', parts }; history.push(mine); trim();
     const forget = () => { const at = history.lastIndexOf(mine); if (at >= 0) history.splice(at); }; // a question without an answer is not kept
     // a server that says nothing at all for this long is given up on; every piece that arrives starts the wait again. A program on this PC may need long to load
+    // Stop ends the waiting at once, also when the connection itself is slow to notice
+    const halted = new Promise((_r, no) => ctl.signal.addEventListener('abort', () => no(new Error('stopped')), { once: true })); halted.catch(() => {}); const orStop = (x) => Promise.race([x, halted]);
     const patience = quiet || (p.keyless || /^http:/.test(url) ? 600000 : 180000); let idle = null, silent = false;
     const beat = () => { clearTimeout(idle); idle = setTimeout(() => { silent = true; ctl.abort(); }, patience); };
     const memo = (along && text && along(text)) || null; let hope = ''; // the memories that fit; they go with this one question and are not kept in the chat
@@ -165,9 +167,9 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         let late = false, over = false, t3 = null; given = new AbortController(); tries++; const giveUp = () => { if (!over) { late = true; given.abort(); } };
         const t1 = setTimeout(() => { wait10('Still waiting for the first words…'); next().catch(() => {}); }, slow.note), t2 = setTimeout(async () => { if (await next().catch(() => '')) giveUp(); else if (tries > 1 && !over) t3 = setTimeout(giveUp, slow.swap * 2); }, slow.swap);
         try {
-          let r = await send();
+          let r = await orStop(send());
           if (r.status === 400 || r.status === 422) { const why = await r.clone().text().catch(() => ''); if (/thinking|stream_options|extra|unrecognized|unsupported param/i.test(why)) { plain = true; r = await send(); } }
-          if (r.ok) { const reader = r.body.getReader(), dec = new TextDecoder(); let head = '', end = false; while (!end && !/^data:/m.test(head)) { const { done, value } = await reader.read(); if (done) end = true; else { beat(); head += dec.decode(value, { stream: true }); } } open = { res: r, reader, dec, head }; }
+          if (r.ok) { const reader = r.body.getReader(), dec = new TextDecoder(); let head = '', end = false; while (!end && !/^data:/m.test(head)) { const { done, value } = await orStop(reader.read()); if (done) end = true; else { beat(); head += dec.decode(value, { stream: true }); } } open = { res: r, reader, dec, head }; }
           return r;
         } catch (e) { if (late && !ctl.signal.aborted) return null; throw e; } finally { over = true; clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); }
       };
@@ -219,7 +221,7 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         if (answer && live()) emit({ state: 'answer', id, text: answer });
       };
       for (let head = begun.head; ;) {
-        const { done, value } = head ? { done: false } : await reader.read(); if (done) break; beat();
+        const { done, value } = head ? { done: false } : await orStop(reader.read()); if (done) break; beat();
         buf += (head || dec.decode(value, { stream: true })).replace(/\r\n/g, '\n'); head = '';
         let i; while ((i = buf.indexOf('\n\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 2); }
       }

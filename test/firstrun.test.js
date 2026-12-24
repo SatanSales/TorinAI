@@ -69,3 +69,7 @@ test('a pasted key loses quotes, "Bearer" and invisible letters, and nothing els
   for (const p of ['"gsk_abc123"', "'gsk_abc123'", ' gsk_abc123\r\n', 'Bearer gsk_abc123', '"Bearer gsk_abc123"', '\u200bgsk_abc123\ufeff', 'GROQ_API_KEY=gsk_abc123', 'export X_KEY="gsk_abc123"']) assert.strictEqual(tidyKey(p), 'gsk_abc123', p);
   for (const p of ['sk-or-v1-a=b', 'gsk_abc 123', 'abc=']) assert.strictEqual(tidyKey(p), p);
 });
+test('Stop ends an answer at once, also when the connection does not notice it', async () => {
+  const b = bot(async () => new Response(new ReadableStream({ start(c) { c.enqueue(enc.encode(line('The first half'))); } }))); const p = b.g.ask('q'); await new Promise((r) => setTimeout(r, 50)); b.g.cancel(); await p;
+  assert.strictEqual(b.last().stopped, true); assert.strictEqual(b.last().text, 'The first half'); assert.strictEqual(b.g.isBusy(), false);
+});
