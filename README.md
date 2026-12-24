@@ -1,6 +1,6 @@
 # TorinAI
 
-Windows desktop chat window that uses YOUR OWN key from almost any AI service (Google's free one is the easiest start). In a chat the AI can only chat: it cannot run programs, open files or browse, and sees only the pictures you send it. In a task it may use a few fixed tools, and only the ones you switched on under Security & Permissions (all are off at first). Two of them, Windows commands and MCP servers, can do anything your account can once you say yes. Reminders and planned tasks run only while it is open. It remembers only sentences you save yourself on the Memory page or with a Save button in a chat; using them is off until you switch it on.
+Windows desktop chat window that uses YOUR OWN key from almost any AI service (Google's free one is the easiest start). In a chat the AI can only chat: it cannot run programs, open files or browse, and sees only the pictures you send it. If you say yes to it, TorinAI itself looks facts up on Wikipedia for the chat. In a task it may use a few fixed tools, and only the ones you switched on under Security & Permissions (all are off at first). Two of them, Windows commands and MCP servers, can do anything your account can once you say yes. Reminders and planned tasks run only while it is open. It remembers only sentences you save yourself on the Memory page or with a Save button in a chat; using them is off until you switch it on.
 
 ## Install
 Open "Releases" on this page, download the newest `TorinAi-<version>.exe` and double-click it. No Node.js and no commands. It is not signed, so Windows may warn you ("More info", then "Run anyway"), and a PC with Smart App Control on may refuse it. After that, new versions arrive by themselves (Settings, "New versions").
@@ -11,6 +11,9 @@ Settings, "Run a model on this PC (no key)": TorinAI looks at the processor, mem
 ## Speed or care, and the shutdown timer
 Next to the message box you choose how much care an answer gets: Fast, Balanced, Deep or Max. Deep and Max think or check first, so they take longer.
 Utilities has a Shutdown timer: 15, 30, 45 or 60 minutes, or a time you type. Only you can start it; Windows closes every program when the time is up, so save your work first.
+
+## Facts from Wikipedia
+With a model on your PC, TorinAI can check a question about the world on Wikipedia before it answers, and shows the page and the sentence the answer came from. It asks you once (choosing Advanced is also a yes) and there is a switch in Settings under "Chats and voice". Only a few words of your question go to Wikipedia. With an online key nothing is looked up by itself: press "Look it up" under an answer. Every answer says one of three things: "Supported by the source" (page, year, names and numbers fit and the sentence is shown), "Source found, but not certain" (with the reason), or "Not checked". It can still be wrong, so check what matters.
 
 ## Commands and MCP
 In a task (not in a chat) TorinAI can run a Windows command or use an MCP server you added, if you switch that on under Security & Permissions. It shows you the exact request and waits for your yes every time.

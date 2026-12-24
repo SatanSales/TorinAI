@@ -167,3 +167,15 @@ body.work #row #call { order: 6; } body.desk:not(.work):not(.vert):not(.mini) #r
 /* the shutdown timer */
 .pwnow { display: flex; align-items: baseline; gap: 10px; margin-bottom: 16px; font-size: 18px; } .pwnow[data-on="true"] b { color: var(--accent-primary, var(--accent)); } .pwnow span { font-variant-numeric: tabular-nums; }
 .pwrow { max-width: 560px; flex-wrap: wrap; } .pwrow select { width: 150px; flex: none; } .pwrow input { min-width: 130px !important; } .pwhint { min-height: 18px; } .pwwarn { margin-top: 18px !important; max-width: 60ch; font-size: 13px; line-height: 1.5; }
+
+.srcnote span { display: block; }
+.srcstate { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text, inherit); }
+.srcstate i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font: 700 11px/1 system-ui, sans-serif; color: #111; background: #b9b4ae; }
+.is-backed .srcstate i { background: #7ed492; }
+.is-unsure .srcstate i { background: #f2c14e; }
+.srcnote q { display: block; margin-top: 2px; font-style: italic; overflow-wrap: anywhere; }
+.srcnote button { margin-left: 6px; padding: 2px 6px; min-height: 24px; font: inherit; color: var(--accent, inherit); background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.srcnote .looklink { margin-left: 0; padding-left: 0; }
+.lookask { margin-top: 8px; font-size: 13px; }
+.lookask p { margin: 0 0 6px; }
+#log > .was { display: none; }

@@ -98,6 +98,8 @@ window.api.on('chat', (m) => {
     const pics = (Array.isArray(m.images) ? m.images : []).filter((i) => /^[A-Za-z0-9+/]+={0,2}$/.test(i.data)).map((i) => asPicture(i.data));
     lastSent = { text: pics.length && m.text === '(picture)' ? '' : m.text, pics: m.images || [] };
     addMsg(m.text, 'user', pics); pending = addMsg('Thinking…', 'bot pending'); setBusy(true);
+  } else if (m.state === 'redo') { const l = [...log.children], i = l.findLastIndex((x) => x.classList.contains('user')); if (i >= 0) for (const x of l.slice(i)) x.classList.add('was'); // the newest question is answered anew; the old answer waits, hidden, until the new one is there
+  } else if (m.state === 'undo') { const l = [...log.children], i = l.findLastIndex((x) => x.classList.contains('was')); for (const x of l.slice(i + 1)) x.remove(); for (const x of l) x.classList.remove('was'); pending = null; setBusy(false); addMsg(m.text + ' Your first answer is still here.', 'err'); follow();
   } else if (m.state === 'history') { clearLog(); setBusy(false); for (const h of m.items || []) { const el = addMsg(h.text, h.kind === 'user' ? 'user' : 'bot'); if (h.kind !== 'user') answerButtons(el); } if (m.busy) { pending = addMsg('Thinking…', 'bot pending'); setBusy(true); }
     const l = (m.items || []).at(-1); if (l && l.kind === 'user') { lastSent = { text: l.text === '(picture)' ? '' : l.text, pics: [] }; if (!m.busy) unanswered(addMsg('-', 'update')); } }
   else if (m.state === 'refused') { // it was not sent: back into the box with it, whole
@@ -111,8 +113,8 @@ window.api.on('chat', (m) => {
   else if (m.state === 'done') {
     if (pending && m.text) { pending.className = 'msg bot'; setAnswer(pending, m.text + (m.cut ? '\n\n[The answer was cut short at the length limit.]' : m.lost ? '\n\n[The connection was lost before the answer was finished. Say "go on" to get the rest.]' : '')); }
     else if (pending) { pending.remove(); addMsg(m.stopped ? 'Stopped.' : 'No answer came back. Try again.', 'err'); }
-    if (pending && m.text) { answerButtons(pending); if (m.level) window.levelLine(pending, m.level); if (!/^o\d/.test(String(m.id)) && !(Array.isArray(m.used) && m.used.length)) { const n = document.createElement('small'); n.className = 'srcnote'; n.textContent = 'From the model’s own knowledge, not looked up'; pending.append(n); } if (Array.isArray(m.used) && m.used.length) window.usedLine(pending, m.used); }
-    pending = null; setBusy(false); follow();
+    if (pending && m.text) { answerButtons(pending); if (m.level) window.levelLine(pending, m.level); window.sourceLine(pending, m); if (Array.isArray(m.used) && m.used.length) window.usedLine(pending, m.used); }
+    for (const x of log.querySelectorAll('.was')) x.remove(); pending = null; setBusy(false); follow();
   } else if (m.state === 'error') {
     pending?.remove(); pending = null; const el = addMsg(m.text || 'Something went wrong.', 'err'); setBusy(false);
     const fix = ['key', 'credit', 'model'].includes(m.kind);
@@ -392,6 +394,7 @@ const setModel = async (m) => { const r = await window.api.setSettings({ model: 
 $('modelpick').onchange = () => { const m = $('modelpick').value; if (m) setModel(m); else { $('modelrow').hidden = false; $('model').value = ''; $('model').focus(); } };
 $('model').onchange = () => { if ($('model').value.trim()) setModel($('model').value.trim()); };
 $('callson').onchange = () => window.api.setSettings({ calls: $('callson').checked });
+$('lookon').onchange = () => window.api.lookup('set', $('lookon').checked);
 $('savechats').onchange = () => window.api.setSettings({ saveChats: $('savechats').checked });
 let sureAll = false;
 $('clearchats').onclick = () => { const b = $('clearchats'), back = () => { sureAll = false; b.textContent = 'Delete all saved chats'; }; if (!sureAll) { sureAll = true; b.textContent = 'Click again to delete them all for good'; setTimeout(back, 5000); return; } back(); window.api.clearChats(); };

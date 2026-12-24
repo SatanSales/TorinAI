@@ -83,7 +83,7 @@ function createAgent({ dir, safe, chats, turn, room, ready, pickFiles, pickFolde
     names: (text, typed) => opener.known(text, typed),
     async allowOpen(ask) { const t = perms.propose('tool', 'open'); if (t.error) return false; if (!(await ask())) { refused = true; return false; } return perms.confirm(t.ticket).ok === true; },
     async open(words, how) { if (!perms.can('open')) return null; const r = await opener.voice(words, how); if (r && r.opened) audit.add('done', 'Opened on a call: ' + r.opened); return r; },
-    note: (text) => audit.add('permission', text), stop() { clearTimeout(soon); engine.close(); mcp.end(); papers.stop(); shelf.stop(); tidy.stop(); memory.stop(); plan.stop(); skills.stop(); changed = () => {}; }, plan, sorter, skills, docsOf: (l) => (Array.isArray(l) ? l : []).slice(0, 50).map((id) => picked.get(id)).filter(Boolean).map((p) => ({ name: path.basename(p).slice(0, 200), path: p })), perms, engine, broker, audit, box, web, memory, may: perms.can,
+    note: (text) => audit.add('permission', text), stop() { clearTimeout(soon); engine.close(); mcp.end(); papers.stop(); shelf.stop(); tidy.stop(); memory.stop(); plan.stop(); skills.stop(); changed = () => {}; }, plan, sorter, skills, docsOf: (l) => (Array.isArray(l) ? l : []).slice(0, 50).map((id) => picked.get(id)).filter(Boolean).map((p) => ({ name: path.basename(p).slice(0, 200), path: p })), perms, engine, broker, audit, box, web, memory, may: perms.can, level: () => perms.level(),
   };
 }
 module.exports = { createAgent };

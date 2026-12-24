@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('api', Object.freeze({
   setUtility: (id, patch) => ipcRenderer.invoke('utility-set', { id: String(id), patch }),
   runUtility: (id, op, args) => ipcRenderer.invoke('utility-run', { id: String(id), op: String(op), args }),
   agent: (op, args) => ipcRenderer.invoke('agent', { op: String(op), args }),
+  lookup: (op, on) => ipcRenderer.invoke('lookup', { op: String(op), on: on === true }),
   memory: (op, args) => ipcRenderer.invoke('memory', { op: String(op), args }),
   measure: (op, args) => ipcRenderer.invoke('measure', { op: String(op), args }),
   skills: (op, args) => ipcRenderer.invoke('skills', { op: String(op), args }),

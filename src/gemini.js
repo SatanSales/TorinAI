@@ -69,7 +69,7 @@ const wait = (ms, signal) => new Promise((resolve, reject) => {
 
 const lateText = (p) => (p.keyless ? 'The model on this PC took too long, so TorinAI stopped waiting. Try again.' : 'The AI service took the question but did not answer in time. It is probably overloaded; this does not mean that your key is wrong. Try again in a moment, or pick another model in Settings.');
 
-function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, getModel, getService, onModel, usage, facts, along, retryDelays = [2000, 5000], quiet = 0, onSpeed = () => {}, getLevel = () => 'balanced', route, slow = { note: 6000, swap: 15000 } }) {
+function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, getModel, getService, onModel, usage, facts, along, retryDelays = [2000, 5000], quiet = 0, onSpeed = () => {}, getLevel = () => 'balanced', lookup, route, slow = { note: 6000, swap: 15000 } }) {
   // how fast the model on this PC writes, counted as the pieces arrive (one piece is about one token); thinking counts too
   const meter = () => { let n = 0, first = 0, told = 0;
     return {
@@ -126,7 +126,8 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
   // the service's own effort value for this model, or null when the level has to come from the way of asking
   const effortFor = (p, m, level) => (facts && facts.of(p.id, m).effort === false ? null : effortOf(p, m, level));
 
-  async function ask(text, images) {
+  // force: the person pressed "Look it up" under an answer
+  async function ask(text, images, force = false) {
     text = String(text == null ? '' : text).trim();
     let imgs;
     try { imgs = cleanImages(images); } catch (e) { return emit({ state: 'error', text: e.message }); }
@@ -153,18 +154,28 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     let answer = '', finish = '', blocked = '', tokens = 0, answered = '', speed = null;
     let inTok = 0, outTok = 0, broke = false; const bill = {};
     // the answer level (levels.js). drafts: attempts the person does not see; task: what is asked last, when it is more than the question itself
-    const level = levels.forText(levels.levelOf(getLevel()), text), start = Date.now(), room = () => Math.max(2000, Math.floor(fits(p, used).chars / 6)); let drafts = [], task = null, how = '', refused = false;
+    const level = levels.forText(levels.levelOf(getLevel()), text), start = Date.now(), room = () => Math.max(2000, Math.floor(fits(p, used).chars / 6)); let drafts = [], task = null, how = '', refused = false, seen = null, look = null;
     const shy = () => p.kind === 'gemini' && !!facts && facts.of(p.id, used).effort === false; // it refused the setting lately, so it is not sent at all
-    const own4 = () => (refused ? null : effortFor(p, used, level)), done = (x) => emit({ state: 'done', id, ...x, level: { id: level, how, secs: Math.max(1, Math.round((Date.now() - start) / 1000)) } });
+    const own4 = () => (refused ? null : effortFor(p, used, level)), done = (x) => emit({ state: 'done', id, ...x, ...(look && !x.stopped ? { look: seen && x.text ? proof(x.text) : look } : {}), ...(seen ? { hope: '' } : {}), level: { id: level, how, secs: Math.max(1, Math.round((Date.now() - start) / 1000)) } });
     const give = (t, note, more) => { how = note; answer = t; history.push({ role: 'model', parts: [{ text: t }] }); if (facts && imgs.length) facts.saw(p.id, used, { pictures: true }); emit({ state: 'answer', id, text: t }); done({ text: t, ...(memo ? { used: memo.used, hope } : {}), ...more }); };
+    // which of the three it is: supported by the page, a page but not certain, or not checked (lookup.js)
+    const proof = (t) => { const v = lookup.judge(seen.asked, seen, t); return v ? { words: look.words, ...v } : { words: look.words, miss: true }; };
     // one attempt, read to its end. '' when it failed; the last request then says what is wrong
     const attemptOnce = async () => {
-      const q = question(p, homeOf(p, url), { model: used, system: SYSTEM + (memo ? memo.note : '') + levels.system(level, false) + (level === 'max' ? levels.MARK : ''), history, plain: refused || shy() }), b = {}; let r2 = '', buf = '', sum2 = 0, inT = 0, bad = false;
+      const q = question(p, homeOf(p, url), { model: used, system: SYSTEM + (memo ? memo.note : '') + (seen ? seen.note : '') + levels.system(level, false) + (level === 'max' ? levels.MARK : ''), history, plain: refused || shy() }), b = {}; let r2 = '', buf = '', sum2 = 0, inT = 0, bad = false;
       const r = await orStop(doFetch(q.url, { method: 'POST', redirect: 'error', signal: ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) })); if (!r.ok) { await r.text().catch(() => ''); return ''; }
       const reader = r.body.getReader(), dec = new TextDecoder(), speed = p.keyless ? meter() : null;
       const one = (block) => { const data = block.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim()).join(''); let j; try { j = JSON.parse(data); } catch { return; } const g = piece(p, j), d = speed && j.choices && j.choices[0] && j.choices[0].delta; if (d && (d.content || d.reasoning || d.reasoning_content)) speed.tick(); if (g.failed || g.blocked || g.finish === 'MAX_TOKENS') bad = true; if (g.tokens !== undefined) sum2 = g.tokens; if (g.inTokens) inT = g.inTokens; if (g.outTokens) sum2 = inT + g.outTokens; for (const k of ['in', 'out', 'paid']) if (g[k] !== undefined) b[k] = g[k]; if (g.text) r2 += g.text; };
       try { for (;;) { const { done: end, value } = await orStop(reader.read()); if (end) break; beat(); buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n'); let i; while ((i = buf.indexOf('\n\n')) >= 0) { one(buf.slice(0, i)); buf = buf.slice(i + 2); } if (r2.length > MAX_ANSWER) { bad = true; reader.cancel().catch(() => {}); break; } } if (buf.trim()) one(buf); } finally { if (live()) count(p, used, { tokens: sum2 || (speed ? speed.n : 0), ...b }); }
       if (speed) speed.end(b.out || 0); r2 = r2.replace(/^\s*<think>[\s\S]*?(<\/think>\s*|$)/, '').trim(); if (memo) { const w = wish(r2); r2 = w.text.trim(); hope = w.wish || hope; } return bad ? '' : r2;
+    };
+    // a fact is looked up before the answer is written (lookup.js): by itself only with the model on this PC, where asking costs nothing
+    const research = async () => {
+      if (!lookup || !text || imgs.length || text.length > 600 || levels.simple(text)) return; const mode = lookup.mode(); if (!force && mode === 'off') return; look = { can: true }; if (!force && !p.keyless) return;
+      const think = p.keyless ? (s, t, n, signal) => orStop(brief(s, t, n, p, url, key, used, signal)) : null, before = history.slice(0, -1).slice(-2).map((m) => (m.role === 'user' ? 'Person: ' : 'You: ') + textOf(m).slice(0, 300)).join('\n');
+      const whole = await lookup.whole(text, before, think, ctl.signal), words = (think && (await lookup.want(whole, before, think, ctl.signal))) || (force ? lookup.plain(whole, before) : ''); if (!words || !live() || ctl.signal.aborted) return; if (!force && mode === 'ask') { look = { can: true, offer: true }; return; }
+      emit({ state: 'update', id, block: 'look-wait', text: 'Looking up “' + words + '” on Wikipedia…' }); const f = await orStop(lookup.find(words, whole, think, ctl.signal, before)); beat();
+      if (f && !f.failed) { seen = f; look = { words, title: f.title, url: f.url }; } else look = { words, miss: true, ...(f ? { failed: true } : {}) };
     };
     // the attempts for "deep" and "max" where the service has no setting of its own. true: the answer is already there
     const prepare = async () => {
@@ -189,8 +200,9 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
         if (onModel) onModel(p.id, used);
       }
       await fold(p, url, key, used, ctl.signal, id); if (!live()) return; if (ctl.signal.aborted) throw new Error('stopped'); beat();
+      await research(); if (!live()) return; if (ctl.signal.aborted) throw new Error('stopped');
       let plain = false; // the first try asks for extras (less thinking, a token count); a service that refuses them gets a plain question
-      const send = () => { const q = question(p, homeOf(p, url), { model: used, system: SYSTEM + (memo ? memo.note : '') + (task ? task.system : levels.system(level, !!own4())), history: task ? [...history.slice(0, -1), task.last] : history, plain: plain || shy(), effort: own4() || undefined }); return doFetch(q.url, { method: 'POST', redirect: 'error', signal: given && !open ? AbortSignal.any([ctl.signal, given.signal]) : ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) }); };
+      const send = () => { const q = question(p, homeOf(p, url), { model: used, system: SYSTEM + (memo ? memo.note : '') + (seen ? seen.note : '') + (task ? task.system : levels.system(level, !!own4())), history: task ? [...history.slice(0, -1), task.last] : history, plain: plain || shy(), effort: own4() || undefined }); return doFetch(q.url, { method: 'POST', redirect: 'error', signal: given && !open ? AbortSignal.any([ctl.signal, given.signal]) : ctl.signal, headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) }); };
       // one try with one model, up to its first words. null: it stayed silent for too long and another model is there to ask
       let open = null, others = null, given = null, tries = 0; const own = used, wait10 = (text) => { if (live()) emit({ state: 'update', id, block: 'wait', text }); }; used = standIn(p, own); const asked = new Set([own, used]);
       // a service that refuses its own setting: the level then comes from the way of asking
@@ -323,6 +335,11 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
     try { const q = toolQuestion(p, homeOf(p, url), { model: used, system: SUM, turns: [{ role: 'user', text }], tools: [], plain: true }), res = await doFetch(q.url, { method: 'POST', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]), headers: { 'content-type': 'application/json', ...authOf(p, key), ...q.headers }, body: JSON.stringify(q.body) }); if (!res.ok) return ''; const a = toolAnswer(p, await res.json()); count(p, used, a); return a.blocked ? '' : a.text.trim().slice(0, 8000); } catch { return ''; }
   }
 
+  // one short line from the model on this PC, for looking something up
+  async function brief(system, text, most, p, url, key, used, signal) {
+    try { const q = question(p, homeOf(p, url), { model: used, system, history: [{ role: 'user', parts: [{ text }] }], plain: false }), res = await doFetch(q.url, { method: 'POST', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]), headers: { 'content-type': 'application/json', ...authOf(p, key) }, body: JSON.stringify({ ...q.body, stream: false, stream_options: undefined, temperature: 0, max_tokens: most }) }); if (!res.ok) return ''; const j = await res.json(); count(p, used, { tokens: j.usage && j.usage.total_tokens, aside: true }); return String(j.choices[0].message.content || '').trim(); } catch { return ''; }
+  }
+
   // writes down a short recording (16 kHz WAV) with a service that can; the recording is not kept
   async function transcribe(wav, p, key) {
     const bytes = typeof wav === 'string' && wav.length < 6000000 && /^[A-Za-z0-9+/]+={0,2}$/.test(wav) ? Buffer.from(wav, 'base64') : null;
@@ -416,6 +433,10 @@ function createGemini({ getKey, emit, fetchImpl, base, testBase = false, model, 
       items.forEach((m, i) => { const q = items[i - 1]; if (m.kind === 'bot' && q && q.kind === 'user') history.push({ role: 'user', parts: [{ text: q.text }] }, { role: 'model', parts: [{ text: m.text }] }); });
       trim();
     },
+    // takes the last question and its answer out again, so that it can be answered anew
+    // and puts them back when nothing came of it
+    back(text) { const q = history[history.length - 2]; return !busy && q && q.role === 'user' && textOf(q) === String(text).trim() ? history.splice(-2) : []; },
+    forth(pair) { history.push(...pair); },
     cancel() { if (abort) abort.abort(); },
     newChat() { const old = abort; abort = null; if (old) old.abort(); history = []; busy = false; emit({ state: 'fresh' }); },
     isBusy: () => busy,

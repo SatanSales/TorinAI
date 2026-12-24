@@ -37,6 +37,7 @@ const { createAgent } = require('./agent');
 const { createMeasure } = require('./measure');
 const { createBox } = require('./box');
 const { createNet } = require('./net');
+const { createLookup } = require('./lookup');
 
 const ROOT = path.join(__dirname, '..');
 const UI_FILE = path.join(ROOT, 'ui', 'bar.html');
@@ -86,13 +87,17 @@ function createApp(options = {}) {
   const memoryNow = () => send('memory', { chat: !quiet, count: agent.memory.count() }), afresh = (q) => { quiet = q === true; agent.memory.drop(); memoryNow(); };
   const fromChat = (m) => {
     const { hope, other, ...rest } = m; m = rest; if (m.state === 'error') { lighter = other ? { id: active(), model: other } : null; if (other) m = { ...m, lighter: true }; } // a wish of the AI to remember something: only a question for the person comes of it
-    if (m.state === 'done' && m.text) { note('bot', m.text); tried = []; keep(); learn(); }
+    if (undo && (m.state === 'error' || (m.state === 'done' && !m.text))) { const u = undo; undo = null; said.pop(); said.push(...u.said); chat.forth(u.pair); keep(); return send('chat', { state: 'undo', text: m.state === 'error' ? m.text : 'Stopped.' }); } if (m.state === 'fresh' || (m.state === 'done' && m.text)) undo = null; // a second try that failed: the first answer comes back
+    if (m.state === 'done' && m.look) source = m.look.url || '';
+    if (m.state === 'done' && m.text) { note('bot', m.text + (m.look && m.look.url ? '\n\n' + (m.look.state === 'backed' ? 'Supported by' : 'Not certain, found on') + ' Wikipedia, “' + m.look.title + '”, ' + m.look.url : '')); tried = []; keep(); learn(); }
     if (m.state === 'error' && last && stepIn(m.kind)) { send('chat', { state: 'moved' }); const l = last; setImmediate(() => { if (last === l && !chat.isBusy()) chat.ask(l.text, l.images); }); return; }
     if (m.state === 'fresh') { said = []; current = chats.newId(); send('chats', chatList()); afresh(); }
     if (m.state === 'error' && ['quota', 'busy', 'credit', 'key', 'model', 'long'].includes(m.kind)) { const b = backupFor(savedIds(), [...tried, active()]); if (b) m = { ...m, backup: b.cost === 'paid' ? 'paid' : 'free' }; }
     send('chat', m);
     if (hope && m.state === 'done') { const r = agent.memory.offer(hope, { via: 'suggested', chat: current, typed }); if (r) send('memory', { ask: r }); }
   };
+  // looking facts up in the chat: choosing Advanced is the yes to it, as for the other tools; otherwise the person is asked once
+  const mayLook = () => { const v = store.get().lookup; return v === 'ask' && agent.level() === 'advanced' ? 'on' : v; }; let source = '', undo = null;
   const savedIds = () => PROVIDERS.filter((p) => keys.has(p.id)).map((p) => p.id);
   let playing = null; // the last thing heard from Windows, for a window that starts to look later
   const media = createNowPlaying({ onState: (s) => { playing = s; send('media', s); }, start: options.mediaStart });
@@ -184,7 +189,7 @@ function createApp(options = {}) {
   const setModel = (id, m) => { if (id === 'gemini') store.set({ model: m }); else if (okModel(m)) store.set({ models: { ...(store.get().models || {}), [id]: m } }); facts.keep(id, modelOf(id)); };
   const facts = createModels({ store }), looking = new Set(); // what a model can do is asked once in each run, together with its list
   const learn = () => { const id = active(); if (looking.has(id) || facts.looked(id) || !keys.has(id)) return; looking.add(id); chat.listModels(keys.get(id), id, store.get().customUrl).then(() => send('key', status())).catch(() => {}); };
-  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(chosen()), can: facts.of(chosen(), modelOf(chosen())), backup: store.get().backup, most: chat.longest(), level: { now: store.get().level, ...chat.way() }, chosen: chosen(), locked: keys.locked().map((id) => byId(id).name), voice: !!voiceService(savedIds(), active()), search: keys.has(SEARCH.id), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
+  const status = () => ({ hasKey: keys.has(active()), encrypted: keys.encryptionAvailable(), model: modelOf(chosen()), can: facts.of(chosen(), modelOf(chosen())), backup: store.get().backup, most: chat.longest(), level: { now: store.get().level, ...chat.way() }, lookup: mayLook(), chosen: chosen(), locked: keys.locked().map((id) => byId(id).name), voice: !!voiceService(savedIds(), active()), search: keys.has(SEARCH.id), service: active(), saved: PROVIDERS.filter((p) => keys.has(p.id)).map((p) => ({ id: p.id, name: p.id === 'custom' ? 'Another service (' + store.get().customUrl + ')' : p.name })) });
 
   // ---------- the two TorinAI windows (same interface file, two layouts) ----------
   const uiPrefs = { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, webSecurity: true, webviewTag: false, spellcheck: false };
@@ -247,7 +252,9 @@ function createApp(options = {}) {
   const counted = { services: () => usage.services(), record: (x) => { usage.record(x); send('usage', gauges()); }, dayLimitHit: (x) => { usage.dayLimitHit(x); send('usage', gauges()); } };
   const trash = options.trash || ((f) => shell.trashItem(f));
   const fast = createFast({ dir: path.join(options.dataDir || app.getPath('userData'), 'fast'), on: () => store.get().fast, trash, emit: (x) => send('setup', x), ...options.fast });
+  const net = options.net || createNet(), wiki = createLookup({ net });
   chat = createGemini({
+    lookup: { mode: mayLook, want: wiki.want, find: wiki.find, plain: wiki.plain, whole: wiki.whole, judge: wiki.judge },
     route: fast.route, slow: options.slow,
     usage: counted, facts, onSpeed: (x) => send('speed', x), getLevel: () => store.get().level,
     getKey: (id) => keys.get(id), getModel: () => store.get().model, getService: () => ({ id: active(), url: store.get().customUrl, model: modelOf(active()) }), onModel: (id, m) => { setModel(id, m); send('key', status()); }, emit: fromChat,
@@ -262,7 +269,7 @@ function createApp(options = {}) {
   const shownNotes = new Set(); // kept until they close, or the click would get lost
 
   // tasks: the AI may ask for a few fixed tools the person switched on. The rules are in permissions.js and broker.js, not in the AI
-  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn, room: () => Math.min(120000, chat.room()), ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash, box: options.box || createBox({ BrowserWindow, session, app }), net: options.net || createNet(), searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s), remembered: () => memoryNow(), planned: (s) => send('planner', { now: s }), skilled: () => send('skills', {}), notify: tell, tick: options.tick, homes: ['home', 'exe'].map((x) => { try { return x === 'exe' ? path.dirname(app.getPath('exe')) : ''; } catch { return ''; } }).concat([process.env.SystemRoot, process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramData, app.getPath('appData')]) });
+  const agent = createAgent({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, chats, turn, room: () => Math.min(120000, chat.room()), ready: () => keys.has(active()), pickFiles, pickFolder, helper: options.paper || createHelper('paper'), trash, box: options.box || createBox({ BrowserWindow, session, app }), net, searchKey: () => keys.get(SEARCH.id), changed: (s) => send('agent', s), remembered: () => memoryNow(), planned: (s) => send('planner', { now: s }), skilled: () => send('skills', {}), notify: tell, tick: options.tick, homes: ['home', 'exe'].map((x) => { try { return x === 'exe' ? path.dirname(app.getPath('exe')) : ''; } catch { return ''; } }).concat([process.env.SystemRoot, process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramData, app.getPath('appData')]) });
 
   // goes straight to the chosen service, never to a spare one: a mixed result would say nothing
   const measure = createMeasure({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage, turn: (x) => chat.step(x), box: agent.box, who: () => ({ service: active(), name: byId(active()).name, model: modelOf(active()) }), version: require('../package.json').version, can: (id) => agent.may(id), ready: () => keys.has(active()), busy: () => !!agent.engine.active(), log: (t) => agent.note(t), changed: (s) => send('measure', s), rest: options.rest });
@@ -311,6 +318,13 @@ function createApp(options = {}) {
       handle('utility-set', (p) => { const r = p && utils.set(p.id, p.patch); if (!r) return null; if (p.patch.allow) for (const [k, v] of Object.entries(p.patch.allow)) agent.note((v === true ? 'You allowed ' : 'You took back ') + k + ' for the utility ' + p.id); if (!utils.can('audio', 'media')) media.off(); if (!guide.talking() && !utils.can('guide', 'call')) guide.stop(); if (p.id === 'power' && !utils.can('power', 'shutdown')) tools.power.drop(); if (p.id === 'clip') { if (p.patch.reset === true) tools.clip.wipe(); tools.clip.sync(); } send('utility', r); return r; });
       handle('utility-run', async (p) => { const id = p && Object.prototype.hasOwnProperty.call(tools, p.id) ? p.id : ''; if (!id || !utils.can(id, KNOWN[id][0])) return { error: 'This is not allowed yet. Allow it in the settings of this utility.' }; return tools[id].run(String(p.op), p.args); });
       handle('agent', (p) => agent.run(p && String(p.op), p && p.args));
+      // facts from Wikipedia: the answer to the one question, the button under an answer, and the page an answer came from
+      handle('lookup', (p) => {
+        const op = p && String(p.op); if (op === 'get') return { mode: mayLook() }; if (op === 'set') { store.set({ lookup: p.on === true ? 'on' : 'off' }); send('key', status()); return { mode: mayLook() }; }
+        if (op === 'open') { if (/^https:\/\/en\.wikipedia\.org\/wiki\/[^\s]+$/.test(source)) { if (options.onOpenKeyPage) options.onOpenKeyPage(source); else shell.openExternal(source).catch(() => {}); } return { ok: true }; }
+        const [q, a] = said.slice(-2); if (op !== 'again' || chat.isBusy() || opening || !last || !a || a.kind !== 'bot' || q.kind !== 'user' || q.text !== last.text) return { error: 'Only the newest answer can be looked up.' };
+        undo = { said: said.splice(-2), pair: chat.back(last.text) }; send('chat', { state: 'redo' }); note('user', last.text); keep(); send('chat', { state: 'user', text: last.text, images: [] }); chat.ask(last.text, [], true); return { ok: true };
+      });
       // memories: what the person presses on the Memory page and on the questions in a chat. The AI has no way in here
       handle('memory', async (p) => {
         const op = p && String(p.op), a = (p && p.args) || {}; if (op === 'get') return { chat: !quiet, count: agent.memory.count() };
