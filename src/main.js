@@ -289,7 +289,7 @@ function createApp(options = {}) {
         last = { text, images };
         // "open ..." or "search for ...", while that is switched on, is done by the app at once; anything it cannot find goes to the AI
         if (!images.length && !p.again && text.length <= 8000 && (agent.opens() || agent.wants(text))) { const mine = opening = new AbortController(), over = () => { if (opening === mine) opening = null; return mine.signal.aborted; };
-          return void openWords(text, { typed: true, signal: mine.signal }).then((r) => { if (over()) return; if (!r || !r.opened) return chat.ask(text, images); const id = 'o' + Date.now(), t = r.say + (r.rest ? ' Ask me the rest on its own.' : ''); fromChat({ state: 'busy', id }); fromChat({ state: 'answer', id, text: t }); fromChat({ state: 'done', id, text: t }); }).catch(() => { if (!over()) chat.ask(text, images); }); }
+          return void openWords(text, { typed: true, signal: mine.signal }).then((r) => { if (over()) return; if (!r || !(r.opened || r.failed)) return chat.ask(text, images); const id = 'o' + Date.now(), t = r.say + (r.rest ? ' Ask me the rest on its own.' : ''); fromChat({ state: 'busy', id }); fromChat({ state: 'answer', id, text: t }); fromChat({ state: 'done', id, text: t }); }).catch(() => { if (!over()) chat.ask(text, images); }); }
         chat.ask(text, images);
       });
       const halt = () => { if (!opening) return false; opening.abort(); opening = null; return true; };

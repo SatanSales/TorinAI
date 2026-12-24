@@ -37,6 +37,20 @@ function others(text, names) {
   const has = names.map((n) => String(n).toLowerCase()).filter(Boolean);
   return String(text).split(/\s*(?:[,.!?]+|\b(?:and then|after that|and also|then|and|also)\b)\s*/i).filter((c) => c && c.split(/\s+/).length > 1 && !has.some((n) => c.toLowerCase().includes(n)) && !/^(open|launch|start|search|google|look up|so|because)\b/i.test(c)).join(', ');
 }
+// Several things in one sentence, as an ordered list: "open Notepad, then search for haiku, then write me one" → open, search, ask. Only a sentence that
+// itself starts with such a request is taken apart; everything else is left to heard(). A part without a verb of its own (kind '') belongs to the
+// one before it, or is a name, or is left for the AI: that is settled in linked(), by what is on this PC.
+const DO = '(?:open|launch|start|pull up|bring up|fire up|load up|boot up|search|google|look up|look for)\\b';
+const CUT = new RegExp('(?:[,;!?]+|\\.(?=\\s|$))\\s*(?:(?:and|but|or)\\s+)?(?:(then|after that|afterwards|next|finally)\\b[\\s,]*|also\\b[\\s,]*)?|\\s+(?:and\\s+)?(then|after that|afterwards)\\b[\\s,]*|\\s+and\\s+(?:also\\s+)?(?=(?:please\\s+)?' + DO + ')|\\s+but\\s+', 'gi');
+const VERB = new RegExp('^' + PLEASE + '(open|launch|start(?! with\\b)|pull up|bring up|fire up|load up|boot up)\\s+(?:up\\s+)?(.+)$', 'i'), REFUSES = new RegExp('^' + PLEASE + '(?:don\'?t|do not|never|not|without|no need)\\b', 'i');
+const ASKS = new RegExp('^' + PLEASE + '(?:tell|write|give|show|make|explain|say|help|play|remind|list|translate|summari[sz]e|describe|calculate|compare|read|create|draft|find|look|check|set|turn|close|type|send|save|add|what|how|why|who|whose|when|where|which|is|are|was|does|do|did|can|could|should|would|will)\\b', 'i'), REASON = /^(so|because|since|for|to|we|i|i'm|that way|thanks|thank you|please)\b/i;
+const HELLO = /^(?:(?:hey|hi|hello|ok|okay|yo|alright|please)\b[\s,]*)*(?:torin(?:ai)?\b[\s,]*)?/i; // "hey Torin, ..." is not a part of its own
+function chain(text) {
+  const t = String(text).trim().replace(/[\s.!?]+$/, '').replace(HELLO, ''), list = []; if (t.length > 400) return null; let from = 0, strong = false, gap = '';
+  const put = (end) => { const words = t.slice(from, end).trim(); if (!words) return; const look = LOOK.exec(words), open = look ? null : VERB.exec(words); list.push({ kind: REFUSES.test(words) ? 'not' : look ? 'search' : open ? 'open' : '', what: look ? (look[1] || look[2]).trim() : open ? open[2].trim() : words, verb: open ? open[1].toLowerCase() : '', words, strong, gap }); };
+  for (const m of t.matchAll(CUT)) { if (!m[0]) continue; put(m.index); from = m.index + m[0].length; strong = !!(m[1] || m[2]); gap = m[0]; } put(t.length);
+  return list.length > 1 && ['open', 'search'].includes(list[0].kind) ? list : null;
+}
 // the parts of "Notepad and Spotify, then Discord"
 const parts = (what) => what.replace(/\s+/g, ' ').split(/\s*(?:,|\.\s|\band\b|\bthen\b|\balso\b|\bplus\b)\s*/i).map((p) => tidy(p.replace(/^(?:open|launch|start)\s+/i, ''))).filter(Boolean).slice(0, 6);
 const key = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -104,10 +118,11 @@ function createOpener({ run = spawn, roots = [process.env.USERPROFILE, process.e
     if (only) return app(closest(all, what, !strict)) || link(closest(own().links, what, !strict));
     return app(closest(all, what, false)) || link(closest(own().links, what, false)) || site || dir(closest(own().folders, what, false)) || doc(strict ? closest(own().files, what, false) : null) || (strict ? null : app(closest(all, what)) || link(closest(own().links, what)) || dir(closest(own().folders, what)) || doc(closest(own().files, what))) || null;
   }
+  // true once Windows took the request, false when it could not be started: only what really started may be called opened
   function go(item) {
-    const web = /^https:\/\//.test(item.target);
+    const web = /^https:\/\//.test(item.target); if (path.isAbsolute(item.target) && !fs.existsSync(item.target)) return Promise.resolve(false); // moved or deleted since the names were read
     const p = web ? run(path.join(ROOT, 'System32', 'rundll32.exe'), ['url.dll,FileProtocolHandler', item.target], { stdio: 'ignore', detached: true }) : run(path.join(ROOT, 'explorer.exe'), [item.target], { stdio: 'ignore', detached: true });
-    p.on('error', () => {}); if (p.unref) p.unref();
+    if (p.unref) p.unref(); return new Promise((r) => { const t = setTimeout(() => r(true), 400), is = (v) => () => { clearTimeout(t); r(v); }; p.on('error', is(false)); p.on('spawn', is(true)); });
   }
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   const shown = async () => { try { const r = await windows(); return r && r.windows ? new Set(r.windows.map((w) => String(w.h))) : null; } catch { return null; } };
@@ -144,20 +159,40 @@ function createOpener({ run = spawn, roots = [process.env.USERPROFILE, process.e
     for (const [i, part] of parts(h.what).entries()) { const x = await pick(part, i === 0 && h.lead && h.verb !== 'start'); if (x && !list.some((y) => y.target === x.target)) list.push(x); else if (!x && i === 0) lost = part; else if (!x && part.split(/\s+/).length > 2 && !/^(so|because|for|to|we|i|that way)\b/i.test(part)) more = true; /* a reason given is not a second request */ }
     return { list, lost, more };
   }
+  // the parts of a sentence with several requests, each settled by what is here: { jobs, left }, or null when it is not such a sentence
+  async function linked(text) {
+    const list = chain(text); if (!list) return null; const jobs = [], left = []; let mode = '';
+    const add = (x) => { if (!jobs.some((j) => j.item && j.item.target === x.target)) jobs.push({ name: x.name, item: x }); };
+    for (const c of list) {
+      if (c.kind === 'not') { mode = 'not'; continue; }
+      if (c.kind === 'search') { jobs.push({ name: c.what, item: web(c.what, c.words) }); mode = 'search'; continue; }
+      if (c.kind === 'open') {
+        mode = 'open'; for (const part of parts(c.what)) { const x = await pick(part, c.verb !== 'start'); if (x) add(x); else if (/^(open|launch|fire up|load up|boot up)$/.test(c.verb) && part.split(/\s+/).length <= 4) jobs.push({ name: part, item: null, find: () => find(part) }); else if (!REASON.test(part)) left.push(part); }
+        continue;
+      }
+      if (REASON.test(c.words) || mode === 'not') continue; if (ASKS.test(c.words)) { left.push(c.words); continue; }
+      const names = parts(c.words), hits = []; for (const n of names) hits.push(await find(n, true)); // a name on its own has to be exactly right
+      if (hits.every(Boolean) && (mode === 'open' || c.strong)) { hits.forEach(add); mode = 'open'; continue; }
+      const last = jobs[jobs.length - 1]; if (mode === 'search' && !c.strong && last) { last.name += c.gap + c.words; last.item = web(last.name, last.name); continue; } // "search for cats, dogs and birds" is one search
+      for (const [i, n] of names.entries()) if (hits[i]) add(hits[i]); else if (mode === 'open' && n.split(/\s+/).length <= 2) jobs.push({ name: n, item: null, find: () => find(n) }); else left.push(n);
+    }
+    return jobs.some((j) => j.item) && jobs.length + left.length > 1 ? { jobs: jobs.slice(0, 8), left: left.join(', ') } : null;
+  }
   // typed: a pasted letter or page must not open anything, so only a short line that is itself the request counts
-  const meant = (h, text, typed) => !!h && (!typed || (h.lead && String(text).length <= 160 && !/[\r\n]/.test(String(text).trim())));
+  const fair = (text, typed) => !typed || (String(text).length <= 160 && !/[\r\n]/.test(String(text).trim())), meant = (h, text, typed) => !!h && (!typed || h.lead) && fair(text, typed);
   return {
     // is there anything here, or a known website, that these words name?
-    async known(text, typed = false) { const h = heard(text); return meant(h, text, typed) && h.verb !== 'search' && (await all(h)).list.length > 0; },
+    async known(text, typed = false) { const h = heard(text), l = fair(text, typed) && (await linked(text)); if (l && l.jobs.some((j) => j.item && j.item.kind !== 'search')) return true; return meant(h, text, typed) && h.verb !== 'search' && (await all(h)).list.length > 0; },
     find, go, warm: () => { installed(); },
     // the person's own words: what to say back and whether there is more to answer, or nothing if there was nothing to open or search. plan lists the
     // steps (steps.js); without it, or if it fails, the words are read here. They run strictly in order; signal stops those not yet run
     async voice(text, { signal, step = () => {}, typed = false, plan = null } = {}) {
-      const h = heard(text); if (typed && !meant(h, text, typed)) return null;
-      const steps = plan ? await plan(text, signal) : null;
+      const h = heard(text), l = fair(text, typed) ? await linked(text) : null; if (typed && !l && !meant(h, text, typed)) return null;
+      const steps = plan && !l ? await plan(text, signal) : null;
       if (signal && signal.aborted) return null;
       let jobs = [], rest = false, unsaid = [];
-      if (steps) { jobs = await listed(steps, text); rest = steps.some((x) => x.tool === 'reply'); unsaid = steps.filter((x) => x.tool === 'unsaid').map((x) => x.args.name || x.args.query); }
+      if (l) { jobs = l.jobs; rest = !!l.left; }
+      else if (steps) { jobs = await listed(steps, text); rest = steps.some((x) => x.tool === 'reply'); unsaid = steps.filter((x) => x.tool === 'unsaid').map((x) => x.args.name || x.args.query); }
       else if (h && h.verb === 'search') jobs = [{ name: h.what, item: web(h.what, text) }];
       else if (h) {
         let { list, lost, more } = await all(h);
@@ -166,21 +201,21 @@ function createOpener({ run = spawn, roots = [process.env.USERPROFILE, process.e
         if (lost && h.lead && /^(open|launch|fire up|load up|boot up)$/.test(h.verb) && lost.split(/\s+/).length <= 4) jobs.push({ name: lost, item: null });
       }
       if (!jobs.length && !unsaid.length) return null;
-      const done = [], lost = []; let again = false;
+      const done = [], lost = [], failed = []; let again = false;
       for (const [i, job] of jobs.entries()) {
         if (signal && signal.aborted) break;
-        let x = job.find ? await job.find() : job.item;
+        let x = job.item || (job.find ? await job.find() : null);
         // something just installed: read the list of apps again, once, before giving up
         if (!x && job.find && !again && now() - at > 5000) { again = true; apps = null; mine = null; x = await job.find(); }
         if (!x) { lost.push(job.name); continue; }
         const before = windows && i < jobs.length - 1 ? await shown() : null;
         if (signal && signal.aborted) break;
-        step((x.kind === 'search' ? 'Searching for ' + x.name : 'Opening ' + named(x)) + (jobs.length > 1 ? ' (' + (i + 1) + ' of ' + jobs.length + ')' : '')); go(x); done.push(x);
+        step((x.kind === 'search' ? 'Searching for ' + x.name : 'Opening ' + named(x)) + (jobs.length > 1 ? ' (' + (i + 1) + ' of ' + jobs.length + ')' : '')); if (!(await go(x))) { failed.push(named(x)); continue; } done.push(x);
         if (i < jobs.length - 1) await settle(before, signal);
       }
-      const say = [done.length ? said(done) : '', lost.length ? 'I could not find ' + lost.join(' or ') + ' on this PC.' : '', unsaid.length ? 'I left out ' + unsaid.join(' and ') + ', which I did not hear you say.' : ''].filter(Boolean).join(' ');
-      return say ? { say, rest, left: rest ? others(text, jobs.map((j) => j.name)) : '', opened: done.map((x) => x.kind + ' ' + x.name).join(', ') } : null;
+      const say = [done.length ? said(done) : '', failed.length ? 'Windows did not open ' + failed.join(' or ') + '.' : '', lost.length ? 'I could not find ' + lost.join(' or ') + ' on this PC.' : '', unsaid.length ? 'I left out ' + unsaid.join(' and ') + ', which I did not hear you say.' : ''].filter(Boolean).join(' ');
+      return say ? { say, rest, left: l ? l.left : rest ? others(text, jobs.map((j) => j.name)) : '', failed: failed.length, opened: done.map((x) => x.kind + ' ' + x.name).join(', ') } : null;
     },
   };
 }
-module.exports = { createOpener, heard, requested, parts, closest, others };
+module.exports = { createOpener, heard, chain, requested, parts, closest, others };
