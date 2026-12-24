@@ -27,7 +27,7 @@ function createBoard({ clipboard, ClipboardItem }) {
 
 function createClips({ dir, safe, board, picture, on, setting, changed = () => {}, now = Date.now }) {
   const vault = createVault({ dir, name: 'clipboard', safe, now }); let items = null, timer = null, last = null, count = 0, n = 0, busy = false;
-  const load = () => { if (!items) { const raw = vault.read(); items = (Array.isArray(raw) ? raw : []).filter((c) => c && typeof c.id === 'string' && ['text', 'link', 'rich', 'image'].includes(c.kind)).map((c) => ({ ...c, secret: '', groups: Array.isArray(c.groups) ? c.groups.map(String).slice(0, 20) : [] })); } return items; };
+  const load = () => { if (!items) { const raw = vault.read(); items = (Array.isArray(raw) ? raw : []).filter((c) => c && typeof c.id === 'string' && ['text', 'link', 'rich', 'image'].includes(c.kind)).map((c) => ({ ...c, secret: '', groups: Array.isArray(c.groups) ? c.groups.map(String).slice(0, 20) : [] })); vault.saw(lasting()); } return items; };
   const lasting = () => load().filter((c) => !c.secret && (c.pin || c.groups.length)), save = () => vault.later(lasting);
   const kept = (c) => c.pin || c.groups.length > 0;
   function trim() { let t = 0, p = 0; items = load().filter((c) => kept(c) || (c.kind === 'image' ? ++p <= PICS : ++t <= KEEP)); }

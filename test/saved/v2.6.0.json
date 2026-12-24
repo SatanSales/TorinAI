@@ -1,0 +1,140 @@
+{
+ "files": {
+  "chats.bin": [
+   {
+    "id": "chat0002",
+    "at": 1798000000000,
+    "title": "Namen für Käse, 日本",
+    "items": [
+     {
+      "kind": "user",
+      "text": "Namen für Käse, 日本"
+     }
+    ]
+   },
+   {
+    "id": "chat0001",
+    "at": 1798000000000,
+    "title": "How long do I boil an egg?",
+    "items": [
+     {
+      "kind": "user",
+      "text": "How long do I boil an egg?"
+     },
+     {
+      "kind": "bot",
+      "text": "Seven minutes."
+     }
+    ]
+   }
+  ],
+  "clipboard.bin": [
+   {
+    "id": "mxzmrz0gc1",
+    "at": 1798000000000,
+    "pin": true,
+    "name": "",
+    "groups": [],
+    "secret": "",
+    "html": "",
+    "kind": "text",
+    "text": "pinned words"
+   }
+  ],
+  "settings.json": {
+   "theme": "desk",
+   "autoUpdate": true,
+   "uiMode": "compact",
+   "workBounds": null,
+   "barAnchor": null,
+   "model": "gemini-flash-latest",
+   "keyEnc": "QUJD",
+   "usage": null,
+   "myLimit": 42,
+   "service": "groq",
+   "keyring": {
+    "groq": "QUJD"
+   },
+   "models": null,
+   "customUrl": "",
+   "saveChats": true
+  },
+  "utilities.bin": {
+   "files": {
+    "on": true,
+    "pinned": true,
+    "settings": {},
+    "data": null,
+    "allow": {},
+    "at": 0
+   },
+   "windows": {
+    "on": true,
+    "pinned": true,
+    "settings": {
+     "gap": 4
+    },
+    "data": [
+     {
+      "name": "Work",
+      "w": 1
+     }
+    ],
+    "allow": {},
+    "at": 1798000000000
+   },
+   "clip": {
+    "on": true,
+    "pinned": true,
+    "settings": {},
+    "data": null,
+    "allow": {},
+    "at": 0
+   },
+   "audio": {
+    "on": true,
+    "pinned": false,
+    "settings": {},
+    "data": null,
+    "allow": {},
+    "at": 0
+   },
+   "guide": {
+    "on": true,
+    "pinned": true,
+    "settings": {},
+    "data": null,
+    "allow": {},
+    "at": 0
+   },
+   "voice": {
+    "on": true,
+    "pinned": false,
+    "settings": {},
+    "data": null,
+    "allow": {},
+    "at": 0
+   }
+  }
+ },
+ "look": {
+  "theme": "desk",
+  "limit": 42,
+  "key": "QUJD",
+  "gemini": "QUJD",
+  "chats": [
+   "chat0001:How long do I boil an egg?|Seven minutes.",
+   "chat0002:Namen für Käse, 日本"
+  ],
+  "windows": [
+   {
+    "name": "Work",
+    "w": 1
+   }
+  ],
+  "gap": 4,
+  "clips": [
+   "pinned words"
+  ]
+ }
+}

@@ -8,6 +8,7 @@ const { toolOf } = require('./capabilities');
 const { fresh } = require('./web');
 const { check, complain } = require('./report');
 const LIMITS = Object.freeze({ steps: 12, requests: 20, minutes: 10, read: 120000 }), KEEP = 50, MANY = 8;
+const REPEAT = ['calculator', 'clock', 'chats', 'documents', 'memory', 'calendar'], AGAIN = 10 * 60000, EMPTY = /^(No passage has these words|No saved chat has these words|No memory has these words)/;
 const PLAN = { name: 'set_plan', description: 'Tells the person your plan, before the first tool. Two to six short steps in plain words.', parameters: { type: 'object', properties: { steps: { type: 'array', items: { type: 'string' }, description: 'The steps, in order' } }, required: ['steps'] } };
 const SYSTEM = 'You are TorinAI, working on one task for the person who uses this Windows app. Your name is TorinAI; do not name the company or model behind you. '
   + 'Work step by step with the tools you are given. First call set_plan once with two to six short steps. Then do the steps, and use a tool only when it helps. You have at most ' + LIMITS.steps + ' tool uses, so do not waste them. '
@@ -39,7 +40,7 @@ function createEngine({ dir, safe, turn, paper, room = () => limits.read, broker
       // nothing goes on by itself after a start: a task that was running waits for the person
       t.steps = t.steps.filter((s) => s.state !== 'waiting'); if (!['done', 'paused', 'stopped'].includes(t.state)) { t.state = 'paused'; t.note = 'TorinAI was closed while this was running. Press Continue to go on.'; } list.push(t);
     }
-    return list;
+    vault.saw(list); return list;
   }
   let closed = false; const save = () => { if (closed) return; vault.flush(load); changed(); }, find = (id) => load().find((t) => t.id === id) || null;
   const brief = (t) => ({ id: t.id, goal: t.goal, at: t.at, state: t.state, more: t.state !== 'done' && !t.ended, note: t.note, plan: t.plan, docs: t.docs.map((d) => d.name), tools: t.tools.map((id) => ({ id, name: toolOf(id).name, on: perms.can(id) })), read: t.read, steps: t.steps.map(({ tool, say, state, at }) => ({ tool, say, state, at })), used: { ...t.used, steps: t.steps.length }, folds: t.folds || 0, job: t.job || '', skills: t.loaded || [], left: t.left || 0, ended: t.end || 0, result: t.report ? t.report.text : t.result, report: t.report ? { bad: t.report.quotes.map((q, i) => (q.ok ? 0 : i + 1)).filter(Boolean), all: t.report.quotes.length, bare: t.report.bare, splits: t.report.splits, pages: t.report.pages } : null });
@@ -109,6 +110,20 @@ function createEngine({ dir, safe, turn, paper, room = () => limits.read, broker
       if (!a.calls.length) { t.state = 'done'; t.note = a.cut ? 'The answer was cut off because it got too long.' : ''; t.result = a.text; return; }
     }
   }
+  // The same task again ("what is in my calendar and how long until the trip?"): the steps that worked last time are done at once, instead of asking
+  // the AI for them one by one. They only save the asking: each still goes through the broker, with the same questions to the person, and reads
+  // everything fresh. Only looking and working out is repeated, and only where every number in it is in the task itself, not taken from an old result.
+  // Asked again within ten minutes, the answer was probably not good, so that try starts from nothing.
+  function again(t) {
+    const same = (x) => x.goal.trim().replace(/\s+/g, ' ').toLowerCase(), docs = (x) => JSON.stringify(x.docs.map((d) => d.path)), old = load().find((x) => same(x) === same(t) && docs(x) === docs(t)); if (!old || old.state !== 'done' || old.note || !old.plan.length || now() - (old.end || old.at) < AGAIN) return null;
+    const said = new Set(t.goal.match(/\d+/g) || []), seen = new Set(), calls = [];
+    for (const s of old.steps) {
+      if (s.state !== 'done' || !REPEAT.includes(s.tool) || !t.tools.includes(s.tool) || seen.has(s.tool + s.args) || EMPTY.test(s.text)) continue; let a; try { a = JSON.parse(s.args); } catch { continue; }
+      const { number, part, ...rest } = a; if ((JSON.stringify(rest).match(/\d+/g) || []).some((n) => !said.has(n))) continue; // "number" and "part" only point to a document of this task
+      seen.add(s.tool + s.args); calls.push({ id: 'again-' + calls.length, name: s.tool, args: a }); if (calls.length === MANY - 1) break;
+    }
+    return calls.length ? { role: 'model', text: '', calls: [{ id: 'again-plan', name: 'set_plan', args: { steps: old.plan } }, ...calls], raw: null, by: 'again' } : null; // "by" is no service, so every service gets this as plain words
+  }
   function go(t) {
     const r = { id: t.id, ctl: new AbortController(), began: now(), steps: t.steps.length, requests: t.used.requests, read: t.used.read }; run = r; t.state = 'running'; t.note = ''; t.count = {}; broker.forget(t.id); save();
     r.done = loop(t, r).catch(() => { t.state = 'paused'; t.note = 'Something went wrong in this task. Continue tries again.'; }).then(() => { if (run === r) run = null; t.end = now(); audit.add('task', { done: 'Finished', stopped: 'Stopped', paused: 'Paused' }[t.state] + ': ' + t.goal.slice(0, 120), t.id); save(); if (!closed) ended({ id: t.id, goal: t.goal, state: t.state, note: t.note, job: t.job }); });
@@ -122,7 +137,7 @@ function createEngine({ dir, safe, turn, paper, room = () => limits.read, broker
       goal = str(goal, 4000).trim(); if (!goal) return { error: 'Write what TorinAI should do.' }; if (run) return { error: 'Another task is still running. Stop it first, or wait.' };
       const names = docs.map((d, i) => i + 1 + '. ' + d.name.replace(/[\r\n]/g, ' ')).join('\n'), t = { id: now().toString(36) + Math.random().toString(36).slice(2, 8), goal, at: now(), state: 'running', note: '', plan: [], planFirst: planFirst !== false, agreed: false, docs: docs.slice(0, 50), tools: perms.enabled().filter((x) => !only || only.includes(x)), ...(auto ? { job: str(auto.job, 40), auto: { given: (auto.given || []).filter((x) => toolOf(x) && toolOf(x).effect === 'private') } } : {}), left: Number.isInteger(goes) ? Math.max(0, Math.min(10, goes)) : 0, read: [], secret: [], web: fresh(goal), count: {}, steps: [], used: { requests: 0, tokens: 0, read: 0 }, result: '',
         turns: [{ role: 'user', text: goal + (names ? '\n\nDocuments added to this task (only their names):\n' + names : '') }] };
-      load().unshift(t); while (list.length > KEEP) list.pop(); audit.add('task', 'Started: ' + goal.slice(0, 120), t.id); return go(t);
+      const known = again(t); if (known) t.turns.push(known); load().unshift(t); while (list.length > KEEP) list.pop(); audit.add('task', 'Started: ' + goal.slice(0, 120) + (known ? ' (with the steps that worked last time)' : ''), t.id); return go(t);
     },
     // goes on where it was. The tools are the ones it started with, minus what was switched off since; it never gets new ones
     resume(id) {

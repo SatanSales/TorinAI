@@ -4,10 +4,11 @@
 // do with buttons: dictate, control the music (nowplaying.js), talk to it on a voice call, and start a Live guide call in which the AI sees one window they picked and can put a mark
 // on the screen (guide.js, marks.js). No web pages are loaded. The only network traffic is gemini.js and guide.js, which talk to the AI service the person has a key for,
 // and updates.js, which fetches new versions of TorinAI.
-const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, Notification, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem, globalShortcut } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, Menu, Tray, Notification, screen, nativeImage, nativeTheme, safeStorage, dialog, clipboard, ClipboardItem, globalShortcut, utilityProcess } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { createStore } = require('./store');
+const { createCopies } = require('./copies'), { newer } = require('./vault');
 const { createKeyStore } = require('./keystore');
 const { createGemini, DEFAULT_MODEL } = require('./gemini');
 const { createUsage } = require('./usage');
@@ -18,7 +19,7 @@ const { createLocalCall } = require('./localcall');
 const { createSpoken } = require('./spoken');
 const { createSetup } = require('./setup');
 const { createFast } = require('./fast');
-const { createSay } = require('./say');
+const { createSay } = require('./say'), { createLoaded } = require('./loaded');
 const { createUtils, KNOWN } = require('./utils');
 const { createPower } = require('./power');
 const { createFiles } = require('./files');
@@ -71,6 +72,7 @@ function lockDownEverything(getUi, may) {
 }
 
 function createApp(options = {}) {
+  createCopies({ dir: options.dataDir || app.getPath('userData'), safe: options.safe || safeStorage }).before(require('../package.json').version); // before anything is opened
   const store = options.store || createStore(options.dataDir || app.getPath('userData'));
   const keys = options.keyStore || createKeyStore({ store, safe: safeStorage });
   let bar = null, work = null, chat = null, tray = null, quitting = false;
@@ -81,7 +83,7 @@ function createApp(options = {}) {
   let lighter = null; // another model of the same service, offered when the allowance of this one is used up for the day
   let last = null; // the question that is being answered, for a second try with another key
   let said = [], current = chats.newId(), tried = [], quiet = false, typed = ''; // this conversation's words, shown in both windows; tried = services that just could not answer; quiet = no memories in this chat
-  const chatList = () => ({ list: chats.list(), current, on: store.get().saveChats && chats.available() });
+  const chatList = () => ({ list: chats.list(), current, on: store.get().saveChats && chats.available(), near: chats.near(), newer: newer.size > 0 || store.newer === true });
   const keep = () => { if (store.get().saveChats) { chats.put(current, said, quiet); send('chats', chatList()); } };
   const note = (kind, text) => { said.push({ kind, text }); if (said.length > 200) said.shift(); };
   const memoryNow = () => send('memory', { chat: !quiet, count: agent.memory.count() }), afresh = (q) => { quiet = q === true; agent.memory.drop(); memoryNow(); };
@@ -90,8 +92,9 @@ function createApp(options = {}) {
     if (undo && (m.state === 'error' || (m.state === 'done' && !m.text))) { const u = undo; undo = null; said.pop(); said.push(...u.said); chat.forth(u.pair); keep(); return send('chat', { state: 'undo', text: m.state === 'error' ? m.text : 'Stopped.' }); } if (m.state === 'fresh' || (m.state === 'done' && m.text)) undo = null; // a second try that failed: the first answer comes back
     if (m.state === 'done' && m.look) source = m.look.url || '';
     if (m.state === 'done' && m.text) { note('bot', m.text + (m.look && m.look.url ? '\n\n' + (m.look.state === 'backed' ? 'Supported by' : 'Not certain, found on') + ' Wikipedia, “' + m.look.title + '”, ' + m.look.url : '')); tried = []; keep(); learn(); }
-    if (m.state === 'error' && last && stepIn(m.kind)) { send('chat', { state: 'moved' }); const l = last; setImmediate(() => { if (last === l && !chat.isBusy()) chat.ask(l.text, l.images); }); return; }
+    if (m.state === 'error' && last && stepIn(m.kind, m.daily, last.images)) { why = active() === 'local' ? m : null; send('chat', { state: 'moved', pc: active() === 'local' }); const l = last; setImmediate(() => { if (last === l && !chat.isBusy()) chat.ask(l.text, l.images); }); return; }
     if (m.state === 'fresh') { said = []; current = chats.newId(); send('chats', chatList()); afresh(); }
+    if (m.state === 'error' && why) { parked.delete(chosen()); parked.set('local', Date.now() + REST.network); send('key', status()); m = why; } if (['error', 'done', 'fresh'].includes(m.state)) why = null; // the model on this PC could not either: the first reason is the one that helps
     if (m.state === 'error' && ['quota', 'busy', 'credit', 'key', 'model', 'long'].includes(m.kind)) { const b = backupFor(savedIds(), [...tried, active()]); if (b) m = { ...m, backup: b.cost === 'paid' ? 'paid' : 'free' }; }
     send('chat', m);
     if (hope && m.state === 'done') { const r = agent.memory.offer(hope, { via: 'suggested', chat: current, typed }); if (r) send('memory', { ask: r }); }
@@ -121,7 +124,9 @@ function createApp(options = {}) {
   const guide = createGuide({ getKey: () => keys.get(LIVE.id), emit: toBar, socket: options.socket, over: () => { sharing = null; marks.stop(); if (bar && !bar.isDestroyed() && work && !work.isDestroyed() && work.isVisible()) bar.hide(); }, turn: () => marks.clearOld(), point: (p) => { if (of('guide').mark !== false) marks.point(p); } });
   // a call that stays on this PC, used by the phone button once a model and the speech files are here
   const speech = options.speech || createSpeech({ dir: options.speechDir || path.join(options.dataDir || app.getPath('userData'), 'speech') });
-  const voice = options.voice || createSay({ dir: options.speechDir || path.join(options.dataDir || app.getPath('userData'), 'speech') });
+  const speechDir = options.speechDir || path.join(options.dataDir || app.getPath('userData'), 'speech');
+  const loaded = createLoaded({ launch: () => utilityProcess.fork(path.join(__dirname, 'speaker.js'), [], { cwd: path.join(speechDir, 'voice'), serviceName: 'TorinAI voice', stdio: 'ignore' }) });
+  const voice = options.voice || createSay({ dir: speechDir, loaded });
   const localModel = () => (store.get().models || {}).local || '';
   // what was said or typed, as ordered steps, by the model on this PC (steps.js)
   const steps = createSteps({ ask: (system, text, schema, signal) => (localModel() ? chat.shaped({ model: localModel(), system, text, schema, signal }) : null) });
@@ -178,12 +183,15 @@ function createApp(options = {}) {
   const showTheme = () => { send('theme', look()); if (work && !work.isDestroyed()) work.setTitleBarOverlay({ ...TITLE[look()], height: 46 }); };
   const sendTheme = () => { const t = store.get().theme; nativeTheme.themeSource = pixel(t) ? 'dark' : t; showTheme(); };
   // ---------- another key steps in by itself, only if the person switched that on in Settings (the conversation then goes to another company) ----------
-  const parked = new Map(), REST = { busy: 5 * 60000, quota: 60 * 60000 }, chosen = () => { const s = store.get().service; return keys.has(s) ? s : (PROVIDERS.find((p) => keys.has(p.id)) || { id: s }).id; };
+  // The model on this PC, once it is set up, needs no such yes: nothing leaves the PC. It helps out while the service cannot be reached, is overloaded or
+  // its allowance is used up; a refused key or a wrong model is still said, because the person has to do something about it
+  let why = null; const parked = new Map(), REST = { busy: 5 * 60000, quota: 60 * 60000, network: 60000, minute: 90000 }, HOME = ['network', 'quota', 'busy'], rests = (id) => parked.get(id) > Date.now(),
+    home = (images) => keys.has('local') && !rests('local') && !(images && images.length && facts.of('local', modelOf('local')).pictures === false), chosen = () => { const s = store.get().service; return keys.has(s) ? s : (PROVIDERS.find((p) => keys.has(p.id)) || { id: s }).id; };
   const spare = (not) => { const how = store.get().backup, ids = savedIds().filter((id) => how === 'any' || byId(id).cost === 'free'); return how === 'ask' ? null : backupFor(ids, [...not, ...[...parked].filter(([, t]) => t > Date.now()).map(([id]) => id)]); };
-  const active = () => { const s = chosen(); if (store.get().backup === 'ask' || !(parked.get(s) > Date.now())) return s; const b = spare([s]); return b ? b.id : s; };
+  const active = () => { const s = chosen(); if (!rests(s)) return s; const b = spare([s]); return b ? b.id : home() && !byId(s).keyless ? 'local' : s; };
   // true when a service that could not answer was set aside and another one is there
   // a model on this PC never hands over to an online service by itself: the person chose to keep things here
-  const stepIn = (kind) => { const now = active(); if (byId(chosen()).keyless || !['quota', 'busy', 'credit', 'key', 'model', 'tools'].includes(kind) || !spare([now])) return false; parked.set(now, Date.now() + (REST[kind] || 6 * 3600000)); send('key', status()); return true; };
+  const stepIn = (kind, daily, images) => { const now = active(), own = HOME.includes(kind) && home(images); if (byId(chosen()).keyless || now === 'local' || !(own || (['quota', 'busy', 'credit', 'key', 'model', 'tools'].includes(kind) && spare([now])))) return false; parked.set(now, Date.now() + (own && kind === 'quota' && !daily ? REST.minute : REST[kind] || 6 * 3600000)); send('key', status()); return true; };
   const turn = async (x) => { let before = 0; for (;;) { const r = await chat.step({ ...x, swap: true }); before += r.requests || 0; if (r.ok) learn(); if (r.ok || !stepIn(r.kind)) return { ...r, requests: before }; } };
   const modelOf = (id) => (id === 'gemini' ? store.get().model || DEFAULT_MODEL : (store.get().models || {})[id] || byId(id).model || '');
   const setModel = (id, m) => { if (id === 'gemini') store.set({ model: m }); else if (okModel(m)) store.set({ models: { ...(store.get().models || {}), [id]: m } }); facts.keep(id, modelOf(id)); };
@@ -296,7 +304,7 @@ function createApp(options = {}) {
         last = { text, images };
         // "open ..." or "search for ...", while that is switched on, is done by the app at once; anything it cannot find goes to the AI
         if (!images.length && !p.again && text.length <= 8000 && (agent.opens() || agent.wants(text))) { const mine = opening = new AbortController(), over = () => { if (opening === mine) opening = null; return mine.signal.aborted; };
-          return void openWords(text, { typed: true, signal: mine.signal }).then((r) => { if (over()) return; if (!r || !r.opened) return chat.ask(text, images); const id = 'o' + Date.now(), t = r.say + (r.rest ? ' Ask me the rest on its own.' : ''); fromChat({ state: 'busy', id }); fromChat({ state: 'answer', id, text: t }); fromChat({ state: 'done', id, text: t }); }).catch(() => { if (!over()) chat.ask(text, images); }); }
+          return void openWords(text, { typed: true, signal: mine.signal }).then((r) => { if (over()) return; if (!r || !(r.opened || r.failed)) return chat.ask(text, images); const id = 'o' + Date.now(), t = r.say + (r.rest ? ' Ask me the rest on its own.' : ''); fromChat({ state: 'busy', id }); fromChat({ state: 'answer', id, text: t }); fromChat({ state: 'done', id, text: t }); }).catch(() => { if (!over()) chat.ask(text, images); }); }
         chat.ask(text, images);
       });
       const halt = () => { if (!opening) return false; opening.abort(); opening = null; return true; };
@@ -435,7 +443,7 @@ function createApp(options = {}) {
     },
     setLayout,
     show() { setLayout(store.get().uiMode === 'work' ? 'work' : 'compact'); },
-    stop() { quitting = true; fast.stop(); if (keysOn) globalShortcut.unregister(keysOn); measure.stop(); agent.stop(); store.flush(); chats.flush(); tools.power.stop(); utils.stop(); media.off(); updates.stop(); for (const t of Object.values(tools)) t.stop(); },
+    stop() { quitting = true; fast.stop(); if (voice.stop) voice.stop(); if (keysOn) globalShortcut.unregister(keysOn); measure.stop(); agent.stop(); store.flush(); chats.flush(); tools.power.stop(); utils.stop(); media.off(); updates.stop(); for (const t of Object.values(tools)) t.stop(); },
     get bar() { return bar; }, get work() { return work; }, get chat() { return chat; }, store, keys, chats, utils, tools, guide, marks, agent,
   };
   return api;

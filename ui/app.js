@@ -123,7 +123,7 @@ window.api.on('chat', (m) => {
     if (m.backup && lastSent) list.unshift([m.backup === 'paid' ? 'Use my other key (paid)' : 'Use my other key', otherKey, 'Send this again with your other saved key, and keep using that one']);
     if (list.length) actions(el, list);
     if (m.kind === 'key') setStatus('approval');
-  } else if (m.state === 'moved') { const el = addMsg('Your key could not answer, so another saved key is answering.', 'update'); if (pending) log.insertBefore(el, pending); }
+  } else if (m.state === 'moved') { const el = addMsg(m.pc ? 'Your service could not answer just now, so the model on this PC is answering. It knows less.' : 'Your key could not answer, so another saved key is answering.', 'update'); if (pending) log.insertBefore(el, pending); }
   else if (m.state === 'aside') { pending?.remove(); pending = null; setBusy(false); } // answered by TorinAI itself
   else if (m.state === 'no-key') { needKey(); }
   else if (m.state === 'fresh') { clearLog(); addMsg('New conversation.', 'fresh'); setBusy(false); }
@@ -302,7 +302,10 @@ if (work) {
   const when = (t) => { const d = new Date(t), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? 'This week' : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
   function drawChats() {
     const q = find.value.trim().toLowerCase(), hits = saved.list.filter((c) => !q || c.title.toLowerCase().includes(q) || c.find.includes(q)); let day = '';
-    box.hidden = !saved.list.length; find.hidden = saved.list.length < 2 && !q; items.textContent = '';
+    box.hidden = !saved.list.length && !saved.newer; find.hidden = saved.list.length < 2 && !q; items.textContent = '';
+    const tell = (t) => { const n = document.createElement('div'); n.className = 'note'; n.setAttribute('role', 'status'); n.textContent = t; items.appendChild(n); };
+    if (saved.newer) tell('Some of your saved data was written by a newer TorinAI. It is safe, but this version cannot open it and saves nothing there. Install the newer version again.');
+    if (saved.near && !q) tell(saved.near >= 500 ? '500 chats are saved, which is the most. Each new one now removes the oldest. Delete some to keep the rest.' : saved.near + ' of 500 chats are saved. After that, each new one removes the oldest.');
     for (const c of hits) {
       const w = when(c.at); if (w !== day) { day = w; const h = document.createElement('h5'); h.textContent = w; items.appendChild(h); }
       const r = document.createElement('div'), b = document.createElement('button'), s = document.createElement('span'), x = document.createElement('button'); r.className = 'chatrow'; b.type = x.type = 'button'; b.className = 'copen'; s.textContent = c.title; b.title = c.title; b.appendChild(s);
@@ -341,7 +344,7 @@ function showKey(s) {
   $('delkey').textContent = s.chosen === 'local' ? 'Stop using the model on this PC' : 'Remove saved key';
   keyState(hasKey ? s.service === 'local' ? 'You are all set. TorinAI is using a model on this PC (' + s.model + ').' : 'You are all set. TorinAI is using your ' + nameOf(s.service) + ' key' + (s.encrypted ? '.' : ', for this session only (Windows encryption is not available).') : s.locked && s.locked.length ? '' : 'No key yet.', hasKey ? 'good' : s.locked && s.locked.length ? 'bad' : '');
   if (s.locked && s.locked.length) $('keystate').textContent += (hasKey ? ' ' : '') + 'Windows can no longer unlock your saved ' + s.locked.join(' and ') + ' key. This happens after a new PC or a new Windows account. Paste it again.';
-  const using = $('using'); using.textContent = ''; for (const k of s.saved || []) option(using, k.id, k.name); using.value = s.chosen || s.service; if (hasKey && s.chosen && s.chosen !== s.service) $('keystate').textContent = 'Your ' + nameOf(s.chosen) + ' key cannot answer right now, so TorinAI is using your ' + nameOf(s.service) + ' key.'; $('backup').value = s.backup || 'ask'; drawCan(s.can); drawSpent(); $('usingrow').hidden = (s.saved || []).length < 2;
+  const using = $('using'); using.textContent = ''; for (const k of s.saved || []) option(using, k.id, k.name); using.value = s.chosen || s.service; if (hasKey && s.chosen && s.chosen !== s.service) $('keystate').textContent = 'Your ' + nameOf(s.chosen) + ' key cannot answer right now, so TorinAI is using ' + (s.service === 'local' ? 'the model on this PC.' : 'your ' + nameOf(s.service) + ' key.'); $('backup').value = s.backup || 'ask'; drawCan(s.can); drawSpent(); $('usingrow').hidden = (s.saved || []).length < 2;
   $('delkey').hidden = !hasKey; $('startchat').hidden = true; $('searchstate').textContent = s.search ? 'A search key is saved. Web research can search the whole web.' : 'No search key. Web research uses Wikipedia.'; $('delsearch').hidden = !s.search;
   fillModels([]); if (work && body.dataset.view === 'settings') loadModels();
   if (s.myLimit) $('mylimit').value = s.myLimit;

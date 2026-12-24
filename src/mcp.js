@@ -56,7 +56,7 @@ function open(command) {
 function createMcp({ dir, safe, log = () => {}, changed = () => {} }) {
   const vault = createVault({ dir, name: 'mcp', safe });
   let list = null;
-  const all = () => { if (!list) { const raw = vault.read(); list = (raw && Array.isArray(raw.servers) ? raw.servers : []).filter(good).slice(0, MOST); } return list; };
+  const all = () => { if (!list) { const raw = vault.read(); list = (raw && Array.isArray(raw.servers) ? raw.servers : []).filter(good).slice(0, MOST); vault.saw({ servers: list }); } return list; };
   const keep = () => { const ok = vault.flush(() => ({ servers: all() })); changed(); return ok; };
   const find = (name) => all().find((s) => s.name === name) || null;
   const running = new Map();

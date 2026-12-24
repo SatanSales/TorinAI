@@ -1,0 +1,235 @@
+{
+ "files": {
+  "chats.bin": [
+   {
+    "id": "chat0002",
+    "at": 1798000000000,
+    "title": "Namen für Käse, 日本",
+    "items": [
+     {
+      "kind": "user",
+      "text": "Namen für Käse, 日本"
+     }
+    ]
+   },
+   {
+    "id": "chat0001",
+    "at": 1798000000000,
+    "title": "How long do I boil an egg?",
+    "items": [
+     {
+      "kind": "user",
+      "text": "How long do I boil an egg?"
+     },
+     {
+      "kind": "bot",
+      "text": "Seven minutes."
+     }
+    ]
+   }
+  ],
+  "clipboard.bin": [
+   {
+    "id": "mxzmrz0gc1",
+    "at": 1798000000000,
+    "pin": true,
+    "name": "",
+    "groups": [],
+    "secret": "",
+    "html": "",
+    "kind": "text",
+    "text": "pinned words"
+   }
+  ],
+  "memories.bin": {
+   "items": [
+    {
+     "id": "8b6be27943f4",
+     "text": "I live in Oslo",
+     "at": 1798000000000,
+     "changed": 0,
+     "via": "page",
+     "chat": ""
+    }
+   ],
+   "docs": []
+  },
+  "planner.bin": {
+   "reminders": [],
+   "todos": [
+    {
+     "id": "mxzmrz0gjr9toa",
+     "text": "Buy milk",
+     "at": 1798000000000,
+     "done": 0,
+     "due": ""
+    }
+   ],
+   "jobs": [],
+   "feeds": [],
+   "briefing": {
+    "on": false,
+    "rule": {
+     "kind": "daily",
+     "at": "08:00"
+    },
+    "next": 0,
+    "parts": [
+     "calendar",
+     "reminders",
+     "todos",
+     "tasks"
+    ],
+    "ai": false,
+    "last": null
+   },
+   "limit": 30,
+   "used": {
+    "day": "2026-12-22",
+    "n": 0
+   },
+   "alerts": {
+    "on": true,
+    "words": true
+   }
+  },
+  "settings.json": {
+   "theme": "winter",
+   "autoUpdate": true,
+   "uiMode": "compact",
+   "workBounds": null,
+   "barAnchor": null,
+   "model": "gemini-flash-latest",
+   "keyEnc": "QUJD",
+   "usage": null,
+   "myLimit": 42,
+   "service": "groq",
+   "keyring": {
+    "groq": "QUJD"
+   },
+   "models": null,
+   "customUrl": "",
+   "saveChats": true,
+   "shortcut": true,
+   "offered": false,
+   "calls": false,
+   "known": null,
+   "backup": "ask"
+  },
+  "skills.bin": [
+   {
+    "name": "tidy",
+    "on": true,
+    "tools": [],
+    "from": "C:\\made-up\\tidy",
+    "at": 1798000010000,
+    "use": 0,
+    "versions": [
+     {
+      "at": 1798000008000,
+      "version": "",
+      "hash": "4518036a4f86270db59a748f450ec10c1779ed4440413f357f06670b0d0aeaa1",
+      "files": [
+       {
+        "path": "SKILL.md",
+        "text": "---\nname: tidy\ndescription: Tidy text\n---\nMake it tidy."
+       }
+      ],
+      "about": "Tidy text",
+      "wants": [],
+      "cannot": [],
+      "warn": [],
+      "license": "",
+      "compat": ""
+     }
+    ]
+   }
+  ],
+  "utilities.bin": {
+   "files": {
+    "on": true,
+    "pinned": true,
+    "settings": {},
+    "data": null,
+    "allow": {},
+    "at": 0
+   },
+   "windows": {
+    "on": true,
+    "pinned": true,
+    "settings": {
+     "gap": 4
+    },
+    "data": [
+     {
+      "name": "Work",
+      "w": 1
+     }
+    ],
+    "allow": {},
+    "at": 1798000000000
+   },
+   "clip": {
+    "on": true,
+    "pinned": true,
+    "settings": {},
+    "data": null,
+    "allow": {},
+    "at": 0
+   },
+   "audio": {
+    "on": true,
+    "pinned": false,
+    "settings": {},
+    "data": null,
+    "allow": {},
+    "at": 0
+   },
+   "guide": {
+    "on": true,
+    "pinned": true,
+    "settings": {},
+    "data": null,
+    "allow": {},
+    "at": 0
+   },
+   "voice": {
+    "on": true,
+    "pinned": false,
+    "settings": {},
+    "data": null,
+    "allow": {},
+    "at": 0
+   }
+  }
+ },
+ "look": {
+  "theme": "winter",
+  "limit": 42,
+  "key": "QUJD",
+  "gemini": "QUJD",
+  "chats": [
+   "chat0001:How long do I boil an egg?|Seven minutes.",
+   "chat0002:Namen für Käse, 日本"
+  ],
+  "windows": [
+   {
+    "name": "Work",
+    "w": 1
+   }
+  ],
+  "gap": 4,
+  "clips": [
+   "pinned words"
+  ],
+  "memories": [
+   "I live in Oslo"
+  ],
+  "todos": [
+   "Buy milk"
+  ],
+  "skills": [
+   "tidy"
+  ]
+ }
+}

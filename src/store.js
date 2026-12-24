@@ -46,17 +46,22 @@ function createStore(dir) {
   let raw = read(file); const damaged = !raw && fs.existsSync(file);
   if (damaged) try { fs.renameSync(file, path.join(dir, 'settings-unreadable-' + Date.now() + '.json')); } catch {}
   if (!raw) raw = read(file + '.bak');
+  // from a newer TorinAI: another shape is never written over; settings and choices that are unknown here are kept, without any effect
+  const newer = !!raw && '$format' in raw && raw.$format !== 1, kept = {}, others = {};
+  if (raw) for (const [k, v] of Object.entries(raw)) if (!CLEAN[k] || (v !== null && CLEAN[k](v) === undefined)) kept[k] = v;
+  if (raw) for (const k of ['keyring', 'models']) if (raw[k] && typeof raw[k] === 'object') others[k] = Object.fromEntries(Object.entries(raw[k]).filter(([id, x]) => typeof x === 'string' && !byId(id) && id !== SEARCH.id));
+  const full = () => { const out = { ...data, ...kept }; for (const k of Object.keys(others)) if (Object.keys(others[k]).length) out[k] = { ...others[k], ...out[k] }; return out; };
   if (raw) for (const k of Object.keys(CLEAN)) { const v = CLEAN[k](raw[k]); if (v !== undefined) data[k] = v; }
   let timer = null;
   // written next to the old file first, so there is always one whole file; false when nothing could be written
-  const flush = () => { clearTimeout(timer); try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file + '.new', JSON.stringify(data)); fs.renameSync(file + '.new', file); } catch { return false; } try { fs.copyFileSync(file, file + '.bak'); } catch {} return true; };
+  const flush = () => { clearTimeout(timer); if (newer) return false; try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file + '.new', JSON.stringify(full())); fs.renameSync(file + '.new', file); } catch { return false; } try { fs.copyFileSync(file, file + '.bak'); } catch {} return true; };
   return {
     get: () => ({ ...data }),
     set(patch) {
-      for (const k of Object.keys(patch || {})) { if (!CLEAN[k]) continue; const v = CLEAN[k](patch[k]); if (v !== undefined) data[k] = v; }
+      for (const k of Object.keys(patch || {})) { if (!CLEAN[k]) continue; const v = CLEAN[k](patch[k]); if (v !== undefined) { data[k] = v; delete kept[k]; } }
       clearTimeout(timer); timer = setTimeout(flush, 300);
     },
-    flush,
+    flush, newer,
   };
 }
 

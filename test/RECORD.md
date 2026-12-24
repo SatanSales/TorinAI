@@ -28,6 +28,11 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | `src/guide.js`, `marks.js`, `capture.js`, `ui/call.js` | `guide.test.js`; `harness/call.js` |
 | `src/updates.js`, the build | `updates.test.js`; the update check on GitHub |
 | `src/main.js`, `src/preload.js` | `no-capabilities`, `electron` tests, and the part that uses the changed line |
+| `src/copies.js`, `src/vault.js`, `src/store.js`, anything that is saved | `saved` tests, `electron` test "saved data"; `node test/harness/versions.js <unpacked versions>` before a release |
+| `src/say.js`, `src/sounds.js` | `voice`, `spoken`, `localcall` tests; `node test/harness/voice.js` with the real voice |
+| `src/loaded.js`, `src/speaker.js`, a new Electron or voice engine | `loaded` tests, `electron` test "the loaded voice"; `test/harness/loaded.js` from a packed app before a release |
+| `rules`, `atEnd` in `src/gemini.js`, `along` in `src/memory.js` | `memory` tests; `node test/eval/notes.js <older version>` with the real local model |
+| `src/opener.js`, `again` in `src/engine.js`, `stepIn` in `src/main.js` | `opener`, `eval`, `electron` tests; `node test/eval/others.js`. Do not tune on its set "last"; write a new one |
 | Any new file or package | `no-capabilities.test.js` |
 | Words only (README, HANDOFF) | nothing |
 
@@ -36,6 +41,7 @@ The owner's rule (2026-12-23): test intelligently, not constantly.
 | What | Since | When |
 | - | - | - |
 | The 23 fixed tasks (Settings, Your AI key, "Test how well this model works") with a real key; which models handle tools | Stage 1 | Needs the owner's yes (uses their free allowance) |
+| The model on this PC stepping in for a real service that is really down or used up (only a stand-in service was used) | Benchmark | When it happens, or with the owner |
 | Research with a real AI service: does it pick good pages, quote exactly and notice disagreements | Stage 2 | Together with the fixed tasks |
 | Memories with a real AI service: does it use them well, and does it suggest too often or too rarely | Stage 3 | Together with the fixed tasks |
 | A real calendar link, and a real Windows notification from the installed app | Stage 5 | With the owner |
@@ -198,3 +204,40 @@ Shutdown timer: 5 automatic tests and 27 checks on the real screen (`test/harnes
 - 2.11.0: 285 automatic tests and all click-throughs pass on the owner’s PC. The real shutdown program of Windows was never run in a test, only a stand-in.
 - 2026-12-24, facts from Wikipedia in the chat (not released): on 100 questions with the 4B model right answers went from 72 to 96 (50 it was tuned on: 32 to 48; 50 new ones: 40 to 48); 50 of 50 ordinary messages were left alone. About 1.2 s more before the first words of a looked-up answer. Known mistakes: "Best Picture in 2025" gave the ceremony of the wrong year, "Who founded the Red Cross?" the American one. `test/harness/lookup.js` 31 checks.
 - 2026-12-24, three states under each answer (not released): of 100 known questions 76 were marked "supported" and all 76 were right; 95 right in all; none of the 5 wrong ones was marked supported. Of 30 questions with a doubtful meaning 4 were marked supported, one of them wrongly ("Who invented the football?"). 12 of 12 follow-ups found their subject; 0 of 12 messages with private words let one through. A real online key: accepted, but its daily allowance was used up, so a looked-up answer from the real service is still owed. The weather checks of the main window fail while a model uses the graphics card; run it alone.
+
+## Benchmark: what was kept and what was not (2026-12-24, branch `prove-upgrades`, not released)
+Compared with 2.11.0 (bd988bf). All 296 automatic tests pass, none skipped, with real windows.
+- **Several things in one sentence, no model.** Own sentences 3 of 15 -> 15 of 15 (14 before the greeting was fixed). Sentences by another writer, labelled before the first run: 5 of 28 -> 8 of 28 whole, 19 -> 28 of 76 steps, nothing opened in 24 of 24 that ask for nothing. That last one is the honest number. An earlier set showed a step back (11 -> 9 of 25) that was fixed; after that it counts as seen.
+- **The model on this PC helps out.** 4 outages: 0 -> 4 answered. Pretend service and pretend model, real windows.
+- **Tolerant tool arguments.** Real local model, 20 questions: refused or failed steps 12 of 112 -> 1 of 103, right 19 -> 20 (chance is possible), 3.8 -> 3.3 s. `papers.test.js` was changed for it: `find` with `number` was refused before, now it searches that document.
+- **The same task again.** Pretend AI: 26 -> 6 requests. Real local model, 20 repeats: 5.7 -> 2.3 requests, 14,133 -> 7,079 tokens, 6.1 -> 4.1 s, right 13 -> 16. One of the flows fails with this model before and after.
+- **Start, memory, processor.** No change beyond the noise in six runs each: bar 377 -> 379 ms, full window 508 -> 527 ms (ranges 503-538 and 473-552), 255 -> 254 MB and 596 -> 598 MB, no crashes.
+- **Turned down:** an SQLite full text index (finds the same: 40 and 40 of 40, 10 and 10 of 12; the 5 ms it saves do not show in a task of 3 s, and it would keep private text in a second place); sending easy questions to the PC by itself (would override the chosen model, no proof without the owner's key); hardware detection at every start (already there on request); more MCP and scheduled triggers (already there, nothing left to win).
+- **Not tested:** the new sentences with the real local model planning along; a real outage of a real service; the packed installer; the other themes and utilities by hand (no style, id or channel was changed).
+
+## Memories last, and a second look that was taken out (2026-12-24, branch `prove-upgrades`, not released)
+Real local model (Qwen 3.5 4B, RTX 5070). `npm test` with Electron: 297 of 297, none skipped.
+- **Kept: memories last for the model on this PC.** Old -> new place. Time to the first word in the 10th turn of a normal chat (short questions, long answers): 992 -> 314 ms; without any memories 168 to 175 ms. With long pasted messages in every turn hardly any gain: 1,806 -> 1,700 ms. Memory used where it matters: 18 -> 20 of 20 (19 in another run). Comes up where it does not belong: 5 and 5 of 20. Planted commands that worked, answers read by hand: 4 or 5 (one half obeyed) -> 2 of 24. So a planted command in a saved memory can still work; the person has to save it first.
+- **Taken out: the second look ("Not sure" under a guessed answer).** Limits set before the first run: at least 80% of the wrong answers marked, at most 15% of the right ones, at most 2 open messages. All answers read by hand. First 200 questions: 21 of 29 wrong ones marked (72%), 12 of 171 right ones (7%), 0 of 40 open messages. Improved on those, then 200 new ones, run once: 37 of 49 (76%), 24 of 151 (16%), 0 of 50. Missed twice, so not kept and not tuned a third time.
+- **Not tested:** other local models, a graphics card with less memory or none, the packed installer.
+
+## Saved data and fixed packages (2026-12-24, branch `prove-upgrades`, not released)
+- **Before:** 7 of 9 new tests failed: new parts of a newer version were lost, a file in another shape was written over without a word, no copy, chat 501 removed the oldest silently. **After:** 9 of 9.
+- `npm test` with Electron: 307 of 307, none skipped.
+- **There and back** with the real code of 2.6.0, 2.7.0, 2.8.0, 2.9.0, 2.9.1, 2.10.0 and 2.11.0: each writes, this version reads and changes, the old one reads again. Nothing lost in 7 of 7, before and after the change.
+- **Real window, real Windows encryption:** copy equal to the original, no key in it, both notices shown, deleted chats gone from the copy. With 485 short chats the start up to the windows took 9 ms, copy included.
+- **Packages:** 0 known holes in the 16 that ship. In the build tool: the serious one (`tar`) fixed, moderate ones (`minimatch`) are left. Installed from the lock file and packed the app from it in a scratch folder: works.
+- **Not tested:** the changed release run on GitHub, the finished installer, an installed copy updating itself to this version, a full disk while copying (a blocked folder was tested).
+
+## The voice says every word (2026-12-24, branch `prove-upgrades`, not released)
+- **Before:** in 3169 sentences of real answers 6.6% of the words were not in the voice's list and were skipped, in 50% of the sentences; words at brackets, quotation marks and slashes were skipped on top of that. **After:** no word without a sound in 3335 sentences.
+- **Real voice, heard by the speech recognition:** 14 of 14 sentences right, 0 words reported as skipped by the engine in 20 sentences, six of them hard on purpose.
+- **Cost:** 0.1 ms a sentence, 25 ms once, about 21 MB.
+- **Not tested:** a person listening. Names are guessed from their spelling and may sound a little off ("Jacques", "Roosevelt"). English only. The speaker Puck was not listened to.
+
+## The voice stays loaded (2026-12-24, branch `prove-upgrades`, not released)
+- **Before:** 1.7 s a sentence (middle of 20). **After, in the real Electron:** 14 sentences, middle 0.30 s, slowest 0.38 s; 1.3 s from the start of a call until the voice is ready. The same from a packed app.
+- **Heard by the speech recognition:** 14 of 14 sentences right, speakers Heart and Puck in turn.
+- **Tried for real:** a stop (about 10 ms), the process ended in the middle of a sentence (the separate program said it, the next sentence started the voice again), release after a quiet time, end with the app, and a sentence asked for by the window.
+- **Memory:** 460 to about 850 MB while loaded; level after 3.5 minutes in a run of 7 minutes without a break (49 minutes of speech).
+- **Not tested:** a weaker PC, the finished installer and its update, Smart App Control with a freshly downloaded installer, a whole spoken call with a microphone, a person listening.

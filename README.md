@@ -23,6 +23,11 @@ With Qwen 3.5 4B on an NVIDIA card, the same place offers "Turn on faster writin
 ## Calls on this PC
 With a model on this PC and the free speech files in place (the "Set up TorinAI" button gets both), the phone button starts a call that never leaves the PC: just talk, and a voice answers after about 1.3 seconds of silence. One sentence can ask for several things, such as "open Notepad, then Spotify, then google thai places near me". The model on this PC thinks before each step of a Task, and in chat when you write "think hard". It asks once whether it may open things; after that, saying "open Spotify" or "open my school folder" does it at once. You can also say "remind me to call Anna at 5", "remember that ...", "add milk to my list" or "start a task to ..."; it repeats what it understood and saves only after your yes. A shortcut shown in Settings starts talking from any program.
 
+## Copies of your saved data
+Before a new version opens your chats, memories and plans for the first time, TorinAI copies them to `%APPDATA%\TorinAI\copies`. The last three copies stay, encrypted like the originals. Your keys and permissions are not in them, and what you delete in TorinAI is deleted there too.
+
+To go back to one: quit TorinAI (also in the tray), open that folder, and copy the `.bin` files of the copy you want over those in `%APPDATA%\TorinAI`. Everything saved after that copy is then gone, so keep the newer files somewhere first. A copy opens only in the same Windows account.
+
 ## Run from the code
 1. Install Node.js (nodejs.org).
 2. In this folder: `npm install` then `npm start`.
@@ -31,6 +36,8 @@ With a model on this PC and the free speech files in place (the "Set up TorinAI"
 
 ## Layout
 - src/files.js, src/pdf.js, src/hidden.js, src/archive.js the File workshop; src/layouts.js window layouts; src/clips.js the clipboard lab; src/helper.js + native/ fixed Windows scripts; src/recommend.js, src/catalog.js and ui/local.js the models on this PC.
+- src/say.js the natural voice, src/sounds.js how words sound, src/loaded.js and src/speaker.js the voice that stays loaded
+- src/vault.js the encrypted files, src/copies.js the copy before a new version
 - src/start.js entry; src/main.js windows and the only IPC; src/providers.js the AI services; src/gemini.js the chat engine (key in a header, no tools in a chat); src/keystore.js encrypted key (Windows safeStorage); src/store.js settings file; src/utils.js, ui/utilities.js and ui/utils/ the utilities (how to add one: HANDOFF.md); src/agent.js tasks and permissions (map: HANDOFF.md); src/chats.js saved chats; src/memory.js and src/recall.js memories; src/planner.js reminders and planned tasks; src/skills.js skills; src/measure.js the test with fixed tasks; src/nowplaying.js the music panel; src/capture.js the sound for the moving bars; src/guide.js and src/marks.js the Live guide call; src/updates.js new versions; src/preload.js the bridge for TorinAI's own screens
 - ui/ TorinAI's screens (theme.css and assets are the original look; don't redesign)
 - test/ unit tests, source scan, and a real-Electron run with a fake Gemini server

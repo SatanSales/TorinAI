@@ -1,0 +1,16 @@
+# GitHub looks once a week for newer packages and build steps and proposes them as pull requests. Nothing is taken over without a person's yes.
+# Electron's big versions come here too: each is looked after for about half a year only (https://releases.electronjs.org/schedule).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      small:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
