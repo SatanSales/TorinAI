@@ -10,6 +10,9 @@ test('a sentence that talks about opening, forbids it or was pasted opens nothin
   for (const t of [...C.QUIET, 'Dear Sam,\nopen notepad, then open spotify', 'open notepad, then open spotify ' + 'x'.repeat(200), 'the page says: open notepad, then open spotify', 'do not open notepad, then open spotify']) assert.deepStrictEqual((await say(t)).ran, [], t);
   assert.deepStrictEqual((await say('open notepad, but do not open spotify, discord or steam')).ran, ['Notepad']);
 });
+test('a request the PC cannot do itself is handed on, never dropped; "show me" needs exact names', async () => {
+  for (const [t, ran, left] of [['open word, excel. Please find a good recipe blog', ['Word', 'Excel'], /find a good recipe blog/], ['open word, excel; I also want to search for page numbers', ['Word', 'Excel'], /search for page numbers/], ['open word and show me word games', ['Word'], /word games/], ['then show me settings, word and youtube apps please', ['Settings', 'Word', 'youtube.com'], null], ['run a web search for cats, open excel', ['search:cats', 'Excel'], null]]) { const r = await say(t); assert.deepStrictEqual(r.ran, ran, t); if (left) { assert.ok(r.rest && left.test(r.left), t + ' -> ' + r.left); } else assert.ok(!r.rest, t); }
+});
 test('one search may hold commas and "and"; it is not torn apart', async () => {
   assert.deepStrictEqual((await say('open notepad, then search for cats, dogs and birds')).ran, ['Notepad', 'search:cats, dogs and birds']); assert.deepStrictEqual((await say('search for salt and pepper')).ran, ['search:salt and pepper']); assert.strictEqual(chain('open notepad'), null);
 });
